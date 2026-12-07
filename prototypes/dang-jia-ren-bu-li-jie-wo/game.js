@@ -455,7 +455,7 @@ function interact(id, item) {
       else if (R.frags < S3.puzzles.fragments) catSay(L.book + `<small>${L.bookNeed}（${R.frags}/${S3.puzzles.fragments}）</small>`, 4);
       else openPuzzle();
       break;
-    case 'wall': R.wallSolved ? showClue('journey') : openSort(); break;
+    case 'wall': R.wallSolved ? openWallView() : openSort(); break;
     case 'flyer': giveClue('flyer', 768, 418); break;
     case 'trash':
       if (!R.found.trash) { SFX.thump(1); gs.to(R, { trashTip: 1, duration: D(0.5), ease: 'bounce.out', onComplete: () => findFrag('trash', h) }); }
@@ -760,8 +760,8 @@ function openSort() {
   const pool = m.querySelector('#pool'); let sel = null;
   function photoEl(k) {
     const it = items[k], d = document.createElement('div'); d.className = 'photo'; d.dataset.k = k;
-    d.innerHTML = `<canvas width="124" height="112"></canvas><span><b>${it.label}</b></span><span style="color:#5A6280">${it.hint}</span>`;
-    withCtx(d.querySelector('canvas').getContext('2d'), () => drawTimelinePhoto(62, 56, 1.1, k));
+    d.innerHTML = `<div class="pic"></div><span><b>${it.label}</b></span><span style="color:#5A6280">${it.hint}</span>`;
+    fillPhoto(d.querySelector('.pic'), k, 124, 112);
     makeDraggable(d, {
       onClick() { document.querySelectorAll('.photo.sel').forEach(x => x.classList.remove('sel')); sel = (sel === d ? null : d); if (sel) d.classList.add('sel'); SFX.click(); },
       onDrop(x, y, ev) { const s = [...m.querySelectorAll('.tslot')].find(t => overEl(t, ev)); if (s) place(d, +s.dataset.slot); },
@@ -794,6 +794,24 @@ function openSort() {
       m.querySelectorAll('.tslot').forEach((t, i) => { if (slots[i] !== i) { const p = t.querySelector('.photo'); if (p) { pool.append(p); slots[i] = null; } } });
     }
   };
+}
+
+/** 照片牆的一張照片：story3.js 的 timeline 有 img 就用真實照片，沒有就用畫的 */
+function fillPhoto(box, k, w, h) {
+  const it = S3.puzzles.timeline[k];
+  if (it.img) { box.innerHTML = `<img src="${it.img}" alt="${it.label}" style="width:${w}px;height:${h}px;object-fit:cover;display:block;pointer-events:none">`; return; }
+  box.innerHTML = `<canvas width="${w}" height="${h}" style="width:${w}px;height:${h}px;display:block;pointer-events:none"></canvas>`;
+  withCtx(box.firstChild.getContext('2d'), () => drawTimelinePhoto(w / 2, h / 2, Math.min(w / 113, h / 102), k));
+}
+/** 排好的照片牆：可以重看五張照片，再看線索卡 */
+function openWallView() {
+  const items = S3.puzzles.timeline;
+  const m = openModal(`<h2>一路的興趣</h2><p class="sub">從小學到高中，和化學有關的五個瞬間。</p>
+    <div class="row" style="gap:14px;margin:14px 0 6px;flex-wrap:nowrap">${items.map((it, k) => `<div class="photo" style="width:160px;height:auto;cursor:default"><div class="pic" data-k="${k}"></div><span><b>${it.label}</b></span><span style="color:#5A6280">${it.hint}</span></div>`).join('')}</div>
+    <div style="text-align:center;color:#B5862D;font-size:15px">最早 ─────────────────────────────────▶ 最近</div>
+    <p style="margin-top:12px">${clueData('journey').text}</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" id="wvCard">看線索卡</button></div>`, { style: 'width:940px' });
+  m.querySelectorAll('.pic').forEach(b => fillPhoto(b, +b.dataset.k, 146, 132));
+  m.querySelector('#wvCard').onclick = () => { closeModal(m); showClue('journey'); };
 }
 
 // ---------------------------------------------------------------------------------------------

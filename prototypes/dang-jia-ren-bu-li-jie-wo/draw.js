@@ -585,12 +585,17 @@ function drawPhotoWall(R, t) {
     ctx.save(); ctx.translate(x + 22, y + 30); ctx.rotate(rot);
     ctx.strokeStyle = '#8C6A4A'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, -46); ctx.stroke();
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-24, -30, 48, 60);
-    drawTimelinePhoto(0, -4, 0.42, order);
+    const src = window.STORY3 && STORY3.puzzles.timeline[order].img, im = src && photoImg(src);
+    if (im && im.complete && im.naturalWidth) { const r = Math.max(42 / im.naturalWidth, 46 / im.naturalHeight), iw = im.naturalWidth * r, ih = im.naturalHeight * r; ctx.save(); ctx.beginPath(); ctx.rect(-21, -27, 42, 46); ctx.clip(); ctx.drawImage(im, -iw / 2, -4 - ih / 2, iw, ih); ctx.restore(); }
+    else drawTimelinePhoto(0, -4, 0.42, order);
     ctx.restore();
   }
   if (R.wallSolved) { ctx.strokeStyle = 'rgba(255,210,122,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(440, 220); ctx.lineTo(704, 220); ctx.stroke(); }
 }
 
+/** 真實照片的快取（story3.js 的 timeline 填了 img 時才會用到） */
+const PHOTO_IMGS = {};
+function photoImg(src) { if (!PHOTO_IMGS[src]) { const im = new Image(); im.src = src; PHOTO_IMGS[src] = im; } return PHOTO_IMGS[src]; }
 /** 時間軸照片的小插圖：k=0..4 對應從小到大；s 縮放 */
 function drawTimelinePhoto(x, y, s, k) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);

@@ -388,13 +388,15 @@ const HOTSPOTS = [
   { id: 'book', x: 590, y: 396, w: 80, h: 34, walk: 600 },
   { id: 'flyer', x: 735, y: 400, w: 70, h: 30, walk: 760 },
   { id: 'frag_table', x: 680, y: 594, w: 34, h: 22, walk: 700, frag: true },
-  { id: 'dadchair', x: 885, y: 380, w: 70, h: 160, walk: 860 },
-  { id: 'trash', x: 958, y: 486, w: 40, h: 54, walk: 940 },
-  { id: 'frame', x: 1008, y: 228, w: 62, h: 72, walk: 1040 },
-  { id: 'cutter', x: 1090, y: 250, w: 36, h: 50, walk: 1060 },
+  { id: 'calendar', x: 770, y: 140, w: 120, h: 150, walk: 830 },
+  { id: 'trash', x: 950, y: 480, w: 48, h: 62, walk: 930 },
+  { id: 'cabinet', x: 1000, y: 300, w: 135, h: 240, walk: 1060 },
+  { id: 'frame', x: 1025, y: 100, w: 76, h: 92, walk: 1065 },
+  { id: 'dadchair', x: 885, y: 380, w: 70, h: 160, walk: 860, chair: true },
   { id: 'report', x: 1170, y: 270, w: 52, h: 62, walk: 1120 },
-  { id: 'frag_fridge', x: 1132, y: 600, w: 34, h: 22, walk: 1100, frag: true },
 ];
+/** 爸爸的椅子目前在哪（可以拖到櫃子前面） */
+function chairX(R) { return R.chairDrag != null ? R.chairDrag : R.chairMoved ? 1068 : 920; }
 
 function drawRoom(R, t) {
   // 房子外的夜色與剖面的厚牆
@@ -443,23 +445,49 @@ function drawRoom(R, t) {
   // 照片牆
   drawPhotoWall(R, t);
 
-  // 櫃子、相框、筆筒
+  // 月曆（家裡共用，好幾個標記）
+  ctx.save(); ctx.translate(830, 214);
+  ctx.strokeStyle = '#8C6A4A'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -84); ctx.lineTo(0, -74); ctx.stroke();
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-58, -74, 116, 148);
+  ctx.fillStyle = '#E8786E'; ctx.fillRect(-58, -74, 116, 26);
+  ctx.fillStyle = '#FFFFFF'; ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('10 月', 0, -61);
+  for (let i = 0; i < 35; i++) { const cx = -50 + (i % 7) * 16.5, cy = -38 + Math.floor(i / 7) * 21; ctx.fillStyle = '#D9D2C2'; ctx.fillRect(cx - 4, cy - 4, 8, 8); }
+  [[6, '#C0392B'], [8, '#2F4677'], [15, '#8E44AD'], [27, '#1D9E75'], [31, '#B5862D']].forEach(([d, c]) => { const i = d + 3, cx = -50 + (i % 7) * 16.5, cy = -38 + Math.floor(i / 7) * 21; ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, 7); ctx.stroke(); });
+  ctx.restore();
+
+  // 櫃子（4 位數密碼鎖在中間抽屜）
   ctx.fillStyle = '#D9C29C'; ctx.fillRect(1000, 300, 135, 240);
   ctx.strokeStyle = '#A88A62'; ctx.lineWidth = 2; ctx.strokeRect(1000, 300, 135, 240);
-  for (let i = 0; i < 3; i++) { ctx.strokeRect(1010, 316 + i * 72, 115, 62); ctx.fillStyle = '#8C6A4A'; ctx.fillRect(1058, 342 + i * 72, 20, 6); }
+  for (let i = 0; i < 3; i++) {
+    const open = i === 1 && R.cabinetOpen, dx = open ? 10 : 0, dy = open ? 8 : 0;
+    if (open) { ctx.fillStyle = '#8C6A4A'; ctx.fillRect(1010, 316 + i * 72, 115, 62); }
+    ctx.fillStyle = '#D9C29C'; ctx.fillRect(1010 - dx, 316 + i * 72 + dy, 115 + dx * 2, 62);
+    ctx.strokeStyle = '#A88A62'; ctx.strokeRect(1010 - dx, 316 + i * 72 + dy, 115 + dx * 2, 62);
+    ctx.fillStyle = '#8C6A4A'; ctx.fillRect(1058, 342 + i * 72 + dy, 20, 6);
+  }
+  if (!R.cabinetOpen) { // 掛鎖
+    const lx = 1068, ly = 372 + (R.lockShake2 || 0);
+    ctx.strokeStyle = '#B5862D'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(lx, ly, 6, Math.PI, 0); ctx.stroke();
+    ctx.fillStyle = '#E8C27A'; rr(lx - 9, ly, 18, 15, 3); ctx.fill();
+    ctx.fillStyle = '#6E5238'; ctx.fillRect(lx - 1, ly + 5, 2, 6);
+  }
   ctx.fillStyle = '#B38655'; ctx.fillRect(994, 294, 147, 8);
-  // 相框
-  ctx.save(); ctx.translate(1039, 264);
-  ctx.fillStyle = '#8C6A4A'; rr(-31, -36, 62, 68, 4); ctx.fill();
-  if (!R.frameOpen) { ctx.fillStyle = '#BCD9EE'; ctx.fillRect(-24, -29, 48, 46); drawGroupPhotoMini(0, -6, 0.5); }
-  else { ctx.fillStyle = '#5B4636'; ctx.fillRect(-24, -29, 48, 46); }
-  ctx.fillStyle = '#6E5238'; ctx.fillRect(-4, 32, 8, 4);
-  ctx.restore();
-  // 筆筒
+  // 櫃子上：筆筒與小盆栽
   ctx.fillStyle = '#5B7FB8'; rr(1092, 266, 30, 30, 4); ctx.fill();
   ctx.strokeStyle = '#E8564A'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(1098, 268); ctx.lineTo(1094, 246); ctx.stroke();
   ctx.strokeStyle = '#3B3B3B'; ctx.beginPath(); ctx.moveTo(1112, 268); ctx.lineTo(1116, 248); ctx.stroke();
-  if (!R.hasCutter && !R.frameOpen) { ctx.fillStyle = '#F2C230'; ctx.fillRect(1103, 238, 7, 30); ctx.fillStyle = '#CFD5DC'; poly([[1103, 238], [1110, 238], [1106.5, 228]], '#CFD5DC'); }
+  ctx.fillStyle = '#C46A5A'; rr(1018, 272, 24, 22, 4); ctx.fill(); ctx.fillStyle = '#5E8C4E'; ctx.beginPath(); ctx.arc(1030, 264, 11, 0, 7); ctx.fill();
+  // 高處的合照（要墊腳才拿得到）
+  ctx.strokeStyle = '#8C6A4A'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(1063, 96); ctx.lineTo(1063, 104); ctx.stroke();
+  ctx.fillStyle = '#8C6A4A'; ctx.beginPath(); ctx.arc(1063, 96, 3, 0, 7); ctx.fill();
+  if (!R.hasPhoto) {
+    ctx.save(); ctx.translate(1063, 146);
+    ctx.fillStyle = '#8C6A4A'; rr(-36, -42, 72, 84, 4); ctx.fill();
+    ctx.fillStyle = '#BCD9EE'; ctx.fillRect(-29, -35, 58, 70);
+    ctx.fillStyle = '#F7EFD9'; ctx.fillRect(-24, -30, 48, 10); ctx.fillStyle = '#1D9E75'; ctx.font = `bold 8px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('CSF 2026', 0, -25);
+    drawGroupPhotoMini(0, 8, 0.6);
+    ctx.restore();
+  }
 
   // 冰箱與成績單（封印點）
   ctx.fillStyle = '#E8EEF2'; rr(1148, 196, 88, 344, 8); ctx.fill();
@@ -478,10 +506,12 @@ function drawRoom(R, t) {
     if (R.hasMirror) glow(1196, 300, 60, 0.18 + 0.15 * p, '160,180,255');
   }
 
-  // 垃圾桶
-  ctx.fillStyle = '#7A8590'; poly([[958, 490], [998, 490], [993, 540], [963, 540]], '#7A8590');
-  ctx.fillStyle = '#5E6872'; ctx.fillRect(955, 484, 46, 8);
-  if (!R.found.trash) { ctx.fillStyle = PAL.paper; poly([[968, 486], [985, 480], [990, 488]], PAL.paper); }
+  // 垃圾桶（翻倒前看不到裡面的東西）
+  ctx.save(); ctx.translate(993, 540); ctx.rotate(-(R.trashTip || 0) * 1.25);
+  poly([[-35, -50], [5, -50], [0, 0], [-30, 0]], '#7A8590');
+  ctx.fillStyle = '#5E6872'; ctx.fillRect(-38, -56, 46, 8);
+  ctx.restore();
+  if ((R.trashTip || 0) > 0.9) { poly([[930, 532], [948, 526], [952, 536]], PAL.paper); poly([[912, 536], [924, 531], [928, 539]], '#E9D6B4'); }
 
   // 餐桌
   ctx.fillStyle = PAL.woodD; ctx.fillRect(520, 430, 360, 16);
@@ -501,14 +531,13 @@ function drawRoom(R, t) {
   if (!R.clues.flyer) { ctx.save(); ctx.translate(768, 418); ctx.rotate(0.12); ctx.fillStyle = '#F6E27A'; ctx.fillRect(-30, -10, 54, 20); ctx.fillStyle = '#C0392B'; ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('+30', -4, 1); ctx.restore(); }
 
   // 椅子：阿澄這邊（書包在上面）、爸爸的座位
-  drawChair(465, 1); drawChair(920, -1);
+  drawChair(465, 1); drawChair(chairX(R), -1);
   // 書包
   ctx.save(); ctx.translate(465, 452);
   ctx.fillStyle = R.bagOpen ? '#4D6FA8' : '#3E5C93'; rr(-30, -32, 60, 54, 10); ctx.fill();
   ctx.fillStyle = '#2F4677'; rr(-24, -10, 48, 26, 6); ctx.fill();
   ctx.strokeStyle = '#2F4677'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -32, 12, Math.PI, 0); ctx.stroke();
-  if (!R.bagOpen) { ctx.fillStyle = '#C9A43B'; rr(-8, -2, 16, 14, 3); ctx.fill(); ctx.strokeStyle = '#C9A43B'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -2, 5, Math.PI, 0); ctx.stroke(); }
-  else { ctx.fillStyle = PAL.paper; ctx.fillRect(-14, -40, 22, 12); }
+  ctx.fillStyle = PAL.paper; ctx.fillRect(-14, -40, 22, 12); // 露出一角的選組單
   ctx.restore();
 
   // 隱藏的手冊碎片
@@ -523,7 +552,7 @@ function drawRoom(R, t) {
 
   // 角色
   if (R.dadAlpha > 0) drawDad(930, 604, 1, -1, R.dadFace, true, R.dadAlpha);
-  drawHero(R.hero.x, ROOM.floorY + 6, 1, R.hero.dir, R.hero.moving ? R.hero.walk : 0, R.heroFace);
+  drawHero(R.hero.x, ROOM.floorY + 6 - (R.heroLift || 0), 1, R.hero.dir, R.hero.moving ? R.hero.walk : 0, R.heroFace);
   drawCat(R.cat.x, ROOM.floorY + 10, 0.9, R.cat.dir, t, !R.cat.moving, R.cat.walk);
 
   // 房間鎖住時的暗角
@@ -533,7 +562,7 @@ function drawRoom(R, t) {
   // 選取中的物件外框
   if (R.hover) {
     const h = HOTSPOTS.find(o => o.id === R.hover);
-    if (h && !(h.frag)) { ctx.strokeStyle = 'rgba(255,210,122,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(h.x - 4, h.y - 4, h.w + 8, h.h + 8); ctx.setLineDash([]); }
+    if (h && !(h.frag)) { if (h.chair) { const cx = chairX(R); h.x = cx - 35; h.walk = cx - 60; } ctx.strokeStyle = 'rgba(255,210,122,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(h.x - 4, h.y - 4, h.w + 8, h.h + 8); ctx.setLineDash([]); }
   }
   // 物件彈跳的光圈
   if (R.ping) { const p = R.ping; ctx.strokeStyle = `rgba(255,210,122,${1 - p.k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, 20 + p.k * 50, 0, 7); ctx.stroke(); }

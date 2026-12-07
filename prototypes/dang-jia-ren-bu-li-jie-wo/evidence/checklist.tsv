@@ -1,0 +1,21 @@
+L1	pass	evidence/play.png	夜藍底與建築、暖黃亮窗與門燈、米色紙卡介面；等角小城、娃娃屋剖面房間、圓臉小人只靠眉毛嘴巴變表情（draw.js:20 drawFace）；亮燈沿街擴散在 draw.js:322
+L2	pass	evidence/play.png	右上工具列（收集冊／信箱／求助／設定）、右下陪伴貓與對話框；對質用上方家人台詞＋下方指令選單的回合版面（game.js:874 buildConfrontUI），無戰鬥用語
+L3	pass	evidence/play.png	大廳等角投影 iso()（draw.js:190）並由 townCamera 跟隨主角平移（game.js:219）；房間固定一畫面側面剖面；對質鏡頭拉近 confront_zoom（game.js:870）
+F1	pass	evidence/play.png	可點地面或方向鍵走動、貓跟隨（game.js:227 updateTown）；五棟樓只有劇情 3 可進，其他顯示「之後開放」（game.js:286 tryDoor）；窗旁三顆星（draw.js:335）；右上工具列
+F2	pass	game.js:611	密碼鎖 openLock、拼圖 openPuzzle（game.js:666）、時間排序 openSort（game.js:712）、物品組合 美工刀＋相框 combine（game.js:465）、隱藏物件 5 片碎片 findFrag（game.js:477）；誤導線索補習班傳單（story3.js clues.flyer）
+F3	pass	game.js:762	拖曳或點選卡片放進證據格；放入傳單會指出矛盾並退回；成立後 SVG 連線依序發光，接著揭曉頁（openReveal）——瀏覽器內實際操作確認
+F4	pass	game.js:855	心門 5 格從 1 格起、4 句台詞含關鍵詞標籤、手牌拖到台詞上、先聽完多說一句、傾聽之鏡、暫停一下；關到 0 進暫停空間（game.js:1006），三種結局與 3 格門檻（finalReveal）
+F5	pass	game.js:351	情緒卡 8 張選 1–2 張並說出獨白；貓三層提示不扣分 hintFor（game.js:1124）；回顧四頁含反思三問與沒寄出的信，可略過（openReview game.js:1037）
+F6	pass	game.js:1072	第一扇窗亮燈後 openLearn 習得傾聽之鏡；重回房間選技能點成績單可開封印 openSeal（game.js:1083）；對質中 skill_uses 次（confAction skill）
+F7	not_assessed	game.js:65	GSAP 動畫與減少動態設定已看過運作（RM()／D()）；音效與漸強背景音由 Web Audio 合成（SFX、MUS、musicStep），但我聽不到聲音，無法確認聽起來如何；文字大小與音效開關在設定 openSettings（game.js:1166）
+S1	pass	evidence/play.png	可走動的等角小城大廳
+S2	pass	game.js:418	房間物件點擊、主角走過去調查（interact），五種機關模板都在
+S3	pass	game.js:762	推理板
+S4	pass	game.js:855	回合制對質
+S5	pass	game.js:1181	技能欄（傾聽之鏡可用、回憶之光與換位視角上鎖顯示門檻）、習得新技能畫面
+S6	pass	game.js:1083	精簡版：一個封印點（成績單）＋收集冊裡的回憶冊區塊
+S7	pass	game.js:1006	情緒卡、暫停空間（房間與對質都可進）、貓的提示
+S8	pass	game.js:1037	回顧三問與沒寄出的信，信存進信箱（localStorage）
+S9	pass	game.js:189	精簡版：三顆星依隱藏回憶、不用提示通關、看過三種結局點亮（refreshTown），畫在故事之窗旁
+M1	pass	evidence/play.png	標題頁內容提示＋求助專線；廣場上只有劇情 3 的窗在閃且有光標；點地面走、貓跟；進門後開場、衝突句震動、門鎖上（lineHooks game.js:306）；情緒卡與獨白；貓提示並在書包上打光圈（startRoom）
+C1	pass	game.js:465	卡點鏈：美工刀→相框→合照背面日期→書包密碼；碎片→拼圖；照片牆排序；推理板分辨傳單；心門開合與暫停空間；重玩可開封印。實際要花幾分鐘屬手感，要靠試玩確認

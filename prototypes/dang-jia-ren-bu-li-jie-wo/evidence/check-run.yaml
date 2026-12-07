@@ -1,0 +1,125 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/158.0.0.0"
+time: "2026-12-07 17:17:29"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Look: 夜藍（#1B2547 底、#34457A 建築）＋暖燈黃（#FFD27A，亮窗、重點、心門光）＋牛奶白／米色紙卡（線索卡、介面）。大廳是等角 2.5D 小城：五棟樓、暗窗與亮窗分明、石板廣場、路燈、樹，主角與貓在上面走。房間是側面剖開的娃娃屋：牆、地板、家具剖面清楚。圓臉小人，表情靠眉毛與嘴巴。招牌細節：窗戶亮燈時暖光從窗口沿街擴散，整座城的夜色變淡。every figure drawn, no emoji, no plain circles."
+  - id: L2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "References: 設計說明 v2 的介面與流程；企劃書介面草圖（右上工具列、右下陪伴動物）；JRPG 回合戰的版面（上方對手、下方指令選單）只借版面，不借戰鬥語彙。"
+  - id: L3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "View: 大廳 2.5D 等角／房間 2D 側面剖面 · Camera: 大廳固定等角、跟隨主角平移；房間固定一畫面，對質時鏡頭拉近"
+  - id: F1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "等角小城大廳：可走動、貓跟隨、五扇窗（一扇可進，四扇「之後開放」）、窗旁三顆星、右上工具列（收集冊、信箱、求助、設定）"
+  - id: F2
+    result: pass
+    evidence: "game.js:611"
+    item: "劇情 3 餐桌房間：5 種機關模板（密碼鎖、拼圖、時間排序、物品組合、隱藏物件）＋誤導線索"
+  - id: F3
+    result: pass
+    evidence: "game.js:762"
+    item: "推理板：拖曳證據、矛盾偵測、連線發光、揭曉"
+  - id: F4
+    result: pass
+    evidence: "game.js:855"
+    item: "回合制對質：心門 5 格、4 句話＋關鍵詞、手牌、先聽完、技能、暫停空間、三種結局"
+  - id: F5
+    result: pass
+    evidence: "game.js:351"
+    item: "情緒卡與內心獨白、貓的三層提示、回顧（三問＋沒寄出的信，可略過）"
+  - id: F6
+    result: pass
+    evidence: "game.js:1072"
+    item: "技能成長：通關學會傾聽之鏡，封印點（成績單）可開，對質中可用 1 次"
+  - id: F7
+    result: not_run
+    mark: not assessed
+    why: "GSAP 動畫與減少動態設定已看過運作（RM()／D()）；音效與漸強背景音由 Web Audio 合成（SFX、MUS、musicStep），但我聽不到聲音，無法確認聽起來如何；文字大小與音效開關在設定 openSettings（game.js:1166）"
+    evidence: "game.js:65"
+    item: "大膽版動畫（GSAP，支援減少動態）＋即時合成音效與漸強背景音；文字大小、音效開關"
+  - id: S1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "城市大廳（可走動） · in the slice"
+  - id: S2
+    result: pass
+    evidence: "game.js:418"
+    item: "密室探索與 5 種機關 · in the slice"
+  - id: S3
+    result: pass
+    evidence: "game.js:762"
+    item: "推理板 · in the slice"
+  - id: S4
+    result: pass
+    evidence: "game.js:855"
+    item: "回合制對質關 · in the slice"
+  - id: S5
+    result: pass
+    evidence: "game.js:1181"
+    item: "能力成長／技能 · in the slice"
+  - id: S6
+    result: pass
+    evidence: "game.js:1083"
+    item: "封印點與回憶冊 · thin stand-in *(guessed)*"
+  - id: S7
+    result: pass
+    evidence: "game.js:1006"
+    item: "情緒卡、暫停空間、陪伴動物提示 · in the slice"
+  - id: S8
+    result: pass
+    evidence: "game.js:1037"
+    item: "回顧與反思三問、沒寄出的信 · in the slice"
+  - id: S9
+    result: pass
+    evidence: "game.js:189"
+    item: "星星收集 · thin stand-in *(guessed)*"
+  - id: M1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "內容提示（家庭衝突、可隨時暫停或求助）→ 主角和橘貓站在夜晚廣場，五扇窗都暗著，只有一扇在閃 → 點地面走過去（貓跟著），在門前按「進去」→ 餐桌場景，爸爸說「你數學從小就不好，念化學以後會很辛苦。」主角沉默，門「喀」地鎖上 → 選 1～2 張情緒卡，主角說出內心獨白 → 房間可操作，貓把頭轉向書包；點書包，它彈一下、跳出 4 位數密碼鎖。60 秒內第一次感覺到「這間房間藏著東西」。"
+  - id: C1
+    result: pass
+    evidence: "game.js:465"
+    item: "第一個卡點在 2～3 分鐘：書包密碼不在書包上，要先用美工刀把合照從相框取出，翻到背面才看到日期。之後是找齊散落碎片再拼回手冊、照片牆照時間排好、推理板上分辨誤導線索。每道機關不靠提示約 1～2 分鐘；貓的三層提示不扣分。對質關的張力來自心門開合：拿錯卡關一格，關到 0 不是失敗，進暫停空間「回去再談」或「今天先到這裡」。沒有倒數計時。學會傾聽之鏡後重玩房間，可打開封印點，對質中能用一次技能。"
+measures:
+  - id: step-time
+    value: 5.100
+    unit: ms
+    by: browser
+    detail: "mean 0.026 ms, slowest 5.100 ms, 248 steps"

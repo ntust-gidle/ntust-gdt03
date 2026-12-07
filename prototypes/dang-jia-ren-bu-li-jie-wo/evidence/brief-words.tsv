@@ -1,0 +1,11 @@
+繁體中文（台灣用語）	所有介面、台詞、提示都是繁體中文台灣用語（story3.js、game.js）	evidence/play.png
+視覺化	每個機關都是可拖曳的圖像操作：相框組合、拼圖吸附、照片排序、推理板連線發光、心門開合	evidence/play.png
+a 的配色	夜藍 #1B2547／#34457A＋暖燈黃 #FFD27A＋米色紙卡，用在小城、房間與卡片	evidence/play.png
+c 的大廳	大廳是等角 2.5D 小城（iso() 投影、五棟等角大樓、石板街、路燈與樹），鏡頭跟著主角平移	evidence/play.png
+等角 2.5D 小城大廳	drawTown()：等角大樓、街道與前景依深度排序	evidence/play.png
+夜色剖面娃娃屋	房間用側面剖開的娃娃屋：厚牆剖面、壁紙、護牆板、木地板（drawRoom）	evidence/figures.png
+大膽	兩個重點做大：窗戶亮燈時暖光沿街擴散、夜色變淡；對質時鏡頭拉近、背景隨心門明暗；其餘為卡片翻面飛入、碎片吸附、連線發光（GSAP，支援減少動態效果）	evidence/play.png
+要有聲音	Web Audio 即時合成：開鎖喀聲、卡片翻面、吸附、心門開關、對質心跳漸強、各段背景和弦	miss: 截圖看不到聲音，程式在 game.js 的 SFX 與 MUS
+RPG 外殼	可走動的城市、貓隊友、回合制對質指令選單（先聽完／技能／問問貓／暫停）、技能欄、習得新技能畫面；不用血量與戰鬥用語	evidence/play.png
+貓	陪伴動物是橘貓：小城與房間跟著主角走，右下角點牠拿三層提示	evidence/figures.png
+2.5D	大廳的等角 2.5D 投影：大樓有屋頂、左右兩面與高度，主角在石板街上走	evidence/play.png

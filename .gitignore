@@ -177,3 +177,6 @@ $RECYCLE.BIN/
 # 企劃書不放公開 repo（只留在本機）
 design/demo企劃書.md
 design/source/
+design/game-brief.md
+design/劇情3-文字稿.md
+prototypes/dang-jia-ren-bu-li-jie-wo/brief.md

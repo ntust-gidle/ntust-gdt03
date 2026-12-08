@@ -173,3 +173,7 @@ $RECYCLE.BIN/
 # the project root. Anchored so a reports/ folder elsewhere stays tracked.
 /reports/
 /test-results/
+
+# 企劃書不放公開 repo（只留在本機）
+design/demo企劃書.md
+design/source/

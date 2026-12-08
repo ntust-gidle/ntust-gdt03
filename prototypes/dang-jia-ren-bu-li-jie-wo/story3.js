@@ -123,7 +123,7 @@ window.STORY3 = {
 
   // ---- 對質關 ----
   confront: {
-    doorStart: 1, doorMax: 5, doorRetry: 2,
+    doorStart: 2, doorMax: 5, doorRetry: 2, // 實際數值以 config.js 為準
     lines: [
       {
         id: 'c1', text: '你數學從小就不好。', keys: ['數學', '從小'],
@@ -164,6 +164,7 @@ window.STORY3 = {
     ],
     mislead: '那是你媽拿回來的。我又沒說要你去補。',
     misleadUnder: '（爸爸的眉頭皺得更緊了）',
+    misleadSelf: '（……也對。傳單是媽媽拿的，這好像是我自己想太多了。）',
     listenOnce: '（爸爸已經說完了。）',
     pauseCat: '心門關上了。沒關係，我們先到旁邊坐一下。',
     retryLine: '（再談一次。爸爸的語氣好像緩和了一點。）',
@@ -171,6 +172,18 @@ window.STORY3 = {
       { id: 'f1', label: '提出具體請求', say: '爸，可以跟我一起查資料再決定嗎？', need: 3, ending: 'crack' },
       { id: 'f2', label: '說出自己想要的', say: '我是真的有興趣，我想試試看。', need: 0, ending: 'lamps' },
       { id: 'f3', label: '今天先到這裡', say: '我想先靜一靜，我們改天再說。', need: 0, ending: 'blank' },
+    ],
+  },
+
+  // ---- 爸爸「可能」的視角：對質後、結局前，玩家親手翻開 ----
+  dadView: {
+    title: '那天晚上，爸爸的書桌',
+    sub: '點點看桌上的東西。以下都只是「可能」的樣子，不是事實。',
+    done: '翻完了。這些都只是可能——真正的答案，要等爸爸自己說。',
+    items: [
+      { id: 'd1', name: '手機', text: '也許……那天晚上，他在搜尋列打了「化學系 出路」，刪掉，又改打「化學系 念得累嗎」。' },
+      { id: 'd2', name: '老花眼鏡', text: '也許……他戴著老花眼鏡，把手冊上的數學要求看了三遍，最後拿紅筆圈起來。' },
+      { id: 'd3', name: '舊照片', text: '也許……他想起你小時候把廚房弄得一片紫，那天他笑得比誰都大聲。' },
     ],
   },
 

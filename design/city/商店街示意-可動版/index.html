@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>商店街示意圖</title>
+<style>html,body{margin:0;background:#0A0E26;height:100%;display:flex;align-items:center;justify-content:center}canvas{max-width:100vw;max-height:100vh;aspect-ratio:16/9}</style></head>
+<body><canvas id="c" width="1280" height="720"></canvas>
+<script>
+const W = 1280, H = 720, FONT = '"PingFang TC", "Noto Sans TC", sans-serif';
+let ctx = document.getElementById('c').getContext('2d');
+</script>
+<script src="draw.js"></script>
+<script>
+// 商店街示意：沿用大廳的等角畫法與配色，只多了「店面」這種建築
+function clipPoly(pts, fn) { ctx.save(); ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath(); ctx.clip(); fn(); ctx.restore(); }
+
+function drawShop(s, t) {
+  const { gx, gy0, w, d, h } = s, gy1 = gy0 + d, gx1 = gx + w;
+  const P = (u, z, out = 0) => iso(gx + u, gy1 + out, z), Q = (v, z) => iso(gx1, gy0 + v, z);
+  poly([P(0, 0), P(w, 0), P(w, h), P(0, h)], s.colL);
+  poly([Q(0, 0), Q(d, 0), Q(d, h), Q(0, h)], s.colR);
+  poly([iso(gx, gy0, h), iso(gx1, gy0, h), iso(gx1, gy1, h), iso(gx, gy1, h)], PAL.roof);
+  poly([iso(gx, gy0, h + 6), iso(gx1, gy0, h + 6), iso(gx1, gy1, h + 6), iso(gx, gy1, h + 6)], null, '#5A6CA8', 2);
+  // 二樓窗
+  [0.5, w - 1.1].forEach((u, i) => poly([P(u, 118), P(u + 0.6, 118), P(u + 0.6, 142), P(u, 142)], i === 0 ? '#E8B860' : PAL.winDark));
+  [0.6, 1.6].forEach(v => poly([Q(v, 118), Q(v + 0.6, 118), Q(v + 0.6, 142), Q(v, 142)], '#3D4D80'));
+  // 一樓大櫥窗（暖光）
+  const win = [P(0.25, 8), P(w - 1.05, 8), P(w - 1.05, 66), P(0.25, 66)];
+  poly(win, '#F7DFB0');
+  clipPoly(win, () => { const [cx, cy] = P((w - 0.8) / 2, 34); glow(cx, cy, 90, 0.25, '255,190,110'); s.inside(cx, cy, t); });
+  poly(win, null, '#22305A', 3);
+  // 門
+  const du0 = w - 0.9, du1 = w - 0.3;
+  poly([P(du0, 0), P(du1, 0), P(du1, 56), P(du0, 56)], '#22305A');
+  poly([P(du0 + 0.05, 0), P(du1 - 0.05, 0), P(du1 - 0.05, 52), P(du0 + 0.05, 52)], '#7A5536');
+  poly([P(du0 + 0.12, 26), P(du1 - 0.12, 26), P(du1 - 0.12, 46), P(du0 + 0.12, 46)], '#FFD9A0');
+  // 條紋遮陽棚
+  const n = Math.round(w * 3);
+  for (let i = 0; i < n; i++) {
+    const u0 = 0.05 + (w - 0.1) * i / n, u1 = 0.05 + (w - 0.1) * (i + 1) / n;
+    poly([P(u0, 84), P(u1, 84), P(u1, 76, 0.3), P(u0, 76, 0.3)], i % 2 ? '#FFF3E2' : s.awning);
+  }
+  for (let i = 0; i < n; i++) { const um = 0.05 + (w - 0.1) * (i + 0.5) / n, [x, y] = P(um, 76, 0.3); ctx.fillStyle = i % 2 ? '#FFF3E2' : s.awning; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI); ctx.fill(); }
+  // 招牌
+  const sg = [P(0.5, 92), P(w - 0.5, 92), P(w - 0.5, 112), P(0.5, 112)];
+  poly(sg, '#F3E6CF', '#B5862D', 2);
+  const [tx, ty] = P(w / 2, 102);
+  ctx.save(); ctx.translate(tx, ty); ctx.transform(1, -0.5, 0, 1, 0, 0);
+  ctx.fillStyle = PAL.ink; ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.name, 0, 1); ctx.restore();
+  // 招牌燈
+  const [lx, ly] = P(w / 2, 118); glow(lx, ly, 40, 0.3);
+}
+
+// 櫥窗內容
+function insideGroom(cx, cy, t) {
+  ctx.fillStyle = '#F7F2FF'; rr(cx - 46, cy + 6, 92, 26, 12); ctx.fill();
+  drawCat(cx, cy + 14, 0.5, 1, t, true);
+  ctx.fillStyle = '#FFFFFF';
+  for (let i = 0; i < 9; i++) { const a = i * 0.7 + t, r = 5 + (i % 3) * 2; ctx.beginPath(); ctx.arc(cx - 40 + i * 10, cy + 4 - Math.abs(Math.sin(a)) * 12, r, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#C9A8F0'; rr(cx + 40, cy - 30, 26, 12, 5); ctx.fill(); ctx.fillRect(cx + 50, cy - 20, 6, 18);
+}
+function insideFlower(cx, cy, t) {
+  const cols = ['#ED93B1', '#FAC775', '#F0997B', '#C9A8F0', '#FFFFFF'];
+  for (let b = 0; b < 4; b++) {
+    const x = cx - 54 + b * 36, y = cy + 26;
+    ctx.fillStyle = '#5F6E9E'; rr(x - 13, y - 14, 26, 22, 4); ctx.fill();
+    for (let k = 0; k < 6; k++) { ctx.fillStyle = '#4C8A4A'; ctx.fillRect(x - 6 + k * 2.5, y - 30, 1.5, 18); ctx.fillStyle = cols[(b + k) % 5]; ctx.beginPath(); ctx.arc(x - 8 + k * 3.5, y - 32 - (k % 2) * 6, 6, 0, 7); ctx.fill(); }
+  }
+}
+function insideCake(cx, cy, t) {
+  ctx.fillStyle = '#E9D6B4'; rr(cx - 70, cy + 22, 140, 8, 3); ctx.fill();
+  const cake = (x, s, c) => { ctx.fillStyle = '#FFF8EA'; ctx.beginPath(); ctx.ellipse(x, cy + 22, 26 * s, 6 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = c; rr(x - 22 * s, cy + 22 - 30 * s, 44 * s, 28 * s, 6 * s); ctx.fill(); ctx.fillStyle = '#FFFFFF'; rr(x - 22 * s, cy + 22 - 32 * s, 44 * s, 8 * s, 4 * s); ctx.fill(); ctx.fillStyle = '#E24B4A'; ctx.beginPath(); ctx.arc(x, cy + 22 - 36 * s, 4 * s, 0, 7); ctx.fill(); };
+  cake(cx - 42, 0.8, '#F4C0D1'); cake(cx, 1.1, '#F5D9A8'); cake(cx + 44, 0.8, '#B9D9C0');
+}
+
+// 地上的零錢：會發光、上下浮動
+function drawCoin(gx, gy, t, i) {
+  const [x, y] = iso(gx, gy), b = Math.sin(t * 3 + i) * 3;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y, 9, 4, 0, 0, 7); ctx.fill();
+  glow(x, y - 14 + b, 22, 0.45);
+  ctx.fillStyle = '#E8B04A'; ctx.beginPath(); ctx.ellipse(x, y - 14 + b, 9, 9, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#FAD27A'; ctx.beginPath(); ctx.ellipse(x - 1, y - 15 + b, 6, 6, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#B5862D'; ctx.font = `bold 9px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('1', x - 1, y - 15 + b);
+}
+// 花店擺在門口的花桶
+function drawBucket(gx, gy) {
+  const [x, y] = iso(gx, gy);
+  ctx.fillStyle = '#5F6E9E'; rr(x - 10, y - 18, 20, 18, 3); ctx.fill();
+  ['#ED93B1', '#FAC775', '#FFFFFF', '#F0997B'].forEach((c, k) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x - 7 + k * 5, y - 24 - (k % 2) * 5, 5, 0, 7); ctx.fill(); });
+}
+
+const shops = [
+  { name: '寵物美容館', gx: 0.5, gy0: -4, w: 3.4, d: 3, h: 160, colL: '#3A4A80', colR: '#4A5C96', awning: '#F0997B', inside: insideGroom },
+  { name: '花店', gx: 5.2, gy0: -4, w: 3.4, d: 3, h: 150, colL: '#34457A', colR: '#43558F', awning: '#ED93B1', inside: insideFlower },
+  { name: '甜點店', gx: 9.9, gy0: -4, w: 3.4, d: 3, h: 170, colL: '#3A4A80', colR: '#4A5C96', awning: '#FAC775', inside: insideCake },
+];
+const props = [
+  { kind: 'lamp', gx: 4.6, gy: 4.4 }, { kind: 'lamp', gx: 9.4, gy: 4.4 }, { kind: 'lamp', gx: 14.2, gy: 4.4 },
+  { kind: 'tree', gx: 2.2, gy: 5.2 }, { kind: 'tree', gx: 12, gy: 5.3 }, { kind: 'bench', gx: 6.4, gy: 4.1 },
+];
+const coins = [[3.0, 1.0], [8.8, 2.6], [12.6, 0.9]];
+
+function frame(ms) {
+  const t = ms / 1000;
+  camX = -80; camY = -190;
+  const top = '18,26,54', bot = '34,46,92';
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgb(${top})`); g.addColorStop(1, `rgb(${bot})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) { const sx = (i * 197) % W, sy = (i * 113) % 260, tw = 0.5 + 0.5 * Math.sin(t * 1.3 + i); ctx.fillStyle = `rgba(246,231,184,${0.25 + 0.5 * tw})`; ctx.fillRect(sx, sy, 2, 2); }
+  ctx.fillStyle = '#F6E7B8'; ctx.beginPath(); ctx.arc(1130, 90, 30, 0, 7); ctx.fill(); ctx.fillStyle = `rgb(${top})`; ctx.beginPath(); ctx.arc(1144, 80, 27, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(20,28,60,0.8)'; for (let i = 0; i < 14; i++) { const bh = 60 + ((i * 37) % 70); ctx.fillRect(i * 100, 300 - bh, 70, bh + 200); }
+  ctx.save(); ctx.scale(1.7, 1.7);
+  for (let gy = -1; gy < 7; gy++) for (let gx = -6; gx < 22; gx++) {
+    const c = gy < 0 ? '#46527F' : ((gx + gy) % 2 ? PAL.stone : PAL.stone2);
+    poly([iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], c, 'rgba(20,28,60,0.35)', 1);
+  }
+  poly([iso(-6, 0), iso(22, 0), iso(22, 0.12), iso(-6, 0.12)], '#5A6694');
+  // 櫥窗光灑到人行道
+  shops.forEach(s => { const [x, y] = iso(s.gx + 1.3, 0.6); glow(x, y, 130, 0.3); });
+  shops.forEach(s => drawShop(s, t));
+  ctx.fillStyle = 'rgba(10,14,40,0.22)'; ctx.fillRect(0, 0, W, H);
+  shops.forEach(s => { const [x, y] = iso(s.gx + 1.3, -0.6, 30); glow(x, y, 90, 0.25, '255,190,110'); });
+  const items = [];
+  props.forEach(p => items.push({ d: p.gx + p.gy, f: () => p.kind === 'lamp' ? drawLamp(p.gx, p.gy, t) : p.kind === 'tree' ? drawTree(p.gx, p.gy, t) : drawBench(p.gx, p.gy) }));
+  [[5.6, -0.3], [6.2, -0.25], [8.0, -0.3]].forEach(([a, b]) => items.push({ d: a + b, f: () => drawBucket(a, b) }));
+  coins.forEach(([a, b], i) => items.push({ d: a + b, f: () => drawCoin(a, b, t, i) }));
+  items.push({ d: 5.6, f: () => { const [x, y] = iso(3.3, 2.3); drawCat(x, y, 0.62, 1, t, true); } });
+  items.push({ d: 6.6, f: () => { const [x, y] = iso(4.6, 2.0); drawHero(x, y, 0.5, 1, 0); } });
+  items.sort((a, b) => a.d - b.d).forEach(i => i.f());
+  ctx.restore();
+  // 左上角：零錢與今天還能撿幾枚
+  ctx.fillStyle = 'rgba(255,251,242,0.95)'; rr(24, 22, 250, 46, 23); ctx.fill();
+  ctx.fillStyle = '#E8B04A'; ctx.beginPath(); ctx.arc(50, 45, 12, 0, 7); ctx.fill(); ctx.fillStyle = '#FAD27A'; ctx.beginPath(); ctx.arc(49, 44, 8, 0, 7); ctx.fill();
+  ctx.fillStyle = PAL.ink; ctx.font = `bold 20px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('120 元', 72, 45);
+  ctx.font = `14px ${FONT}`; ctx.fillStyle = '#6E5238'; ctx.fillText('今天還有 3 枚', 150, 46);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>

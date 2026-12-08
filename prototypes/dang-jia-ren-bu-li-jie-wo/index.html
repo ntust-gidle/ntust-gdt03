@@ -159,6 +159,15 @@
   .learn { text-align: center; width: 640px; }
   .learn svg { width: 150px; height: 150px; }
   .tip { font-size: calc(14px * var(--fs)); color: var(--ink2); }
+  .desk { display: flex; gap: 18px; justify-content: center; margin: 14px 0 6px; padding: 22px 16px; background: linear-gradient(#8A6040, #6E4A30); border-radius: 16px; box-shadow: inset 0 -8px 0 rgba(0,0,0,.18); perspective: 900px; }
+  .dcard { pointer-events: auto; width: 214px; height: 210px; border: 0; border-radius: 14px; background: #FFF8EA; box-shadow: 0 6px 0 rgba(0,0,0,.25); cursor: pointer; padding: 14px; font: inherit; color: var(--ink); }
+  .dcard .dfront { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 8px; font-size: calc(18px * var(--fs)); }
+  .dcard .dfront svg { width: 96px; height: 96px; }
+  .dcard .dback { display: none; text-align: left; font-size: calc(16px * var(--fs)); line-height: 1.55; }
+  .dcard .dback p { margin: 0 0 6px; }
+  .dcard.dflip { background: #EEF0FF; cursor: default; }
+  .dcard.dflip .dfront { display: none; }
+  .dcard.dflip .dback { display: block; }
 </style>
 </head>
 <body>

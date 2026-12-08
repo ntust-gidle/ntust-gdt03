@@ -1000,6 +1000,7 @@ function playCard(k) {
     C.busy = true; C.dadFace = 'defensive'; setDoor(-1); state.shake = 0.3;
     heroSays('（遞出補習班傳單）');
     setTimeout(() => { typeInto($('#btext'), S.mislead); $('#bmore').textContent = S.misleadUnder; afterWrong(); }, 900);
+    setTimeout(() => heroSays(S.misleadSelf, 3000), 2600); // 阿澄自己發現想太多，不判對錯
   }
   else wrongCard(k, L);
 }
@@ -1057,7 +1058,38 @@ function finalReveal() {
     if (b.dataset.locked) { SFX.wrong(); shakeEl(b); return; }
     const f = fin.find(x => x.id === b.dataset.f); closeModal(m);
     heroSays(f.say, 2400);
-    setTimeout(() => endStory(f.ending), 2400);
+    setTimeout(() => openDadView(f.ending), 2400);
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// 爸爸「可能」的視角：桌上三樣東西，翻開才看見；隨時可以略過
+const DESK_ICON = {
+  d1: '<svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="52" rx="5" fill="#2C3A6B"/><rect x="23" y="12" width="18" height="36" rx="2" fill="#BFD4FF"/><rect x="26" y="18" width="12" height="3" fill="#2C3A6B"/><rect x="26" y="25" width="9" height="2" fill="#5A6280"/><circle cx="32" cy="53" r="2" fill="#BFD4FF"/></svg>',
+  d2: '<svg viewBox="0 0 64 64"><circle cx="20" cy="34" r="11" fill="#EEF4FF" stroke="#6B4A2B" stroke-width="3"/><circle cx="44" cy="34" r="11" fill="#EEF4FF" stroke="#6B4A2B" stroke-width="3"/><path d="M31 32 q1 -3 2 0" stroke="#6B4A2B" stroke-width="3" fill="none"/><path d="M9 32 L4 26 M55 32 L60 26" stroke="#6B4A2B" stroke-width="3"/></svg>',
+  d3: '<svg viewBox="0 0 64 64"><rect x="8" y="10" width="48" height="44" fill="#F7EFD9" stroke="#B5862D" stroke-width="2" transform="rotate(-5 32 32)"/><rect x="14" y="16" width="36" height="26" fill="#9B6BC8" transform="rotate(-5 32 32)"/><circle cx="30" cy="30" r="6" fill="#F2C9A0" transform="rotate(-5 32 32)"/><rect x="36" y="30" width="8" height="10" fill="#C9A8F0" transform="rotate(-5 32 32)"/></svg>',
+};
+function openDadView(ending) {
+  const V = S3.dadView, seen = new Set();
+  $('#conf').classList.add('hide'); $('#herosay') && $('#herosay').classList.add('hide');
+  const html = `<div style="width:760px"><h2>${V.title}</h2><p class="sub">${V.sub}</p>
+    <div class="desk">${V.items.map(it => `<button class="dcard" data-d="${it.id}"><div class="dfront">${DESK_ICON[it.id]}<b>${it.name}</b></div><div class="dback"><p>${it.text}</p><span class="maybe">可能</span></div></button>`).join('')}</div>
+    <p class="sub" id="dDone" style="visibility:hidden">${V.done}</p>
+    <div class="row"><button class="btn warm hide" id="dNext">繼續</button><button class="btn ghost" id="dSkip">略過</button></div></div>`;
+  const m = openModal(html, { noClose: true });
+  const go = () => { closeModal(m); endStory(ending); };
+  m.querySelector('#dSkip').onclick = go;
+  m.querySelector('#dNext').onclick = go;
+  if (!RM()) gs.from(m.querySelectorAll('.dcard'), { y: 30, opacity: 0, stagger: 0.15, duration: 0.5, ease: 'back.out(1.6)', delay: 0.2 });
+  m.querySelectorAll('.dcard').forEach(c => c.onclick = () => {
+    if (seen.has(c.dataset.d)) return;
+    seen.add(c.dataset.d); SFX.page();
+    if (RM()) c.classList.add('dflip');
+    else gs.to(c, { rotateY: 90, duration: 0.22, ease: 'power1.in', onComplete: () => { c.classList.add('dflip'); gs.fromTo(c, { rotateY: -90 }, { rotateY: 0, duration: 0.3, ease: 'back.out(1.4)' }); } });
+    if (seen.size === V.items.length) {
+      m.querySelector('#dDone').style.visibility = 'visible';
+      m.querySelector('#dNext').classList.remove('hide'); m.querySelector('#dSkip').classList.add('hide');
+    }
   });
 }
 

@@ -22,7 +22,7 @@ window.CONFIG = {
   lock_digits: { value: 4, min: 3, max: 6, step: 1 },              // digits on the bag lock
 
   // ---- 對質 ----
-  door_start: { value: 1, min: 0, max: 5, step: 1 },         // heart-door segments open at the start
+  door_start: { value: 2, min: 0, max: 5, step: 1 },         // heart-door segments open at the start
   door_max: { value: 5, min: 3, max: 8, step: 1 },           // segments in the heart door
   door_retry: { value: 2, min: 1, max: 5, step: 1 },         // segments open after "回去再談"
   request_needs: { value: 3, min: 1, max: 5, step: 1 },      // segments needed before "提出具體請求" appears

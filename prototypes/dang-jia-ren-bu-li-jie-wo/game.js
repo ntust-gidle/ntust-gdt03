@@ -6,7 +6,7 @@
 'use strict';
 
 /** 所有劇情的資料（storyN.js）。ST＝目前所在的劇情，SID＝它的 id；進門時由 setStory() 切換 */
-const STORIES = { story1: window.STORY1, story2: window.STORY2, story3: window.STORY3, story4: window.STORY4 };
+const STORIES = { story1: window.STORY1, story2: window.STORY2, story3: window.STORY3, story4: window.STORY4, story5: window.STORY5 };
 let ST = STORIES.story3, SID = 'story3';
 /** 目前劇情的房間邏輯（rooms.js 的 ROOM_LOGIC） */
 function LG() { return ROOM_LOGIC[SID]; }
@@ -23,7 +23,7 @@ function applyVars(o, v) { for (const k in v) if (!['duration', 'ease', 'delay',
 // 進度（只存在這台電腦的 localStorage；讀寫失敗也照常玩）
 const SAVE_KEY = 'djr_proto_v1';
 function defProg() {
-  return { lit: {}, endings: [], hidden: [], skills: [], letters: [], noHint: false, roomDone: false, settings: { fs: 1, sound: true, reduce: null },
+  return { lit: {}, endings: [], hidden: [], skills: [], letters: [], noHint: false, roomDone: false, settings: { fs: 1, sound: true, reduce: null, music: 50, sfx: 50 }, // music / sfx：0–100，50 是預設音量
     money: 0, got: [], owned: [], catAcc: null, coinDay: null, fortune: null, slips: [], tied: 0, // 小廟：今天的籤、抽過的籤號、綁了幾支
     // 金錢：錢包、拿過的藏錢點、買過的配件、貓戴的配件、今天撿過的零錢
     endingsBy: {}, doneBy: {}, noHintBy: {} }; // 每個劇情各自的結局紀錄、房間是否解完、是否沒用提示
@@ -62,6 +62,7 @@ const ICON = {
   mirror: '<svg viewBox="0 0 48 48"><circle cx="21" cy="19" r="13" fill="#BFD3FF" stroke="#E8C27A" stroke-width="4"/><path d="M14 14 a9 9 0 0 1 8 -4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="28" y="30" width="7" height="16" rx="3" transform="rotate(-40 31 38)" fill="#B07E50"/></svg>',
   candle: '<svg viewBox="0 0 48 48"><rect x="18" y="20" width="12" height="22" rx="2" fill="#F7EFD9"/><path d="M24 6 c5 6 4 11 0 12 c-4-1-5-6 0-12z" fill="#FFD27A"/><rect x="23" y="16" width="2" height="5" fill="#3B2B25"/></svg>',
   swap: '<svg viewBox="0 0 48 48"><circle cx="16" cy="24" r="9" fill="#F2C9A5"/><circle cx="32" cy="24" r="9" fill="#C9B9A2"/><path d="M10 10 h22 l-4-4 M38 38 h-22 l4 4" stroke="#FFE7AE" stroke-width="3" fill="none"/></svg>',
+  swap: '<svg viewBox="0 0 48 48"><circle cx="15" cy="20" r="9" fill="#F2C9A0" stroke="#8C6A4A" stroke-width="2"/><circle cx="33" cy="28" r="9" fill="#C7756B" stroke="#8C6A4A" stroke-width="2"/><path d="M10 38 q8 6 18 2 M38 10 q-8 -6 -18 -2" stroke="#E8C27A" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M26 38 l3 2 -2 3 M22 6 l-3 2 2 3" stroke="#E8C27A" stroke-width="3" fill="none" stroke-linecap="round"/></svg>',
   lock: '<svg viewBox="0 0 32 32"><path d="M10 14 v-4 a6 6 0 0 1 12 0 v4" stroke="#7A7466" stroke-width="3" fill="none"/><rect x="7" y="14" width="18" height="14" rx="3" fill="#7A7466"/></svg>',
   cutter: '<svg viewBox="0 0 40 40"><rect x="8" y="16" width="22" height="9" rx="2" fill="#F2C230" transform="rotate(-30 20 20)"/><path d="M27 9 l8 -5 l-3 8z" fill="#CFD5DC"/></svg>',
   photo: '<svg viewBox="0 0 40 40"><rect x="4" y="8" width="32" height="24" rx="2" fill="#fff" stroke="#8C6A4A" stroke-width="2"/><rect x="7" y="11" width="26" height="15" fill="#BCD9EE"/><circle cx="13" cy="18" r="3" fill="#F2C9A5"/><circle cx="20" cy="17" r="3" fill="#F2C9A5"/><circle cx="27" cy="18" r="3" fill="#F2C9A5"/></svg>',
@@ -81,13 +82,13 @@ const CLUE_ICON = {
   k_need: '<svg viewBox="0 0 64 64"><path d="M32 54 C10 38 12 18 22 18 c5 0 10 6 10 6 s5-6 10-6 c10 0 12 20-10 36z" fill="#E8786E"/><path d="M26 30 a6 6 0 1 1 10 4 c-2 2-3 3-3 6" stroke="#FFFBF2" stroke-width="3" fill="none" stroke-linecap="round"/></svg>',
   k_worry: '<svg viewBox="0 0 64 64"><path d="M10 32 a22 18 0 0 1 44 0z" fill="#5B7FB8"/><path d="M32 14 v-4 M32 32 v16 a4 4 0 0 1-8 0" stroke="#3B2B25" stroke-width="3" fill="none"/><path d="M14 52 l3-6 M26 56 l3-6 M42 54 l3-6" stroke="#85B7EB" stroke-width="3"/></svg>',
 };
-const EMO_COLOR = { angry: '#E8786E', wronged: '#9B8BD6', sad: '#7FA3CF', disappoint: '#A8A29A', helpless: '#C9B9A2', doubt: '#B5C7A0', irritated: '#F0A35C', numb: '#C7CCD6' };
+const EMO_COLOR = { angry: '#E8786E', wronged: '#9B8BD6', sad: '#7FA3CF', disappoint: '#A8A29A', helpless: '#C9B9A2', doubt: '#B5C7A0', irritated: '#F0A35C', scared: '#8FB8C8', numb: '#C7CCD6' };
 /** 情緒卡的臉：只用眉毛和嘴巴 */
 function emoFace(id) {
   const c = EMO_COLOR[id];
-  const brow = { angry: 'M18 22 l10 4 M46 22 l-10 4', wronged: 'M18 24 l10 -3 M46 24 l-10 -3', sad: 'M18 25 l10 -4 M46 25 l-10 -4', disappoint: 'M18 23 h10 M36 23 h10', helpless: 'M18 22 q5 -3 10 0 M36 22 q5 -3 10 0', doubt: 'M18 22 l10 2 M36 20 l10 -2', irritated: 'M18 21 l10 5 M46 21 l-10 5', numb: 'M18 24 h10 M36 24 h10' }[id];
-  const mouth = { angry: 'M24 46 q8 -6 16 0', wronged: 'M24 46 q4 -3 8 0 q4 3 8 0', sad: 'M24 47 q8 -7 16 0', disappoint: 'M24 45 h16', helpless: 'M24 44 q8 4 16 -2', doubt: 'M24 45 q6 2 8 0 q4 -2 8 1', irritated: 'M23 45 l4 -2 l4 2 l4 -2 l4 2 l4 -2', numb: 'M26 45 h12' }[id];
-  const extra = id === 'sad' ? '<path d="M22 34 q-2 5 0 7" stroke="#5B8BD6" stroke-width="3" fill="none"/>' : id === 'irritated' ? '<path d="M50 12 l4 -4 M54 16 l5 -2" stroke="#C0504A" stroke-width="3"/>' : '';
+  const brow = { scared: 'M18 21 l10 -4 M46 21 l-10 -4', angry: 'M18 22 l10 4 M46 22 l-10 4', wronged: 'M18 24 l10 -3 M46 24 l-10 -3', sad: 'M18 25 l10 -4 M46 25 l-10 -4', disappoint: 'M18 23 h10 M36 23 h10', helpless: 'M18 22 q5 -3 10 0 M36 22 q5 -3 10 0', doubt: 'M18 22 l10 2 M36 20 l10 -2', irritated: 'M18 21 l10 5 M46 21 l-10 5', numb: 'M18 24 h10 M36 24 h10' }[id];
+  const mouth = { scared: 'M28 46 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0', angry: 'M24 46 q8 -6 16 0', wronged: 'M24 46 q4 -3 8 0 q4 3 8 0', sad: 'M24 47 q8 -7 16 0', disappoint: 'M24 45 h16', helpless: 'M24 44 q8 4 16 -2', doubt: 'M24 45 q6 2 8 0 q4 -2 8 1', irritated: 'M23 45 l4 -2 l4 2 l4 -2 l4 2 l4 -2', numb: 'M26 45 h12' }[id];
+  const extra = id === 'scared' ? '<path d="M50 14 q-4 6 0 8 q4 -2 0 -8z" fill="#7FB2E0"/>' : id === 'sad' ? '<path d="M22 34 q-2 5 0 7" stroke="#5B8BD6" stroke-width="3" fill="none"/>' : id === 'irritated' ? '<path d="M50 12 l4 -4 M54 16 l5 -2" stroke="#C0504A" stroke-width="3"/>' : '';
   return `<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="${c}"/><circle cx="23" cy="31" r="3" fill="#2A1E1A"/><circle cx="41" cy="31" r="3" fill="#2A1E1A"/><path d="${brow}" stroke="#2A1E1A" stroke-width="3" fill="none" stroke-linecap="round"/><path d="${mouth}" stroke="#2A1E1A" stroke-width="3" fill="none" stroke-linecap="round"/>${extra}</svg>`;
 }
 function clueData(id) { return ST.clues[id] || (id === 'k_need' ? ST.board.keyNeed : id === 'k_worry' ? ST.board.keyWorry : null); }
@@ -111,55 +112,88 @@ function noise(dur, vol, freq, when = 0, sweepTo = null) {
   const ac = audio.ac, t = ac.currentTime + when, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   s.buffer = noiseBuffer(); f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t); if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  s.connect(f).connect(g).connect(audio.out); s.start(t); s.stop(t + dur + 0.02);
+  s.connect(f).connect(g).connect(audio.sfx || audio.out); s.start(t); s.stop(t + dur + 0.02);
 }
 function sfxTone(...a) { if (prog.settings.sound) tone(...a); }
+/** CC0 音效檔（Kenney，來源見 assets/provenance.yaml）。讀不到（例如 file:// 打開）就用下面的合成音代替 */
+const SFX_FILES = ['click', 'bounce', 'unlock', 'wrong', 'card', 'snap', 'chime', 'open', 'close', 'learn', 'lock', 'step0', 'step1', 'page', 'coin'];
+const SFX_BUF = {};
+function loadSfx() {
+  SFX_FILES.forEach(n => fetch(`assets/sfx/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => audio.ac.decodeAudioData(b)).then(buf => { SFX_BUF[n] = buf; }).catch(() => {}));
+}
+/** 播一個音效檔；沒有這個檔就回傳 false，讓呼叫的人改用合成音 */
+function sfxFile(name, vol = 0.5, rate = 1) {
+  if (!audio || muted || !prog.settings.sound) return true;
+  const buf = SFX_BUF[name]; if (!buf) return false;
+  const src = audio.ac.createBufferSource(), g = audio.ac.createGain();
+  src.buffer = buf; src.playbackRate.value = rate; g.gain.value = vol;
+  src.connect(g).connect(audio.sfx || audio.out); src.start();
+  return true;
+}
 const SFX = {
-  click() { sfxTone(660, 0.06, 'sine', 0.1); },
-  bounce() { sfxTone(520, 0.08, 'triangle', 0.16); sfxTone(780, 0.09, 'triangle', 0.12, 0.06); },
-  unlock() { noise(0.06, 0.5, 2500); sfxTone(1400, 0.05, 'square', 0.08, 0.02); sfxTone(220, 0.14, 'triangle', 0.2, 0.05); },
-  wrong() { sfxTone(180, 0.12, 'sine', 0.22); sfxTone(140, 0.16, 'sine', 0.22, 0.13); },
-  card() { noise(0.25, 0.25, 800, 0, 4000); sfxTone(880, 0.12, 'sine', 0.1, 0.15); sfxTone(1175, 0.18, 'sine', 0.08, 0.22); },
-  snap() { sfxTone(1046, 0.08, 'triangle', 0.16); noise(0.03, 0.3, 3000); },
-  chime() { [523, 659, 784, 1046].forEach((f, i) => sfxTone(f, 0.6, 'sine', 0.13, i * 0.09)); },
-  open() { [392, 494, 587, 784].forEach((f, i) => sfxTone(f, 0.8, 'triangle', 0.11, i * 0.06)); },
-  close() { sfxTone(196, 0.3, 'sawtooth', 0.05); sfxTone(147, 0.5, 'sine', 0.2, 0.06); },
-  learn() { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => sfxTone(f, 0.7, 'triangle', 0.12, i * 0.1)); },
-  lock() { noise(0.05, 0.6, 1600); sfxTone(110, 0.3, 'square', 0.12, 0.02); noise(0.08, 0.4, 900, 0.12); },
-  step(i) { sfxTone(i % 2 ? 210 : 190, 0.04, 'sine', 0.05); },
-  page() { noise(0.18, 0.2, 1500, 0, 600); },
-  thump(v) { sfxTone(72, 0.18, 'sine', 0.18 * v); },
-  coin() { sfxTone(1318, 0.08, 'square', 0.05); sfxTone(1760, 0.22, 'sine', 0.1, 0.07); },
+  click() { sfxFile('click', 0.35) || sfxTone(660, 0.06, 'sine', 0.1); },
+  bounce() { sfxFile('bounce', 0.4) || (sfxTone(520, 0.08, 'triangle', 0.16), sfxTone(780, 0.09, 'triangle', 0.12, 0.06)); },
+  unlock() { sfxFile('unlock', 0.5) || (noise(0.06, 0.5, 2500), sfxTone(220, 0.14, 'triangle', 0.2, 0.05)); },
+  wrong() { sfxFile('wrong', 0.3) || (sfxTone(180, 0.12, 'sine', 0.22), sfxTone(140, 0.16, 'sine', 0.22, 0.13)); },
+  card() { sfxFile('card', 0.55) || (noise(0.25, 0.25, 800, 0, 4000), sfxTone(880, 0.12, 'sine', 0.1, 0.15)); },
+  snap() { sfxFile('snap', 0.4) || sfxTone(1046, 0.08, 'triangle', 0.16); },
+  chime() { sfxFile('chime', 0.45) || [523, 659, 784, 1046].forEach((f, i) => sfxTone(f, 0.6, 'sine', 0.13, i * 0.09)); },
+  open() { sfxFile('open', 0.45) || [392, 494, 587, 784].forEach((f, i) => sfxTone(f, 0.8, 'triangle', 0.11, i * 0.06)); },
+  close() { sfxFile('close', 0.4) || sfxTone(147, 0.5, 'sine', 0.2, 0.06); },
+  learn() { sfxFile('learn', 0.5) || [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => sfxTone(f, 0.7, 'triangle', 0.12, i * 0.1)); },
+  lock() { sfxFile('lock', 0.5) || (noise(0.05, 0.6, 1600), noise(0.08, 0.4, 900, 0.12)); },
+  step(i) { sfxFile(i % 2 ? 'step1' : 'step0', 0.12, 0.95 + (i % 3) * 0.05) || sfxTone(i % 2 ? 210 : 190, 0.04, 'sine', 0.05); },
+  page() { sfxFile('page', 0.4) || noise(0.18, 0.2, 1500, 0, 600); },
+  thump(v) { sfxTone(72, 0.18, 'sine', 0.18 * v); }, // 對質的心跳，維持合成
+  coin() { sfxFile('coin', 0.45) || sfxTone(1760, 0.22, 'sine', 0.1, 0.07); },
   bubble() { sfxTone(900 + (MUS.beat % 7) * 90, 0.05, 'sine', 0.05); },
   water() { noise(0.12, 0.12, 2400); },
   dryer() { noise(0.1, 0.08, 900); },
 };
-const MUS = { nodes: null, mode: 'town', level: 0, beat: 0 };
-const CHORDS = { town: [196, 246.9, 293.7, 370], room: [174.6, 220, 261.6, 329.6], board: [174.6, 220, 261.6, 349.2], confront: [146.8, 220, 261.6, 349.2], soft: [196, 246.9, 293.7, 392], end: [261.6, 329.6, 392, 523.3], quiet: [130.8, 196, 261.6, 329.6] };
-function onAudioStart() { musicStart(); }
-function onMuteChange() { if (MUS.nodes && audio) MUS.nodes.g.gain.setTargetAtTime(musicGain(), audio.ac.currentTime, 0.3); }
-function musicGain() { return (muted || !prog.settings.sound) ? 0 : tune.music_volume * 0.09 * (1 + MUS.level * 0.35); }
-function musicStart() {
-  if (!audio || MUS.nodes) return;
-  const ac = audio.ac, g = ac.createGain(), f = ac.createBiquadFilter();
-  g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 700; f.Q.value = 0.7;
-  f.connect(g).connect(audio.out);
-  const oscs = CHORDS.town.map((fr, i) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = i % 2 ? 'sine' : 'triangle'; o.frequency.value = fr; o.detune.value = (i - 1.5) * 4; og.gain.value = 0.25; o.connect(og).connect(f); o.start(); return o; });
-  MUS.nodes = { g, f, oscs };
-  setMusic(MUS.mode, MUS.level);
+const MUS = { mode: 'town', level: 0, beat: 0, ready: false, els: {}, cur: null };
+/** 每個情緒場景一首 CC0 配樂（來源見 assets/provenance.yaml）。沒列到的場景沿用小城 */
+const MUSIC_FILES = { town: 'town',  room: 'room', quiet: 'quiet', board: 'board', confront: 'confront', soft: 'soft', end: 'end' };
+// 用 <audio> 邊讀邊播：不必把整首解壓進記憶體，用 file:// 打開也能播。音量在 musicTick 裡逐步淡入淡出。
+/** 設定裡的音樂、音效音量（0–100，50 是預設），換算成倍率：50 → 1、100 → 2 */
+function volSetting(k) { const v = prog.settings[k]; return (v == null ? 50 : v) / 50; }
+function onAudioStart() { audio.sfx = audio.ac.createGain(); audio.sfx.gain.value = volSetting('sfx'); audio.sfx.connect(audio.out); loadSfx(); musicStart(); }
+function onMuteChange() { if (audio && audio.sfx) audio.sfx.gain.setTargetAtTime(volSetting('sfx'), audio.ac.currentTime, 0.05); }
+/** 配樂目標音量：對質時隨著步數略微變大 */
+function musicGain() {
+  const g = (muted || !prog.settings.sound) ? 0 : Math.min(1, tune.volume * tune.music_volume * 1.5 * volSetting('music') * (1 + (MUS.mode === 'confront' ? MUS.level * 0.08 : 0)));
+  // 在小城打開功能（美容店、小廟、收集冊、信箱……）時淡出；設定視窗例外，才聽得到調音量的效果
+  const duck = state && state.mode === 'town' && state.modalOpen > 0 && !document.querySelector('#modal .vol');
+  return duck ? g * tune.music_duck : g;
 }
+function musicStart() { if (MUS.ready) return; MUS.ready = true; setMusic(MUS.mode, MUS.level); }
+function musicEl(name) {
+  if (!MUS.els[name]) { const a = new Audio(`assets/music/${name}.mp3`); a.loop = true; a.preload = 'auto'; a.volume = 0; MUS.els[name] = a; }
+  return MUS.els[name];
+}
+/** 換場景：新的那首從頭淡入，其他的淡出後暫停（同一首就只改音量） */
 function setMusic(mode, level = 0) {
   MUS.mode = mode; MUS.level = level;
-  if (!MUS.nodes || !audio) return;
-  const t = audio.ac.currentTime, ch = CHORDS[mode] || CHORDS.town;
-  MUS.nodes.oscs.forEach((o, i) => o.frequency.setTargetAtTime(ch[i] * (mode === 'confront' ? 1 + level * 0.015 : 1), t, 0.6));
-  MUS.nodes.f.frequency.setTargetAtTime(mode === 'confront' ? 700 + level * 450 : mode === 'board' ? 1100 : 750, t, 0.8);
-  MUS.nodes.g.gain.setTargetAtTime(musicGain(), t, 0.6);
+  if (!MUS.ready) return;
+  const name = MUSIC_FILES[mode] || MUSIC_FILES.town;
+  if (MUS.cur === name) return;
+  MUS.cur = name;
+  const a = musicEl(name); a.currentTime = 0; a.volume = 0;
+  const p = a.play(); if (p && p.catch) p.catch(() => {});
+}
+/** 每一步把每首曲子的音量往目標值推一點（目前這首 → 目標音量，其他 → 0） */
+function musicTick(dt) {
+  if (!MUS.ready) return;
+  const target = musicGain(), rate = dt / Math.max(0.05, tune.music_fade); // 約 music_fade 秒淡完
+  for (const name in MUS.els) {
+    const a = MUS.els[name], want = name === MUS.cur ? target : 0, step = rate * 0.3; // 0.3 約是最大音量，所以一次淡完大約 music_fade 秒
+    const v = a.volume + Math.max(-step, Math.min(step, want - a.volume));
+    a.volume = Math.max(0, Math.min(1, v));
+    if (name !== MUS.cur && a.volume === 0 && !a.paused) a.pause();
+  }
 }
 function musicStep() { // 推理時加節奏、對質時心跳漸強（依步數，不依真實時間）
   if (!audio) return;
   MUS.beat++;
-  if (MUS.mode === 'board' && MUS.beat % 30 === 0) sfxTone(MUS.beat % 120 === 0 ? 392 : 294, 0.08, 'sine', 0.04);
   if (MUS.mode === 'confront') {
     const every = Math.max(24, 50 - MUS.level * 6);
     if (MUS.beat % every === 0) SFX.thump(0.5 + MUS.level * 0.15);
@@ -177,7 +211,7 @@ function makeTown() {
       B('story2', 5, 230, '劇情 2', true, [0, 0, 1, 0, 0, 0, 1, 0], false, '#33406F'),
       B('story3', 9.5, 260, '劇情 3', true, [0, 1, 0, 0, 0, 1, 0, 0, 0], true, '#2E3D70'),
       B('story4', 14, 210, '劇情 4', true, [0, 0, 0, 1, 0, 0], false, '#2C3A6B'),
-      B('story5', 18.5, 240, '劇情 5', false, [1, 0, 0, 0, 0, 0, 1], true, '#33406F'),
+      B('story5', 18.5, 240, '劇情 5', true, [1, 0, 0, 0, 0, 0, 1], true, '#33406F'),
     ],
     props: [
       { kind: 'lamp', gx: 3.2, gy: 4.6 }, { kind: 'lamp', gx: 8.2, gy: 4.6 }, { kind: 'lamp', gx: 13.2, gy: 4.6 }, { kind: 'lamp', gx: 18.2, gy: 4.6 },
@@ -516,7 +550,7 @@ function interact(id, item) {
     else { catSay(L.door + `<small>線索 ${mainClueCount()}/${ST.mainClues.length}</small>`, 3); SFX.wrong(); }
     return;
   }
-  if (id === ST.misleadId) { giveClue(ST.misleadId, h.x + h.w / 2, h.y + h.h / 2); return; }
+  if (id === ST.misleadId) { const had = R.clues[ST.misleadId]; giveClue(ST.misleadId, h.x + h.w / 2, h.y + h.h / 2); if (!had && G.onMislead) G.onMislead(R); return; }
   if (id === ST.seal.hot) {
     if (R.sealOpen) showMemory();
     else if (state.selSkill === 'mirror') { clearSkill(); openSeal(); }
@@ -975,7 +1009,7 @@ function startConfront(retry = false) {
     hand: ST.clueOrder.filter(k => R.clues[k]).concat(['k_need', 'k_worry']),
     dadFace: 'stern', heroFace: 'calm', zoom: 1, panX: 0, pulse: 0, keyPut: [], busy: false, retry,
   };
-  const C = state.conf;
+  const C = state.conf; C.openVis = C.open; state.swapSent = null;
   setMusic('confront', 0);
   if (RM()) { C.zoom = tune.confront_zoom; C.panX = 40; } else gs.to(C, { zoom: tune.confront_zoom, panX: 40, duration: 1.2, ease: 'power2.inOut' });
   if (ST.confrontStyle === 'video') makePano(R);
@@ -1022,8 +1056,8 @@ function showDadLine(textOverride) {
   const C = state.conf, L = curLine();
   C.listened = false; C.keyPut = [];
   $('#bunder').classList.add('hide'); $('#bmore').textContent = '';
-  typeInto($('#btext'), textOverride || L.text);
-  $('#bkw').innerHTML = isTable() ? '' : L.keys.map(k => `<span class="kw">${k}</span>`).join('');
+  if (isCut() && !textOverride) renderStrip(L); else typeInto($('#btext'), textOverride || L.text);
+  $('#bkw').innerHTML = isTable() || isCut() ? '' : L.keys.map(k => `<span class="kw">${k}</span>`).join('');
   if (isTable()) { C.push = null; $('#bmore').innerHTML = `<button class="btn warm blisten" id="bListen">${ST.confront.listenBtn} ▸</button>`; $('#bListen').onclick = e => { e.stopPropagation(); confAction('listen'); }; }
   $('#bslots').innerHTML = L.key ? `<div class="kslots"><div class="kslot" id="ks0">需求卡</div><div class="kslot" id="ks1">擔心卡</div></div><div class="tip">關鍵句：要同時放上推理出的兩張關鍵卡</div>` : '';
   setMusic('confront', C.i + (L.key ? 1 : 0));
@@ -1044,11 +1078,13 @@ function heroSays(s, dur = 2600) {
 function setDoor(delta) {
   const C = state.conf; C.open = Math.max(0, Math.min(C.max, C.open + delta));
   C.pulse = 1; gs.to(C, { pulse: 0, duration: D(0.8), ease: 'power2.out' });
+  gs.to(C, { openVis: C.open, duration: D(0.9), ease: 'power2.inOut' }); // 劇情 5：媽媽在沙發上慢慢坐近／坐遠
   if (delta > 0) SFX.open(); else SFX.close();
 }
 function playCard(k) {
   const C = state.conf, L = curLine(); if (C.busy) return;
   const S = ST.confront;
+  if (isCut() && !C.cut) { toastConf(S.needCut); SFX.wrong(); shakeEl($('#strip')); return; }
   if (L.key) { // 關鍵句：兩張關鍵卡
     if (!L.answer.includes(k)) return wrongCard(k, L);
     if (!C.keyPut.includes(k)) C.keyPut.push(k);
@@ -1079,6 +1115,51 @@ function isCam() { return ST.confrontStyle === 'video' && state.conf && !curLine
 // ---- 劇情 4：在餐桌上，先聽完，再把卡沿著桌面推過去 ----
 /** 這一場是不是餐桌對質 */
 function isTable() { return ST.confrontStyle === 'table' && !!state.conf; }
+// ---- 劇情 5：每句話是一張紙條，從「傷人的話」和「擔心」中間剪開，再出卡 ----
+/** 這一場是不是剪紙條對質 */
+function isCut() { return ST.confrontStyle === 'cut' && !!state.conf; }
+/** 把這句話排成一張紙條：滑過去會出現剪刀線，在分開的地方點一下就剪開 */
+function renderStrip(L) {
+  const C = state.conf, bt = $('#btext'); clearInterval(bt._iv); C.cut = false;
+  bt.innerHTML = `<div class="strip" id="strip"><span class="swho">${L.who}</span>${[...L.text].map((ch, i) => `<span class="sch" data-i="${i}">${ch}</span>`).join('')}<div class="scut hide" id="scut"></div></div>`;
+  const strip = $('#strip'), spans = [...strip.querySelectorAll('.sch')], cutEl = $('#scut');
+  const boundary = e => { // 找滑鼠最近的字，判斷在它左邊還是右邊
+    let best = 0, bd = 1e9;
+    spans.forEach((sp, i) => { const r = sp.getBoundingClientRect(), d = Math.hypot(e.clientX - (r.left + r.width / 2), (e.clientY - (r.top + r.height / 2)) * 2); if (d < bd) { bd = d; best = i; } });
+    const r = spans[best].getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? best : best + 1;
+  };
+  strip.onpointermove = e => {
+    if (C.cut) return;
+    const b = boundary(e), sr = strip.getBoundingClientRect(), ref = spans[Math.min(b, spans.length - 1)].getBoundingClientRect();
+    const x = b >= spans.length ? ref.right : ref.left;
+    cutEl.classList.remove('hide'); cutEl.style.left = (x - sr.left) / VIEW.s + 'px'; cutEl.style.top = (ref.top - sr.top) / VIEW.s - 4 + 'px'; cutEl.style.height = ref.height / VIEW.s + 8 + 'px';
+  };
+  strip.onpointerleave = () => cutEl.classList.add('hide');
+  strip.onclick = e => {
+    e.stopPropagation(); if (C.cut || C.busy) return;
+    const b = boundary(e);
+    if (Math.abs(b - L.seam) <= tune.cut_slack) cutStrip(L, spans);
+    else { SFX.wrong(); shakeEl(strip); toastConf(ST.confront.cutMiss); }
+  };
+  setTimeout(() => state.conf === C && !C.cut && curLine() === L && toastConf(ST.confront.cutTip), 600);
+}
+/** 剪開：傷人的那半掉下去，阿澄說出受傷；擔心的那半留下來（可能） */
+function cutStrip(L, spans) {
+  const C = state.conf, S = ST.confront; C.cut = true; $('#scut').classList.add('hide');
+  noise(0.12, 0.25, 2600); SFX.snap(); state.shake = 0.1;
+  const hurt = L.text.slice(0, L.seam), worry = L.text.slice(L.seam), fall = spans.slice(0, L.seam);
+  const finish = () => {
+    if (!state.conf || curLine() !== L) return;
+    $('#btext').innerHTML = `<span class="swho">${L.who}</span>${worry}<span class="maybe">可能</span>`;
+    $('#bkw').innerHTML = L.keys.map(k => `<span class="kw">${k}</span>`).join('');
+    if (!RM()) gs.from('#bkw .kw', { scale: 0.5, opacity: 0, stagger: 0.12, duration: 0.35, ease: 'back.out(2)' });
+    toastConf(S.cardTip);
+  };
+  heroSays(S.hurtSay.replace('{hurt}', hurt.replace(/[，,]$/, '')), 3400);
+  if (RM()) { finish(); return; }
+  fall.forEach((sp, i) => { gs.to(sp, { y: 90 + (i % 3) * 14, rotation: (i % 2 ? 1 : -1) * (20 + i * 3), opacity: 0, duration: 0.8, delay: i * 0.015, ease: 'power2.in' }); });
+  setTimeout(finish, 1000);
+}
 /** 把一張卡放到阿澄這邊的桌面上（要先聽完媽媽的話） */
 function putOnTable(k) {
   const C = state.conf; if (C.busy) return;
@@ -1160,7 +1241,7 @@ function afterWrong() {
     C.busy = false;
     if (C.open <= 0) { openPauseSpace(true); return; }
     const A = ST.confront.dadAside;
-    if (A) { C.asideN = ((C.asideN || 0) + 1) % A.length; toastConf(A[C.asideN]); setTimeout(() => state.conf === C && !C.busy && toastConf(`${ST.family}換了個說法。這句話底下，她想說的可能是什麼？`), 2600); }
+    if (A) { C.asideN = ((C.asideN || 0) + 1) % A.length; toastConf(A[C.asideN]); setTimeout(() => state.conf === C && !C.busy && toastConf(ST.confront.reword ? ST.family + ST.confront.reword : `${ST.family}換了個說法。這句話底下，她想說的可能是什麼？`), 2600); }
     else toastConf(`${ST.family}換了個說法。這句話底下，他想說的可能是什麼？`);
   }, 1400);
 }
@@ -1205,7 +1286,7 @@ function finalReveal() {
     if (b.dataset.locked) { SFX.wrong(); shakeEl(b); return; }
     const f = fin.find(x => x.id === b.dataset.f); closeModal(m);
     heroSays(f.say, 2400);
-    setTimeout(() => openDadView(f.ending), 2400);
+    setTimeout(() => ST.swap ? openSwap(f.ending) : openDadView(f.ending), 2400);
   });
 }
 
@@ -1267,9 +1348,11 @@ function endStory(key) {
   if (allow) prog.got.push(allowId);
   const allowHTML = allow ? `<p class="allow">${ICON.coin.replace('viewBox="0 0 32 32"', 'viewBox="0 0 32 32" width="22" height="22" style="vertical-align:-5px"')} ${E.allowance.replace('{n}', ST.allowanceAmount)}</p>` : '';
   const art = `<div class="ending-art"><canvas width="760" height="170" style="width:100%;height:100%"></canvas></div>`;
-  const m = openModal(`<div style="width:780px">${art}<p class="sub" style="margin-top:12px">結局</p><h2>${E.name}</h2><p>${E.text}</p><p style="color:#5A6280">${E.dad}</p>${allowHTML}<p class="sub">三種結局沒有好壞，都留下了修復的可能。（已看過 ${ends.length}/3 種）</p><button class="btn warm" id="eNext">回顧</button></div>`, { noClose: true });
+  const swapHTML = state.swapSent && E.swap ? `<p style="color:#5A6280">${E.swap.replace('{s}', state.swapSent)}</p>` : '';
+  const m = openModal(`<div style="width:780px">${art}<p class="sub" style="margin-top:12px">結局</p><h2>${E.name}</h2><p>${E.text}</p><p style="color:#5A6280">${E.dad}</p>${swapHTML}${allowHTML}<p class="sub">三種結局沒有好壞，都留下了修復的可能。（已看過 ${ends.length}/3 種）</p><button class="btn warm" id="eNext">回顧</button></div>`, { noClose: true });
   const c2 = m.querySelector('canvas').getContext('2d');
   withCtx(c2, () => {
+    if (typeof ENDING_ART !== 'undefined' && ENDING_ART[SID]) { ENDING_ART[SID](key, c2); return; } // 劇情自己的結局插圖
     c2.fillStyle = key === 'blank' ? '#2C3A6B' : '#1B2547'; c2.fillRect(0, 0, 760, 170);
     if (key === 'crack') { c2.fillStyle = '#FFE7AE'; c2.fillRect(360, 20, 40, 150); glow(380, 90, 160, 0.4); drawHero(300, 160, 0.7, 1, 0, 'calm'); drawFam(460, 160, 0.7, -1, 'soft'); }
     if (key === 'lamps') { [[200, '#FFD27A'], [560, '#FFD27A']].forEach(([x, cc]) => { c2.fillStyle = '#34457A'; c2.fillRect(x - 70, 30, 140, 140); c2.fillStyle = cc; c2.fillRect(x - 30, 60, 60, 50); glow(x, 85, 90, 0.35); }); drawHero(200, 165, 0.45, 1, 0, 'calm'); drawFam(560, 165, 0.45, -1, 'neutral'); }
@@ -1569,30 +1652,36 @@ function openSettings() {
   const st = prog.settings;
   const m = openModal(`<h2>設定</h2>
     <p><b>文字大小</b></p><div class="row">${[[1, '標準'], [1.15, '大'], [1.3, '特大']].map(([v, l]) => `<button class="btn ${st.fs === v ? 'warm' : 'ghost'}" data-fs="${v}">${l}</button>`).join('')}</div>
-    <p><b>音效與音樂</b></p><div class="row"><button class="btn ${st.sound ? 'warm' : 'ghost'}" id="sOn">開</button><button class="btn ${!st.sound ? 'warm' : 'ghost'}" id="sOff">關</button></div>
+    <p><b>聲音</b></p><div class="row"><button class="btn ${st.sound ? 'warm' : 'ghost'}" id="sOn">開</button><button class="btn ${!st.sound ? 'warm' : 'ghost'}" id="sOff">全部關閉</button></div>
+    ${[['music', '音樂'], ['sfx', '音效']].map(([k, l]) => `<label class="vol"><span>${l}</span><input type="range" min="0" max="100" step="5" value="${st[k] == null ? 50 : st[k]}" data-vol="${k}" aria-label="${l}音量" ${st.sound ? '' : 'disabled'}><output>${st[k] == null ? 50 : st[k]}</output></label>`).join('')}
     <p><b>減少動態效果</b> <span class="sub">（預設跟著系統設定）</span></p><div class="row"><button class="btn ${RM() ? 'warm' : 'ghost'}" id="rOn">開</button><button class="btn ${!RM() ? 'warm' : 'ghost'}" id="rOff">關</button></div>
     <p style="margin-top:18px"><button class="btn ghost" id="sReset">清除進度，從頭開始</button></p>`, { style: 'width:560px' });
   m.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { st.fs = +b.dataset.fs; saveProg(); applySettings(); closeModal(m); openSettings(); });
   m.querySelector('#sOn').onclick = () => { st.sound = true; saveProg(); onMuteChange(); closeModal(m); openSettings(); };
   m.querySelector('#sOff').onclick = () => { st.sound = false; saveProg(); onMuteChange(); closeModal(m); openSettings(); };
+  m.querySelectorAll('[data-vol]').forEach(r => {
+    r.oninput = () => { st[r.dataset.vol] = +r.value; r.nextElementSibling.textContent = r.value; onMuteChange(); };
+    r.onchange = () => { saveProg(); if (r.dataset.vol === 'sfx') SFX.click(); };
+  });
   m.querySelector('#rOn').onclick = () => { st.reduce = true; saveProg(); closeModal(m); openSettings(); };
   m.querySelector('#rOff').onclick = () => { st.reduce = false; saveProg(); closeModal(m); openSettings(); };
   m.querySelector('#sReset').onclick = () => { closeModal(m); askConfirm('清除進度？', '亮起的窗、技能、信箱、結局紀錄、錢包和貓咪的配件都會清掉，沒辦法復原。', '清除', () => { prog = defProg(); CAT_ACC = null; saveProg(); reset(); scene = 'play'; enterPlay(); }); };
 }
 function applySettings() { document.documentElement.style.setProperty('--fs', prog.settings.fs); }
 function buildSkills() {
-  const has = prog.skills.includes('mirror');
+  const has = prog.skills.includes('mirror'), hasSwap = prog.skills.includes('swap');
   $('#skills').innerHTML = `<span class="lab">技能欄</span>
     <button class="skill ${has ? '' : 'locked'} ${state.selSkill === 'mirror' ? 'sel' : ''}" id="skMirror" aria-label="傾聽之鏡">${has ? ICON.mirror : ICON.lock}</button>
     <button class="skill locked" aria-label="回憶之光（點亮 2 扇窗）">${ICON.lock}</button>
-    <button class="skill locked" aria-label="換位視角（點亮 3 扇窗）">${ICON.lock}</button>`;
+    <button class="skill ${hasSwap ? '' : 'locked'}" aria-label="換位視角">${hasSwap ? ICON.swap : ICON.lock}</button>`;
   $('#skills').querySelectorAll('.skill').forEach((b, i) => b.addEventListener('pointerdown', e => {
     e.stopPropagation(); SFX.click();
     if (i === 0 && has) {
       if (state.mode !== 'room') { toast('傾聽之鏡：照向物品，看見上面隱藏的字。對質時每場可用 1 次。'); return; }
       state.selSkill = state.selSkill === 'mirror' ? null : 'mirror'; buildSkills();
       if (state.selSkill) catSay('鏡子準備好了。點想照的東西。', 3);
-    } else toast(['傾聽之鏡：點亮 1 扇窗後學會', '回憶之光：點亮 2 扇窗後學會', '換位視角：點亮 3 扇窗後學會'][i]);
+    } else if (i === 2 && hasSwap) toast('換位視角：用家人的角度，看見他們「可能」的樣子。在劇情 5 的對質之後使用。');
+    else toast(['傾聽之鏡：點亮 1 扇窗後學會', '回憶之光：點亮 2 扇窗後學會', '換位視角：在劇情 5 學會'][i]);
   }));
 }
 function clearSkill() { if (state.selSkill) { state.selSkill = null; buildSkills(); } }

@@ -212,6 +212,53 @@
   .aslip .ab { background: #F4EAD6; color: #5A4A3A; font-family: 'Kaiti TC', 'BiauKai', serif; font-size: 16px; transform: rotateY(180deg); }
   .aslip.flip2 .af { transform: rotateY(180deg); }
   .aslip.flip2 .ab { transform: rotateY(0deg); }
+  /* 劇情 5：剪紙條、轉盤鎖、手機、換位視角 */
+  .strip { position: relative; background: #FFFBF2; border: 2px dashed #C9B48E; border-radius: 6px; padding: 6px 10px; cursor: crosshair; line-height: 1.6; }
+  .swho { display: inline-block; font-size: calc(14px * var(--fs)); color: #fff; background: #8C6A4A; border-radius: 8px; padding: 0 8px; margin-right: 8px; vertical-align: 3px; }
+  .sch { display: inline-block; }
+  .scut { position: absolute; width: 0; border-left: 3px dashed #E8564A; pointer-events: none; font-size: 18px; line-height: 0; }
+  .scut::before { content: "✂"; position: absolute; top: -10px; left: -11px; color: #E8564A; font-size: 20px; line-height: 1; }
+  .dials { display: flex; gap: 16px; justify-content: center; margin: 16px 0; }
+  .dial { width: 92px; height: 120px; border: 3px solid #5F5A66; border-radius: 16px; background: #EDE7DC; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font: inherit; font-size: calc(18px * var(--fs)); color: var(--ink); }
+  .dial .dsw { width: 52px; height: 52px; border-radius: 50%; border: 3px solid rgba(0,0,0,.2); display: block; }
+  .ptabs { display: flex; gap: 8px; margin: 6px 0 10px; }
+  .ptab { border: 2px solid #C9B48E; background: #FFF8EA; border-radius: 12px; padding: 4px 16px; font: inherit; cursor: pointer; color: var(--ink); }
+  .ptab.on { background: #2C3A6B; color: #fff; border-color: #2C3A6B; }
+  .phbody { min-height: 300px; }
+  .album { display: flex; gap: 16px; justify-content: center; }
+  .aph { background: #fff; padding: 8px 8px 4px; border-radius: 6px; box-shadow: 0 4px 0 rgba(0,0,0,.15); cursor: pointer; text-align: center; font-size: calc(15px * var(--fs)); }
+  .aph canvas { width: 160px; height: 120px; display: block; }
+  .scarfs { display: flex; gap: 16px; justify-content: center; margin-top: 6px; }
+  .scf { color: #fff; font-weight: bold; padding: 8px 18px; border-radius: 10px; cursor: grab; text-shadow: 0 1px 2px rgba(0,0,0,.3); touch-action: none; }
+  .vol { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+  .vol span { width: 3em; font-weight: bold; }
+  .vol input { flex: 1; accent-color: #E8A33D; height: 28px; }
+  .vol input:disabled { opacity: 0.4; }
+  .vol output { width: 2.5em; text-align: right; color: #5A6280; }
+  .chat { background: #E8EEF6; border-radius: 12px; padding: 10px 14px; height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .bub { align-self: flex-start; background: #fff; border-radius: 14px; padding: 5px 12px; max-width: 70%; font-size: calc(16px * var(--fs)); }
+  .bub small { display: block; color: #5A6280; font-size: calc(12px * var(--fs)); }
+  .bub.me { align-self: flex-end; background: #C8F0C0; }
+  .gname { text-align: center; color: #5A6280; font-size: calc(13px * var(--fs)); }
+  .gsys { align-self: center; color: #8A8478; font-size: calc(13px * var(--fs)); }
+  .draft { min-height: 44px; margin: 8px 0; padding: 6px 8px; border: 2px dashed #C9B48E; border-radius: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .tile { border: 2px solid #C9B48E; background: #FFF8EA; border-radius: 10px; padding: 3px 10px; font: inherit; font-size: calc(16px * var(--fs)); cursor: pointer; color: var(--ink); }
+  .tile.got { background: #FFF1C8; border-color: var(--warmD); }
+  .tile.on { background: #2C3A6B; color: #fff; border-color: #2C3A6B; }
+  .tile:disabled { opacity: .35; cursor: default; }
+  .tiles .btn { margin-left: auto; }
+  .learnbar { background: #EEF0FF; border: 2px solid #9B8BD6; border-radius: 12px; padding: 8px 14px; margin-bottom: 8px; font-size: calc(16px * var(--fs)); }
+  .swap { display: flex; gap: 20px; justify-content: center; align-items: stretch; margin: 10px 0; }
+  .sphone { width: 300px; background: #2C3A6B; border-radius: 22px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .shead { color: #fff; text-align: center; font-size: calc(15px * var(--fs)); }
+  .slog { background: #E8EEF6; border-radius: 10px; height: 150px; padding: 8px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .sinput { background: #fff; border-radius: 10px; min-height: 40px; padding: 8px 10px; font-size: calc(17px * var(--fs)); }
+  .caret { display: inline-block; width: 2px; height: 1.1em; background: #2C3A6B; vertical-align: -3px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+  .sside { width: 280px; background: #F7EFD9; border-radius: 14px; padding: 12px 14px; }
+  .sdel { min-height: 120px; color: #8A8478; font-size: calc(16px * var(--fs)); line-height: 1.8; }
   .ending-art { width: 100%; height: 170px; border-radius: 14px; background: #1B2547; position: relative; overflow: hidden; }
   .learn { text-align: center; width: 640px; }
   .learn svg { width: 150px; height: 150px; }
@@ -288,6 +335,7 @@
 <script src="story2.js"></script>
 <script src="story3.js"></script>
 <script src="story4.js"></script>
+<script src="story5.js"></script>
 <script src="city.js"></script>
 <script>
 'use strict';
@@ -371,7 +419,7 @@ function tone(freq, dur, type = 'square', vol = 0.3, when = 0) {
   const t = audio.ac.currentTime + when, o = audio.ac.createOscillator(), g = audio.ac.createGain();
   o.type = type; o.frequency.value = freq;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g).connect(audio.sfx || audio.out); o.start(t); o.stop(t + dur + 0.02);
 }
 
 // ---- Scenes ----------------------------------------------------------------------------
@@ -447,7 +495,7 @@ let last, acc = 0, ALPHA = 1;
 function tick() {
   const now = clock.now();
   acc += Math.min(now - last, 0.25); last = now; // a stall never fast-forwards the game
-  while (acc >= STEP) { step(); acc -= STEP; }
+  while (acc >= STEP) { step(); if (typeof musicTick === 'function') musicTick(STEP); acc -= STEP; }
   ALPHA = acc / STEP;
   drawFrame();
 }

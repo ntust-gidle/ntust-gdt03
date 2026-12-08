@@ -448,3 +448,275 @@ function openVoice4() {
     requestAnimationFrame(frame);
   })();
 }
+
+// ---------------------------------------------------------------------------------------------
+// 劇情 5：老家的房間（描畫 → 轉盤鎖 → 毛線 → 手機相簿 → 家族群組）
+ROOM_LOGIC.story5 = {
+  init(R, solved) {
+    Object.assign(R, { traceDone: solved, wardrobeOpen: solved, yarnDone: solved, msgDone: solved, tiles: solved ? ['過年', '結婚', '我有個朋友', '做喜歡的事'] : [], groupLog: [], msgTries: 0 });
+  },
+  interact(id, h, R, L) {
+    switch (id) {
+      case 'couplet': catSay(L.couplet, 3); gainTile5('過年'); return;
+      case 'drawing': R.traceDone ? showClue('drawing') : openTrace5(); return;
+      case 'wardrobe':
+        if (!R.wardrobeOpen) openWardrobe5();
+        else if (!R.yarnDone) openYarn5();
+        else catSay(L.wardrobeDone, 3);
+        return;
+      case 'phone': openPhone5(); return;
+    }
+    return false;
+  },
+  onMislead() { gainTile5('結婚'); },
+  combine() { return false; },
+  objective(R) {
+    if (!R.traceDone) return 'trace';
+    if (!R.wardrobeOpen) return 'lock';
+    if (!R.yarnDone) return 'yarn';
+    if (!R.clues.photo) return 'photo';
+    if (!R.clues.scarf) return 'scarf';
+    if (!R.clues.unsent) return 'msg';
+    return 'door';
+  },
+};
+/** 記住一個可以在家族群組用的字塊 */
+function gainTile5(t) {
+  const R = state.room; if (R.tiles.includes(t)) return;
+  R.tiles.push(t); SFX.snap();
+  setTimeout(() => toast(ST.puzzles.phone.gotTile.replace('{t}', t), 3.2), 600);
+}
+
+/** 劇情 5 ①：描褪色的畫。按住沿著虛線描，描到八成就上色；四個都描完，翻到背面 */
+function openTrace5() {
+  const P = ST.puzzles.trace, R = state.room, CW = 600, CH = 380, BOX = { x: 40, y: 20, w: 520, h: 340 };
+  const m = openModal(`<h2>${P.title}</h2><p class="sub">${P.sub}</p><div id="trWrap" style="position:relative;width:${CW}px;margin:8px auto"><canvas id="trCan" width="${CW}" height="${CH}" style="width:${CW}px;height:${CH}px;display:block;border-radius:10px;touch-action:none;cursor:crosshair"></canvas></div><p class="sub" id="trMsg" style="text-align:center;min-height:24px"></p>`, { style: 'width:680px' });
+  const cv = m.querySelector('#trCan'), c2 = cv.getContext('2d'), msg = t => { m.querySelector('#trMsg').innerHTML = t; };
+  // 每個圖案取樣成一串點（每 8px 一個），頭的圓圈也算
+  const pts = {};
+  for (const sh of P.shapes) {
+    const list = [];
+    const add = (ax, ay, bx, by) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 8)); for (let k = 0; k <= n; k++) list.push({ x: ax + (bx - ax) * k / n, y: ay + (by - ay) * k / n, hit: false }); };
+    for (const seg of DRAW5[sh.id]) for (let i = 1; i < seg.length; i++) add(BOX.x + seg[i - 1][0] * BOX.w, BOX.y + seg[i - 1][1] * BOX.h, BOX.x + seg[i][0] * BOX.w, BOX.y + seg[i][1] * BOX.h);
+    const hd = DRAW5.heads[sh.id];
+    if (hd) { const r = hd[2] * BOX.w, n = Math.round(2 * Math.PI * r / 8); for (let k = 0; k < n; k++) list.push({ x: BOX.x + hd[0] * BOX.w + Math.cos(k / n * 7) * r, y: BOX.y + hd[1] * BOX.h + Math.sin(k / n * 7) * r, hit: false }); }
+    pts[sh.id] = list;
+  }
+  const done = {}, cols = {};
+  let drawing = false, finished = false;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / VIEW.s, (e.clientY - r.top) / VIEW.s]; };
+  const touch = (x, y) => {
+    for (const sh of P.shapes) {
+      if (done[sh.id]) continue;
+      const list = pts[sh.id]; let any = false;
+      for (const p of list) if (!p.hit && Math.hypot(p.x - x, p.y - y) < tune.trace_radius) { p.hit = true; any = true; }
+      if (any && list.filter(p => p.hit).length / list.length >= tune.trace_need) {
+        done[sh.id] = true; cols[sh.id] = sh.color; SFX.chime();
+        msg(P.shapeDone.replace('{name}', sh.name).replace('{color}', sh.colorName));
+        if (P.shapes.every(s => done[s.id])) { finished = true; drawing = false; setTimeout(showBack, RM() ? 300 : 1100); }
+      } else if (any && Math.random() < 0.3) sfxTone(500 + Math.random() * 200, 0.03, 'triangle', 0.03);
+    }
+  };
+  cv.addEventListener('pointerdown', e => { if (finished) return; e.preventDefault(); e.stopPropagation(); cv.setPointerCapture(e.pointerId); drawing = true; touch(...pos(e)); });
+  cv.addEventListener('pointermove', e => { if (drawing) touch(...pos(e)); });
+  cv.addEventListener('pointerup', () => { drawing = false; });
+  function showBack() {
+    const wrap = m.querySelector('#trWrap');
+    const back = document.createElement('div');
+    back.style.cssText = `position:absolute;inset:0;background:#EAD9B8;border-radius:10px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px 40px;text-align:center;color:#3B2B25`;
+    back.innerHTML = `<p class="sub" style="margin:0 0 10px">${P.back}</p><p style="font-size:20px;margin:6px 0">${P.backNote}</p><p style="font-size:22px;margin:6px 0;font-family:'Kaiti TC','BiauKai',serif;color:#8C3B2E">${P.backMom}</p><button class="btn warm" id="trOk" style="margin-top:16px">收下</button>`;
+    wrap.append(back); SFX.page();
+    if (!RM()) gs.fromTo(back, { rotateY: 90, opacity: 0 }, { rotateY: 0, opacity: 1, duration: 0.6, ease: 'back.out(1.4)' });
+    msg(`<span style="color:#26304F">${P.done}</span>`);
+    back.querySelector('#trOk').onclick = () => { R.traceDone = true; closeModal(m); giveClue('drawing', 665, 215); gainTile5('做喜歡的事'); };
+  }
+  (function frame() {
+    if (!m.parentNode) return;
+    withCtx(c2, () => {
+      c2.fillStyle = '#B38655'; c2.fillRect(0, 0, CW, CH); c2.fillStyle = '#F1EBDD'; c2.fillRect(BOX.x - 14, BOX.y - 8, BOX.w + 28, BOX.h + 16);
+      drawHomePic(BOX.x, BOX.y, BOX.w, BOX.h, cols, 4);
+      for (const sh of P.shapes) {
+        if (done[sh.id]) { const p = pts[sh.id][0]; c2.fillStyle = sh.color; c2.font = `bold 18px ${FONT}`; c2.textAlign = 'center'; c2.fillText(sh.name, p.x, p.y - 14); continue; }
+        c2.fillStyle = sh.color; for (const p of pts[sh.id]) if (p.hit) { c2.beginPath(); c2.arc(p.x, p.y, 4, 0, 7); c2.fill(); }
+      }
+    });
+    requestAnimationFrame(frame);
+  })();
+}
+
+/** 劇情 5 ②：衣櫃的四色轉盤鎖。點轉盤換顏色；錯了只會晃一下 */
+function openWardrobe5() {
+  const P = ST.puzzles.wardrobe, R = state.room, at = [0, 0, 0, 0];
+  const m = openModal(`<h2>${P.title}</h2><p class="sub">${P.sub}</p>${R.traceDone ? '' : `<p class="sub">${P.noTrace}</p>`}
+    <div class="dials" id="wdDials">${at.map((_, i) => `<button class="dial" data-i="${i}"><span class="dsw"></span><b></b></button>`).join('')}</div>
+    <p class="sub" id="wdMsg" style="min-height:24px;text-align:center"></p><div class="row" style="justify-content:center"><button class="btn warm" id="wdOk">${P.open}</button></div>`, { style: 'width:560px' });
+  const show = () => m.querySelectorAll('.dial').forEach((d, i) => { const [nm, c] = P.colors[at[i]]; d.querySelector('.dsw').style.background = c; d.querySelector('b').textContent = nm; });
+  m.querySelectorAll('.dial').forEach(d => d.onclick = () => { const i = +d.dataset.i; at[i] = (at[i] + 1) % P.colors.length; sfxTone(700 + i * 60, 0.04, 'square', 0.04); show(); if (!RM()) gs.fromTo(d.querySelector('.dsw'), { rotation: -40 }, { rotation: 0, duration: 0.25 }); });
+  m.querySelector('#wdOk').onclick = () => {
+    if (at.every((k, i) => P.colors[k][0] === P.answer[i])) {
+      R.wardrobeOpen = true; SFX.open(); m.querySelector('#wdMsg').innerHTML = `<span style="color:#26304F">${P.done}</span>`; m.querySelector('#wdOk').disabled = true;
+      setTimeout(() => { closeModal(m); setTimeout(openYarn5, 300); }, 1600);
+    } else { SFX.wrong(); m.querySelector('#wdMsg').textContent = P.wrong; shakeEl(m.querySelector('#wdDials')); }
+  };
+  show();
+}
+
+/** 劇情 5 ③：打結的毛線（平面圖解謎）。拖動線結，讓所有線都不再交叉 */
+function openYarn5() {
+  const P = ST.puzzles.yarn, R = state.room, CW = 600, CH = 400, n = Math.round(tune.yarn_nodes), cx = CW / 2, cy = CH / 2;
+  // 線：一圈 0-1-2-…-0，再從 0 拉到每個點（排成凸多邊形就不會交叉）
+  const edges = []; for (let i = 0; i < n; i++) edges.push([i, (i + 1) % n]); for (let k = 2; k < n - 1; k++) edges.push([0, k]);
+  const cross = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+  let nodes;
+  const crossings = () => { const bad = new Set(); let c = 0; for (let i = 0; i < edges.length; i++) for (let j = i + 1; j < edges.length; j++) { const [a, b] = edges[i], [p, q] = edges[j]; if (a === p || a === q || b === p || b === q) continue; if (cross(nodes[a], nodes[b], nodes[p], nodes[q])) { c++; bad.add(i); bad.add(j); } } return { c, bad }; };
+  for (let tries = 0; tries < 30; tries++) { // 打亂：每個線結放到圓上隨機的位置，直到有交叉
+    const order = [...Array(n).keys()].map(i => ({ i, k: rng() })).sort((a, b) => a.k - b.k).map(o => o.i);
+    nodes = Array.from({ length: n }, () => ({}));
+    order.forEach((id, j) => { const a = j / n * Math.PI * 2 - Math.PI / 2; nodes[id] = { x: cx + Math.cos(a) * 150 + (rng() - 0.5) * 40, y: cy + Math.sin(a) * 130 + (rng() - 0.5) * 30 }; });
+    if (crossings().c >= 3) break;
+  }
+  const m = openModal(`<h2>${P.title}</h2><p class="sub">${P.sub}</p><canvas id="yaCan" width="${CW}" height="${CH}" style="width:${CW}px;height:${CH}px;display:block;margin:8px auto;border-radius:10px;touch-action:none;cursor:grab"></canvas><p class="sub" id="yaMsg" style="text-align:center;min-height:24px"></p><div class="row hide" id="yaRow" style="justify-content:center"><button class="btn warm" id="yaOk">收下圍巾</button></div>`, { style: 'width:680px' });
+  const cv = m.querySelector('#yaCan'), c2 = cv.getContext('2d'), msg = t => { m.querySelector('#yaMsg').innerHTML = t; };
+  let drag = null, solved = false, fade = 0;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / VIEW.s, (e.clientY - r.top) / VIEW.s]; };
+  const update = () => { const { c } = crossings(); if (c === 0 && !solved) { solved = true; SFX.chime(); msg(`<span style="color:#26304F">${P.done}</span><br>${P.reveal}`); m.querySelector('#yaRow').classList.remove('hide'); if (RM()) fade = 1; else gs.to({ v: 0 }, { v: 1, duration: 1.2, onUpdate() { fade = this.targets()[0].v; } }); } else if (!solved) msg(P.crossings.replace('{n}', c)); };
+  cv.addEventListener('pointerdown', e => { if (solved) return; e.preventDefault(); e.stopPropagation(); const [x, y] = pos(e); drag = nodes.find(p => Math.hypot(p.x - x, p.y - y) < 24); if (drag) { cv.setPointerCapture(e.pointerId); SFX.click(); } });
+  cv.addEventListener('pointermove', e => { if (!drag) return; const [x, y] = pos(e); drag.x = Math.min(Math.max(x, 20), CW - 20); drag.y = Math.min(Math.max(y, 20), CH - 20); });
+  cv.addEventListener('pointerup', () => { if (drag) { drag = null; SFX.snap(); update(); } });
+  m.querySelector('#yaOk').onclick = () => { R.yarnDone = true; closeModal(m); catSay(P.after, 6); };
+  update();
+  (function frame() {
+    if (!m.parentNode) return;
+    const { bad } = crossings();
+    withCtx(c2, () => {
+      c2.fillStyle = '#5A4A3A'; c2.fillRect(0, 0, CW, CH); c2.fillStyle = '#6E5A46'; c2.fillRect(14, 14, CW - 28, CH - 28);
+      c2.lineCap = 'round';
+      edges.forEach(([a, b], i) => {
+        const A = nodes[a], B = nodes[b], mx = (A.x + B.x) / 2 + (i % 2 ? 10 : -10), my = (A.y + B.y) / 2 + (i % 3 ? 8 : -8);
+        c2.strokeStyle = bad.has(i) ? 'rgba(232,86,74,0.55)' : 'rgba(0,0,0,0)'; c2.lineWidth = 12; c2.beginPath(); c2.moveTo(A.x, A.y); c2.quadraticCurveTo(mx, my, B.x, B.y); c2.stroke();
+        c2.strokeStyle = i % 2 ? '#D9A93A' : '#7FB069'; c2.lineWidth = 6; c2.beginPath(); c2.moveTo(A.x, A.y); c2.quadraticCurveTo(mx, my, B.x, B.y); c2.stroke();
+      });
+      for (const p of nodes) { c2.fillStyle = p === drag ? '#FFE27A' : '#F3E6CF'; c2.beginPath(); c2.arc(p.x, p.y, 14, 0, 7); c2.fill(); c2.strokeStyle = '#8C6A4A'; c2.lineWidth = 3; c2.stroke(); }
+      if (fade > 0) { c2.globalAlpha = fade; c2.fillStyle = 'rgba(40,30,24,0.85)'; c2.fillRect(0, 0, CW, CH); drawScarf(CW / 2 - 20, CH / 2 - 40, 300, '#7FB069', -0.04); drawScarf(CW / 2 - 70, CH / 2 + 40, 180, '#D9A93A', 0.05);
+        c2.fillStyle = '#FFFBF2'; c2.save(); c2.translate(CW / 2 + 170, CH / 2 + 90); c2.rotate(0.08); c2.fillRect(-80, -26, 160, 52); c2.fillStyle = PAL.ink; c2.font = `16px 'Kaiti TC','BiauKai',serif`; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText('澄澄好像喜歡黃色', 0, 0); c2.restore(); c2.globalAlpha = 1; }
+    });
+    requestAnimationFrame(frame);
+  })();
+}
+
+/** 劇情 5 的手機照片（畫在 c2 上，160×120） */
+function drawPhoto5(id, c2) {
+  withCtx(c2, () => {
+    c2.fillStyle = id === 'p_me' ? '#2E3D70' : id === 'p_her' ? '#BCD9EE' : '#F8E4B0'; c2.fillRect(0, 0, 160, 120);
+    if (id === 'p_me') { for (let i = 0; i < 8; i++) { c2.fillStyle = i % 2 ? '#FFD27A' : '#E8786E'; c2.beginPath(); c2.arc(14 + i * 19, 16 + (i % 3) * 6, 3, 0, 7); c2.fill(); } drawHero(80, 190, 0.95, 1, 0, 'calm'); drawScarf(80, 92, 64, '#7FB069'); }
+    if (id === 'p_her') { c2.fillStyle = '#7FB069'; c2.fillRect(118, 70, 30, 50); c2.fillStyle = '#E8786E'; c2.beginPath(); c2.arc(133, 66, 9, 0, 7); c2.fill(); drawQing(70, 190, 0.95, 1, 'calm'); }
+    if (id === 'p_us') { c2.fillStyle = '#C99B6B'; c2.fillRect(20, 92, 120, 28); c2.strokeStyle = '#8C6A4A'; c2.strokeRect(20, 92, 120, 28); drawHero(58, 170, 0.62, 1, 0, 'calm'); drawQing(104, 170, 0.62, -1, 'calm'); c2.fillStyle = '#FFFFFF'; c2.fillRect(72, 84, 16, 10); }
+  });
+}
+/** 劇情 5 ④：手機。相簿（拿到照片、對圍巾）、和男朋友的對話、家族群組（用字塊旁敲側擊） */
+function openPhone5(tab = 0) {
+  const P = ST.puzzles.phone, R = state.room;
+  const m = openModal(`<h2>${P.title}</h2><div class="ptabs">${P.tabs.map((t, i) => `<button class="ptab ${i === tab ? 'on' : ''}" data-t="${i}">${t}</button>`).join('')}</div><div id="phBody" class="phbody"></div><p class="sub" id="phMsg" style="min-height:24px;text-align:center"></p>`, { style: 'width:720px' });
+  const body = m.querySelector('#phBody'), msg = t => { m.querySelector('#phMsg').innerHTML = t; };
+  m.querySelectorAll('.ptab').forEach(b => b.onclick = () => { m.querySelectorAll('.ptab').forEach(x => x.classList.toggle('on', x === b)); SFX.click(); msg(''); show(+b.dataset.t); });
+  function show(t) {
+    if (t === 0) { // 相簿
+      body.innerHTML = `<div class="album">${P.photos.map(p => `<div class="aph" data-p="${p.id}"><canvas width="160" height="120"></canvas><b>${p.name}</b></div>`).join('')}</div>
+        ${R.yarnDone && !R.clues.scarf ? `<p class="sub" style="text-align:center">${P.scarfTip}</p><div class="scarfs">${P.scarfs.map(s => `<div class="scf" data-s="${s.id}" style="background:${s.color}">${s.name}</div>`).join('')}</div>` : ''}`;
+      body.querySelectorAll('.aph').forEach(el => {
+        drawPhoto5(el.dataset.p, el.querySelector('canvas').getContext('2d'));
+        el.onclick = () => {
+          const p = P.photos.find(x => x.id === el.dataset.p); msg(p.text); SFX.page();
+          if (p.id === 'p_us' && !R.clues.photo) { gainTile5('我有個朋友'); setTimeout(() => { closeModal(m); giveClue('photo', 1058, 446); }, 1200); }
+        };
+      });
+      body.querySelectorAll('.scf').forEach(el => makeDraggable(el, {
+        onClick() { SFX.click(); msg(P.scarfTip); },
+        onDrop(x, y, ev) {
+          const ph = [...body.querySelectorAll('.aph')].find(a => overEl(a, ev)); if (!ph) return;
+          const k = `${el.dataset.s}:${ph.dataset.p}`, line = P.match[k] || '';
+          msg(line); shakeEl(ph);
+          if (k === 'y:p_her') { SFX.chime(); setTimeout(() => { closeModal(m); giveClue('scarf', 340, 480); }, 1600); } else SFX.click();
+        },
+      }));
+    }
+    if (t === 1) body.innerHTML = `<div class="chat" style="height:auto;max-height:340px">${P.chat.map(c => `<div class="bub ${c.me ? 'me' : ''}">${c.text}</div>`).join('')}</div>`;
+    if (t === 2) renderGroup();
+  }
+  let draft = [], busy = false;
+  function renderGroup() {
+    const tiles = P.baseTiles.concat(R.tiles);
+    body.innerHTML = `<div class="chat" id="grLog"><div class="gname">${P.groupName}</div>${P.groupOld.concat(R.groupLog).map(c => c.sys ? `<div class="gsys">${c.text}</div>` : `<div class="bub ${c.who === '我' ? 'me' : ''}"><small>${c.who}</small>${c.text}</div>`).join('')}<div class="gsys hide" id="grTyping">${P.typing}</div></div>
+      <div class="draft" id="grDraft">${draft.map((d, i) => `<button class="tile on" data-i="${i}">${d}</button>`).join('') || `<span class="sub">${P.groupTip}</span>`}</div>
+      <div class="tiles">${tiles.map(tl => `<button class="tile ${R.tiles.includes(tl) ? 'got' : ''}" data-t="${tl}" ${draft.includes(tl) ? 'disabled' : ''}>${tl}</button>`).join('')}<button class="btn warm" id="grSend">${P.send}</button></div>`;
+    const log = body.querySelector('#grLog'); log.scrollTop = log.scrollHeight;
+    body.querySelectorAll('.tiles .tile').forEach(b => b.onclick = () => { if (busy) return; draft.push(b.dataset.t); SFX.click(); renderGroup(); });
+    body.querySelectorAll('#grDraft .tile').forEach(b => b.onclick = () => { if (busy) return; draft.splice(+b.dataset.i, 1); SFX.click(); renderGroup(); });
+    body.querySelector('#grSend').onclick = send;
+  }
+  function send() {
+    if (busy) return;
+    if (draft.length < 2) { msg(P.tooShort); SFX.wrong(); return; }
+    const text = draft.join(''), rep = P.replies.find(r => !r.has || draft.includes(r.has));
+    R.groupLog.push({ who: '我', text }); draft = []; busy = true; R.msgTries++; SFX.card(); renderGroup();
+    const typing = () => body.querySelector('#grTyping');
+    const reply = () => { busy = false; R.groupLog.push({ who: '媽媽', text: rep.text }); renderGroup(); };
+    if (rep.soft && !R.clues.unsent) { // 打了又停、停了又打，最後收回一則
+      const steps = RM() ? [0, 1] : [1, 0, 1, 0, 1];
+      steps.forEach((v, i) => setTimeout(() => { const el = typing(); if (el) el.classList.toggle('hide', !v); }, 500 + i * 700));
+      setTimeout(() => { R.groupLog.push({ sys: true, text: P.retracted }); renderGroup(); busy = true; }, 500 + steps.length * 700);
+      setTimeout(() => { reply(); msg(P.softDone); R.msgDone = true; setTimeout(() => { closeModal(m); giveClue('unsent', 1058, 446); }, 2200); }, 1400 + steps.length * 700);
+    } else {
+      setTimeout(() => { const el = typing(); if (el) el.classList.remove('hide'); }, 400);
+      setTimeout(() => { reply(); if (R.msgTries >= 2 && !R.clues.unsent) msg(P.afterTries); }, 1500);
+    }
+  }
+  show(tab);
+}
+
+/** 劇情 5 對質後：換位視角（第一次使用時學會）。用媽媽的手機打字、刪掉，最後選一句傳出去 */
+function openSwap(ending) {
+  const S = ST.swap, first = !prog.skills.includes('swap');
+  if (first) { prog.skills.push('swap'); saveProg(); buildSkills(); SFX.learn(); }
+  $('#conf').classList.add('hide'); $('#herosay') && $('#herosay').classList.add('hide');
+  const m = openModal(`<div style="width:760px">${first ? `<div class="learnbar"><b>${S.learnTitle}</b>　${S.learnText}</div>` : ''}<h2>${S.title}</h2><p class="sub">${S.sub}</p>
+    <div class="swap"><div class="sphone"><div class="shead">${S.to}</div><div class="slog" id="swLog"></div><div class="sinput"><span id="swTxt"></span><i class="caret"></i></div></div>
+    <div class="sside"><p class="sub" style="margin:0 0 6px">${S.deletedLabel}</p><div id="swDel" class="sdel"></div><span class="maybe">可能</span></div></div>
+    <p class="sub" id="swMsg" style="min-height:24px;text-align:center"></p>
+    <div class="row" id="swRow" style="justify-content:center"><button class="btn warm" id="swType">${S.typeBtn}</button><button class="btn ghost hide" id="swDelBtn">${S.delBtn}</button><button class="btn ghost hide" id="swSend">送出</button></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="swSkip">略過</button></div></div>`, { noClose: true });
+  const txt = m.querySelector('#swTxt'), msg = t => { m.querySelector('#swMsg').innerHTML = t; };
+  let d = 0, typed = false, iv = null;
+  const go = () => { clearInterval(iv); closeModal(m); openDadView(ending); };
+  m.querySelector('#swSkip').onclick = go;
+  if (!RM() && first) gs.from(m.querySelector('.learnbar'), { y: -20, opacity: 0, duration: 0.6, ease: 'back.out(2)' });
+  m.querySelector('#swType').onclick = () => {
+    if (typed) return; const s = S.drafts[d]; let i = 0; typed = true; m.querySelector('#swType').classList.add('hide');
+    const fin = () => { txt.textContent = s; m.querySelector('#swDelBtn').classList.remove('hide'); m.querySelector('#swSend').classList.remove('hide'); };
+    if (RM()) { fin(); return; }
+    iv = setInterval(() => { i++; txt.textContent = s.slice(0, i); if (i % 2) sfxTone(900, 0.02, 'square', 0.03); if (i >= s.length) { clearInterval(iv); fin(); } }, 120);
+  };
+  m.querySelector('#swSend').onclick = () => { msg(S.sendHesitate); SFX.wrong(); shakeEl(m.querySelector('#swSend')); };
+  m.querySelector('#swDelBtn').onclick = () => {
+    const s = S.drafts[d]; let i = s.length;
+    m.querySelector('#swDelBtn').classList.add('hide'); m.querySelector('#swSend').classList.add('hide'); msg('');
+    const fin = () => {
+      txt.textContent = ''; const el = document.createElement('div'); el.innerHTML = `<s>${s}</s>`; m.querySelector('#swDel').append(el);
+      d++; typed = false;
+      if (d < S.drafts.length) m.querySelector('#swType').classList.remove('hide');
+      else pick();
+    };
+    if (RM()) { fin(); return; }
+    iv = setInterval(() => { i--; txt.textContent = s.slice(0, i); sfxTone(600, 0.02, 'triangle', 0.03); if (i <= 0) { clearInterval(iv); fin(); } }, 60);
+  };
+  function pick() {
+    m.querySelector('#swRow').innerHTML = `<p style="width:100%;text-align:center;margin:0 0 6px"><b>${S.pickTitle}</b></p>` + S.picks.map(p => `<button class="btn ghost" data-p="${p}">${p}</button>`).join('');
+    m.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+      state.swapSent = b.dataset.p; SFX.card();
+      const log = m.querySelector('#swLog'), el = document.createElement('div'); el.className = 'bub me'; el.textContent = b.dataset.p; log.append(el);
+      if (!RM()) gs.from(el, { y: 20, opacity: 0, duration: 0.4 });
+      m.querySelector('#swRow').innerHTML = `<button class="btn warm" id="swNext">繼續</button>`; msg(S.done);
+      m.querySelector('#swNext').onclick = go; m.querySelector('#swSkip').classList.add('hide');
+    });
+  }
+}

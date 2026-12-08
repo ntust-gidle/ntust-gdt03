@@ -47,10 +47,10 @@ function star5(x, y, r, fill, stroke) {
 // ---------------------------------------------------------------------------------------------
 // 角色：阿澄（側面／正面皆可）、爸爸（四種表情）、橘貓
 /** 阿澄。x,y 是腳底中心；s 比例；dir 1 朝右 -1 朝左；walk 走路相位；face 表情 */
-/** 阿澄在不同劇情的樣子：null 制服、'bandage' 右手包紗布（劇情 1）、'casual' 便服（劇情 2） */
+/** 阿澄在不同劇情的樣子：null 制服、'bandage' 右手包紗布（劇情 1）、'casual' 便服（劇情 2）、'office' 白襯衫領帶（劇情 5） */
 let HERO_LOOK = null;
 function drawHero(x, y, s = 1, dir = 1, walk = 0, face = 'calm') {
-  const shirt = HERO_LOOK === 'casual' ? '#E39B6B' : PAL.shirt;
+  const shirt = HERO_LOOK === 'casual' ? '#E39B6B' : HERO_LOOK === 'office' ? '#F4F7FC' : PAL.shirt;
   ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s);
   const sw = Math.sin(walk) * 8;
   // 影子
@@ -66,6 +66,7 @@ function drawHero(x, y, s = 1, dir = 1, walk = 0, face = 'calm') {
   ctx.fillStyle = shirt; rr(-16, -96, 32, 54, 10); ctx.fill();
   ctx.strokeStyle = HERO_LOOK === 'casual' ? '#C27A4E' : '#D8DCE6'; ctx.lineWidth = 1.5; ctx.stroke();
   if (HERO_LOOK === 'casual') { ctx.strokeStyle = '#FFF1E2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6, -94); ctx.lineTo(-4, -78); ctx.moveTo(6, -94); ctx.lineTo(4, -78); ctx.stroke(); }
+  else if (HERO_LOOK === 'office') { poly([[-9, -96], [0, -86], [9, -96], [6, -99], [0, -92], [-6, -99]], '#C9D3E0'); poly([[-3.5, -89], [3.5, -89], [5, -62], [0, -56], [-5, -62]], '#5A6E8C'); } // 襯衫領子與鬆開一點的領帶
   else { ctx.fillStyle = PAL.navy; ctx.fillRect(-3, -92, 6, 22); }
   // 手臂
   ctx.strokeStyle = shirt; ctx.lineWidth = 10;
@@ -927,6 +928,7 @@ function drawHeartDoor(x, y, open, max, t, pulse = 0) {
 
 function drawConfront(C, R, t) {
   if (ST.confrontStyle === 'table') { drawDinner(C, t); return; }
+  if (ST.confrontStyle === 'cut') { drawLiving(C, t); return; }
   const z = C.zoom;
   ctx.save();
   ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2 - C.panX, -H / 2 + 40);

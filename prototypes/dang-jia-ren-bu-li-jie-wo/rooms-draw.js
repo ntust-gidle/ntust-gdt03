@@ -397,3 +397,204 @@ function drawDinner(C, t) {
   }
   drawHeartDoor(1100, 300, C.open, C.max, t, C.pulse);
 }
+
+// ---------------------------------------------------------------------------------------------
+// 劇情 5：老家，阿澄小時候的房間（小年夜，門邊貼著春聯）
+HOTSPOT_SETS.story5 = [
+  { id: 'door', x: 70, y: 300, w: 100, h: 240, walk: 150 },
+  { id: 'couplet', x: 182, y: 296, w: 30, h: 180, walk: 200 },
+  { id: 'wardrobe', x: 250, y: 210, w: 180, h: 330, walk: 340 },
+  { id: 'drawing', x: 580, y: 150, w: 170, h: 130, walk: 660 },
+  { id: 'desk', x: 548, y: 410, w: 90, h: 28, walk: 600 },
+  { id: 'invite', x: 690, y: 404, w: 64, h: 34, walk: 720 },
+  { id: 'window', x: 880, y: 110, w: 160, h: 170, walk: 960 },
+  { id: 'bed', x: 860, y: 440, w: 280, h: 100, walk: 960 },
+  { id: 'phone', x: 1034, y: 430, w: 48, h: 28, walk: 1040 },
+  { id: 'piggy', x: 1080, y: 298, w: 46, h: 46, walk: 1120 },
+  { id: 'sketchbook', x: 1146, y: 294, w: 66, h: 50, walk: 1160 },
+];
+/** 劇情 5 那張「我的家」：四個圖案（媽媽、澄澄、房子、太陽）。col=null 時畫成褪色的虛線 */
+const DRAW5 = {
+  // 每個圖案是幾段折線（座標以 0–1 表示，畫在任何大小的框裡）
+  mom: [[[0.42, 0.42], [0.42, 0.5]], [[0.35, 0.78], [0.42, 0.5], [0.49, 0.78], [0.35, 0.78]], [[0.36, 0.58], [0.48, 0.58]], [[0.4, 0.78], [0.39, 0.92]], [[0.45, 0.78], [0.46, 0.92]]],
+  me: [[[0.6, 0.6], [0.6, 0.78]], [[0.55, 0.68], [0.65, 0.68]], [[0.6, 0.78], [0.56, 0.92]], [[0.6, 0.78], [0.64, 0.92]]],
+  house: [[[0.08, 0.92], [0.08, 0.55], [0.3, 0.55], [0.3, 0.92], [0.08, 0.92]], [[0.05, 0.56], [0.19, 0.36], [0.33, 0.56]], [[0.15, 0.92], [0.15, 0.74], [0.22, 0.74], [0.22, 0.92]]],
+  sun: [[[0.86, 0.1], [0.92, 0.16], [0.92, 0.26], [0.86, 0.32], [0.78, 0.32], [0.72, 0.26], [0.72, 0.16], [0.78, 0.1], [0.86, 0.1]], [[0.82, 0.02], [0.82, 0.06]], [[0.97, 0.21], [1, 0.21]], [[0.64, 0.21], [0.68, 0.21]], [[0.82, 0.36], [0.82, 0.41]]],
+  heads: { mom: [0.42, 0.36, 0.06], me: [0.6, 0.55, 0.045] },
+};
+/** 把「我的家」畫進 x,y,w,h 的框裡。cols[id] 有值就上色，沒有就是淡淡的虛線 */
+function drawHomePic(x, y, w, h, cols, lw = 3) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const id of ['house', 'sun', 'mom', 'me']) {
+    const c = cols[id];
+    ctx.strokeStyle = c || 'rgba(150,140,120,0.45)'; ctx.lineWidth = c ? lw * 1.4 : lw; ctx.setLineDash(c ? [] : [lw * 1.5, lw * 1.8]);
+    for (const seg of DRAW5[id]) { ctx.beginPath(); seg.forEach(([u, v], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, x + u * w, y + v * h)); ctx.stroke(); }
+    if (c && id === 'sun') { ctx.fillStyle = c; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(x + 0.82 * w, y + 0.21 * h, 0.09 * w, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    if (DRAW5.heads[id]) { const [u, v, r] = DRAW5.heads[id]; ctx.beginPath(); ctx.arc(x + u * w, y + v * h, r * w, 0, 7); ctx.stroke(); }
+  }
+  ctx.setLineDash([]); ctx.restore();
+}
+/** 劇情 5 的兩條圍巾（衣櫃裡、手機相簿裡都會用到） */
+function drawScarf(x, y, w, col, rot = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = col; rr(-w / 2, -9, w, 18, 6); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.5;
+  for (let i = -w / 2 + 8; i < w / 2 - 4; i += 8) { ctx.beginPath(); ctx.moveTo(i, -7); ctx.lineTo(i + 4, 7); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(160,160,160,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(w / 2, -6); ctx.lineTo(w / 2 + 18, -18); ctx.moveTo(w / 2 + 2, 2); ctx.lineTo(w / 2 + 22, -12); ctx.stroke(); // 棒針
+  ctx.restore();
+}
+
+ROOM_DRAW.story5 = function (R, t) {
+  roomShell({ wall: '#E6EEF0', stripe: 'rgba(120,150,160,0.08)', wainscot: '#C9D6D2', rail: '#A9BDB8' });
+  roomLamp(700, true); roomDoor(R, t); roomWindow(880, 110);
+  // 門上的「福」和門邊的春聯
+  ctx.save(); ctx.translate(120, 352); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#D8433A'; ctx.fillRect(-18, -18, 36, 36); ctx.restore();
+  ctx.fillStyle = '#F2C230'; ctx.font = `bold 22px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('福', 120, 353);
+  ctx.fillStyle = '#D8433A'; ctx.fillRect(184, 298, 26, 176);
+  ctx.fillStyle = '#1E1A16'; ctx.font = `bold 19px ${FONT}`; '家和萬事興'.split('').forEach((ch, i) => ctx.fillText(ch, 197, 316 + i * 34));
+  if (!R.tiles || !R.tiles.includes('過年')) glow(197, 386, 40, 0.1 + 0.08 * Math.sin(t * 3));
+
+  // 衣櫃（四色轉盤鎖）
+  ctx.fillStyle = '#C9A57A'; ctx.fillRect(250, 210, 180, 330); ctx.strokeStyle = '#8C6A4A'; ctx.lineWidth = 3; ctx.strokeRect(250, 210, 180, 330);
+  ctx.fillStyle = '#B38655'; ctx.fillRect(244, 200, 192, 14);
+  if (R.wardrobeOpen) {
+    ctx.fillStyle = '#5A4A3A'; ctx.fillRect(258, 220, 164, 312);
+    ctx.strokeStyle = '#9AA6AE'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(262, 250); ctx.lineTo(418, 250); ctx.stroke();
+    poly([[290, 252], [330, 252], [338, 380], [282, 380]], '#F4F7FC', '#C9D3E0', 2); poly([[300, 252], [320, 252], [310, 270]], '#2F4677'); // 高中制服
+    poly([[350, 252], [400, 252], [404, 360], [346, 360]], '#6E7FA8', 'rgba(0,0,0,0.2)', 1);
+    if (!R.yarnDone) { // 一團打結的毛線
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 9; i++) { ctx.strokeStyle = i % 2 ? '#D9A93A' : '#7FB069'; ctx.beginPath(); ctx.ellipse(340 + Math.sin(i * 2.1) * 18, 480 + Math.cos(i * 1.7) * 10, 34 - i * 2, 18 + (i % 3) * 4, i * 0.7, 0, 7); ctx.stroke(); }
+      glow(340, 480, 60, 0.12 + 0.08 * Math.sin(t * 3));
+    } else { drawScarf(330, 470, 110, '#7FB069', -0.05); drawScarf(338, 500, 70, '#D9A93A', 0.04); }
+    poly([[250, 210], [214, 226], [214, 532], [250, 540]], '#C9A57A', '#8C6A4A', 2); // 打開的門板
+  } else {
+    ctx.strokeStyle = '#8C6A4A'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(340, 214); ctx.lineTo(340, 536); ctx.stroke();
+    ctx.strokeRect(262, 230, 66, 290); ctx.strokeRect(352, 230, 66, 290);
+    // 轉盤鎖
+    ctx.fillStyle = '#5F5A66'; rr(312, 356, 56, 30, 6); ctx.fill();
+    ['#E8564A', '#5FA05A', '#4F7CB8', '#F0A35C'].forEach((c, i) => { ctx.fillStyle = R.traceDone ? c : '#9A9384'; ctx.beginPath(); ctx.arc(321 + i * 12.5, 371, 4.6, 0, 7); ctx.fill(); });
+    glow(340, 371, 40, 0.1 + 0.07 * Math.sin(t * 3));
+  }
+
+  // 書桌、蠟筆盒、表姊的喜帖
+  ctx.fillStyle = PAL.woodD; ctx.fillRect(530, 436, 280, 16);
+  ctx.fillStyle = PAL.woodDD; ctx.fillRect(540, 452, 12, 88); ctx.fillRect(788, 452, 12, 88);
+  ctx.fillStyle = '#F2C230'; ctx.fillRect(556, 420, 70, 16); ['#E8564A', '#5FA05A', '#4F7CB8', '#F0A35C', '#9B6BC8'].forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(562 + i * 12, 412, 7, 10); });
+  if (!R.clues.invite) { ctx.save(); ctx.translate(722, 422); ctx.rotate(-0.08); ctx.fillStyle = '#D8433A'; ctx.fillRect(-30, -14, 60, 30); ctx.fillStyle = '#F2C230'; ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('囍', 0, 2); ctx.restore(); }
+
+  // 牆上那張「我的家」
+  ctx.fillStyle = '#B38655'; ctx.fillRect(578, 148, 174, 134); ctx.fillStyle = R.traceDone ? '#FFFBF2' : '#F1EBDD'; ctx.fillRect(588, 158, 154, 114);
+  drawHomePic(596, 164, 138, 102, R.traceDone ? { mom: '#E8564A', me: '#5FA05A', house: '#4F7CB8', sun: '#F0A35C' } : {}, 2.2);
+  if (!R.traceDone) glow(665, 215, 90, 0.1 + 0.07 * Math.sin(t * 2.6));
+
+  // 書架：撲滿、素描本（封印點）
+  ctx.fillStyle = '#B38655'; ctx.fillRect(1066, 344, 168, 10); ctx.fillStyle = '#8C6A4A'; ctx.fillRect(1078, 354, 8, 14); ctx.fillRect(1216, 354, 8, 14);
+  ctx.fillStyle = '#F2A6B4'; ctx.beginPath(); ctx.ellipse(1103, 324, 22, 18, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#E8879A'; ctx.beginPath(); ctx.arc(1123, 322, 6, 0, 7); ctx.fill();
+  ctx.fillRect(1090, 338, 5, 7); ctx.fillRect(1110, 338, 5, 7); ctx.fillStyle = '#5A4A3A'; ctx.fillRect(1098, 306, 10, 3);
+  if (R.hasMirror && !R.sealOpen) glow(1179, 320, 90, 0.5 + 0.3 * (0.5 + 0.5 * Math.sin(t * 2.4)), '120,150,255');
+  ctx.fillStyle = '#4F7CB8'; ctx.fillRect(1152, 300, 54, 44); ctx.fillStyle = '#FFFBF2'; ctx.fillRect(1158, 306, 42, 12); ctx.fillStyle = '#26304F'; ctx.font = `bold 10px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('素描本', 1179, 313);
+  if (R.sealOpen) { ctx.fillStyle = '#FFE27A'; ctx.fillRect(1194, 330, 10, 10); }
+  sealGlow(R, t, 1146, 294, 66, 54);
+
+  // 床＋手機
+  ctx.fillStyle = '#8C6A4A'; ctx.fillRect(860, 480, 280, 24); ctx.fillRect(1124, 430, 16, 110); ctx.fillRect(868, 504, 12, 36); ctx.fillRect(1114, 504, 12, 36);
+  ctx.fillStyle = '#F2F4F8'; rr(870, 458, 256, 26, 6); ctx.fill();
+  ctx.fillStyle = '#9FCBC0'; rr(930, 452, 200, 32, 8); ctx.fill(); // 棉被
+  ctx.fillStyle = '#FFFFFF'; rr(874, 444, 62, 22, 8); ctx.fill(); // 枕頭
+  if (!R.moneyGot.s5_pillow) { ctx.fillStyle = '#D8433A'; ctx.fillRect(918, 460, 16, 8); }
+  ctx.save(); ctx.translate(1058, 446); ctx.rotate(-0.08);
+  ctx.fillStyle = '#2C3A6B'; rr(-18, -9, 36, 18, 4); ctx.fill(); ctx.fillStyle = '#9FE1CB'; ctx.fillRect(-14, -6, 28, 12);
+  if (!(R.clues.photo && R.clues.scarf && R.clues.unsent)) { ctx.fillStyle = '#E8564A'; ctx.beginPath(); ctx.arc(16, -8, 4, 0, 7); ctx.fill(); glow(0, 0, 30, 0.15 + 0.1 * Math.sin(t * 4)); }
+  ctx.restore();
+
+  // 開場：爸媽站在房門口
+  if (R.dadAlpha > 0) { drawDad(150, 604, 1, 1, R.dadFace, false, R.dadAlpha); drawMom(236, 606, 1, 1, R.dadFace, false, R.dadAlpha); }
+};
+
+/** 男朋友（不寫名字）：短髮、圓框眼鏡，芥末黃毛衣 */
+function drawQing(x, y, s = 1, dir = 1, face = 'calm') {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s);
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#3E4A5E'; ctx.lineWidth = 11; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-5, -46); ctx.lineTo(-5, -6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(6, -46); ctx.lineTo(6, -6); ctx.stroke();
+  ctx.fillStyle = '#8C5E36'; rr(-12, -8, 16, 8, 3); ctx.fill(); rr(-1, -8, 16, 8, 3); ctx.fill();
+  ctx.fillStyle = '#D9A93A'; rr(-17, -98, 34, 56, 11); ctx.fill();
+  ctx.strokeStyle = '#D9A93A'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(-14, -88); ctx.lineTo(-18, -54); ctx.stroke(); ctx.beginPath(); ctx.moveTo(14, -88); ctx.lineTo(18, -54); ctx.stroke();
+  ctx.fillStyle = PAL.skin; ctx.beginPath(); ctx.arc(-18, -51, 5, 0, 7); ctx.arc(18, -51, 5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#C9902E'; rr(-19, -102, 38, 10, 5); ctx.fill(); ctx.fillRect(6, -96, 9, 26); // 同色圍巾
+  ctx.fillStyle = PAL.skin; ctx.beginPath(); ctx.arc(0, -124, 25, 0, 7); ctx.fill();
+  ctx.fillStyle = '#4A3326'; ctx.beginPath(); ctx.moveTo(-26, -122); ctx.quadraticCurveTo(-27, -153, 0, -152); ctx.quadraticCurveTo(27, -153, 26, -124); ctx.quadraticCurveTo(4, -140, -10, -134); ctx.quadraticCurveTo(-18, -132, -26, -122); ctx.fill();
+  drawFace(0, -120, face, '#2A1E1A');
+  ctx.strokeStyle = '#3A2A20'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(-12, -124, 7, 0, 7); ctx.moveTo(19, -124); ctx.arc(12, -124, 7, 0, 7); ctx.moveTo(-5, -124); ctx.lineTo(5, -124); ctx.stroke(); // 圓框眼鏡
+  ctx.restore();
+}
+
+/** 劇情 5 對質：客廳。阿澄坐在小凳子上，爸媽坐在沙發；說中了，媽媽就往阿澄這邊坐過來一點 */
+const LIVING = { momFar: 1010, momStep: 56, dadX: 1110, heroX: 330, seatY: 566 };
+function livingMomX(C) { return LIVING.momFar - (C.openVis != null ? C.openVis : C.open) * LIVING.momStep; }
+function drawLiving(C, t) {
+  ctx.fillStyle = '#EADBC2'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#C9B48E'; ctx.fillRect(0, 560, W, 160); ctx.fillStyle = '#B79F78'; ctx.fillRect(0, 556, W, 6);
+  // 牆：「福」、全家福、時鐘
+  ctx.save(); ctx.translate(820, 170); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#D8433A'; ctx.fillRect(-36, -36, 72, 72); ctx.restore();
+  ctx.fillStyle = '#F2C230'; ctx.font = `bold 44px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('福', 820, 172);
+  ctx.fillStyle = '#8C6A4A'; ctx.fillRect(980, 120, 150, 110); ctx.fillStyle = '#F8E4B0'; ctx.fillRect(990, 130, 130, 90);
+  [[1020, '#C7756B'], [1055, '#E39B6B'], [1090, PAL.dadSweater]].forEach(([x, c]) => { ctx.fillStyle = PAL.skin; ctx.beginPath(); ctx.arc(x, 165, 9, 0, 7); ctx.fill(); ctx.fillStyle = c; ctx.fillRect(x - 10, 176, 20, 30); });
+  // 電視（左邊，開著）
+  ctx.fillStyle = '#6E5238'; ctx.fillRect(60, 430, 200, 130); ctx.fillStyle = '#222632'; ctx.fillRect(80, 290, 160, 110); ctx.fillStyle = C.tvOff ? '#2C3040' : `rgba(127,163,207,${0.6 + 0.2 * Math.sin(t * 7)})`; ctx.fillRect(88, 298, 144, 94);
+  ctx.fillStyle = `rgba(12,14,36,${0.1 + (C.max - C.open) * tune.mood_dim_per_close})`; ctx.fillRect(0, 0, W, H);
+  glow(760, 200, 300, 0.1 + 0.05 * C.open);
+  // 沙發椅背
+  ctx.fillStyle = '#7A8FA8'; rr(600, 370, 600, 120, 26); ctx.fill();
+  // 人物：說話的人用目前的表情，另一個人平靜一點
+  const who = state.conf && ST.confront.lines[C.i] ? ST.confront.lines[C.i].who : '媽媽';
+  drawHero(LIVING.heroX, 600, 1.5, 1, 0, C.heroFace);
+  drawDad(LIVING.dadX, LIVING.seatY, 1.4, -1, who === '爸爸' ? C.dadFace : 'neutral', false);
+  drawMom(livingMomX(C), LIVING.seatY + 4, 1.45, -1, who === '爸爸' ? 'neutral' : C.dadFace, false);
+  drawCat(200, 610, 1, 1, t, true);
+  // 沙發坐墊與扶手（擋住下半身）
+  ctx.fillStyle = '#8FA3BC'; rr(590, 486, 620, 46, 14); ctx.fill(); ctx.fillStyle = '#6A7F98'; ctx.fillRect(600, 532, 600, 30);
+  ctx.fillStyle = '#6A7F98'; rr(580, 430, 44, 132, 16); ctx.fill(); rr(1176, 430, 44, 132, 16); ctx.fill();
+  // 茶几：熱茶、橘子
+  ctx.fillStyle = '#B07A4A'; rr(440, 560, 300, 22, 6); ctx.fill(); ctx.fillStyle = '#8C5E36'; ctx.fillRect(460, 582, 14, 50); ctx.fillRect(706, 582, 14, 50);
+  ctx.fillStyle = '#FFFFFF'; rr(500, 536, 26, 26, 4); ctx.fill(); ctx.fillStyle = '#B5864F'; ctx.fillRect(503, 540, 20, 8);
+  [[600, 548], [622, 552], [611, 538]].forEach(([x, y]) => { ctx.fillStyle = '#F0A35C'; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill(); ctx.fillStyle = '#7FB069'; ctx.fillRect(x - 2, y - 13, 4, 4); });
+  // 沙發上的距離：阿澄和媽媽之間的虛線，越近越亮
+  const mx = livingMomX(C), near = C.open / C.max;
+  ctx.strokeStyle = `rgba(255,210,122,${0.35 + 0.5 * near})`; ctx.lineWidth = 3; ctx.setLineDash([8, 8]);
+  const ly = 330; // 在兩個人頭的高度之間，不會被手牌擋住
+  ctx.beginPath(); ctx.moveTo(LIVING.heroX + 50, ly); ctx.lineTo(mx - 46, ly); ctx.stroke(); ctx.setLineDash([]);
+  heart(mx - 46, ly - 6, 11 + C.pulse * 5, near > 0 ? '#E8786E' : '#6E6878');
+  ctx.fillStyle = 'rgba(255,251,242,0.9)'; ctx.font = `bold 16px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(ST.confront.sofa, (LIVING.heroX + 50 + mx - 46) / 2, ly - 12);
+}
+
+/** 劇情 5 的結局插圖（760×170） */
+const ENDING_ART = {};
+ENDING_ART.story5 = function (key, c2) {
+  if (key === 'crack') { // 隔天早上的客廳：媽媽在沙發上織芥末黃圍巾，爸爸端著三杯茶
+    c2.fillStyle = '#F3E4C8'; c2.fillRect(0, 0, 760, 170); glow(380, 40, 260, 0.35);
+    c2.fillStyle = '#FFE7AE'; c2.fillRect(560, 22, 110, 80); c2.strokeStyle = '#B38655'; c2.lineWidth = 4; c2.strokeRect(560, 22, 110, 80); c2.beginPath(); c2.moveTo(615, 22); c2.lineTo(615, 102); c2.stroke();
+    c2.fillStyle = '#7A8FA8'; rr(300, 84, 220, 56, 16); c2.fill();
+    drawMom(400, 150, 0.62, 1, 'soft', true);
+    c2.fillStyle = '#8FA3BC'; rr(296, 128, 228, 22, 8); c2.fill(); c2.fillStyle = '#6A7F98'; c2.fillRect(304, 150, 212, 14);
+    drawScarf(404, 124, 64, '#D9A93A', 0.12);
+    drawHero(220, 162, 0.62, 1, 0, 'calm'); drawDad(580, 162, 0.6, -1, 'neutral');
+    c2.fillStyle = '#FFFBF2'; [548, 560, 572].forEach(x => c2.fillRect(x, 112, 9, 11));
+  }
+  if (key === 'lamps') { // 兩扇亮著的窗＋手機
+    c2.fillStyle = '#1B2547'; c2.fillRect(0, 0, 760, 170);
+    [[180, '#FFD27A'], [470, '#FFD27A']].forEach(([x, cc]) => { c2.fillStyle = '#34457A'; c2.fillRect(x - 70, 30, 140, 140); c2.fillStyle = cc; c2.fillRect(x - 30, 60, 60, 50); glow(x, 85, 90, 0.35); });
+    drawFam(180, 165, 0.45, 1, 'neutral'); drawHero(470, 165, 0.45, -1, 0, 'calm');
+    c2.fillStyle = '#2C3A6B'; rr(610, 30, 90, 130, 12); c2.fill(); c2.fillStyle = '#E8EEF6'; c2.fillRect(618, 44, 74, 100);
+    c2.fillStyle = '#C8F0C0'; rr(624, 70, 62, 26, 10); c2.fill(); c2.fillStyle = PAL.ink; c2.font = `bold 12px ${FONT}`; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText('好好吃飯', 655, 83);
+    c2.fillStyle = '#5A6280'; c2.font = `10px ${FONT}`; c2.fillText('媽媽', 655, 58);
+  }
+  if (key === 'blank') { // 沒寄出的信＋媽媽傳來的畫
+    c2.fillStyle = '#2C3A6B'; c2.fillRect(0, 0, 760, 170);
+    c2.fillStyle = '#F7EFD9'; c2.save(); c2.translate(270, 90); c2.rotate(-0.06); c2.fillRect(-120, -60, 240, 120); c2.fillStyle = '#C9C2B0'; for (let i = 0; i < 5; i++) c2.fillRect(-100, -40 + i * 18, 200 - i * 20, 4); c2.restore();
+    c2.fillStyle = '#2C3A6B'; rr(500, 18, 120, 146, 12); c2.fill(); c2.fillStyle = '#E8EEF6'; c2.fillRect(508, 32, 104, 118);
+    c2.fillStyle = '#FFFBF2'; c2.fillRect(516, 50, 88, 66); drawHomePic(520, 54, 80, 58, { mom: '#E8564A', me: '#5FA05A', house: '#4F7CB8', sun: '#F0A35C' }, 1.4);
+    c2.fillStyle = '#5A6280'; c2.font = `10px ${FONT}`; c2.textAlign = 'center'; c2.fillText('媽媽', 560, 42);
+  }
+};

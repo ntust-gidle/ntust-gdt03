@@ -16,3 +16,157 @@
   licence: {id: "LicenseRef-GSAP-Standard-No-Charge", url: "https://gsap.com/standard-license"}
   date: 2026-12-07
   ships: true
+- path: assets/music/room.mp3   # 房間探索
+  origin: cc0
+  tool: "downloaded from OpenGameArt, re-encoded with ffmpeg to 96 kbps MP3, loudness-normalised to -20 LUFS (metadata stripped)"
+  source: {vendor: "Joth", product: "JRPG Piano", url: "https://opengameart.org/content/jrpg-piano"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/music/quiet.mp3   # 開場、情緒卡
+  origin: cc0
+  tool: "downloaded from OpenGameArt, re-encoded with ffmpeg to 96 kbps MP3, loudness-normalised to -20 LUFS (metadata stripped)"
+  source: {vendor: "Kistol", product: "Sadness", url: "https://opengameart.org/content/sadness"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/music/board.mp3   # 推理板
+  origin: cc0
+  tool: "downloaded from OpenGameArt, re-encoded with ffmpeg to 96 kbps MP3, loudness-normalised to -20 LUFS (metadata stripped)"
+  source: {vendor: "cynicmusic", product: "Mysterious Ambience (song21)", url: "https://opengameart.org/content/mysterious-ambience-song21"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/music/confront.mp3   # 對質
+  origin: cc0
+  tool: "downloaded from OpenGameArt, re-encoded with ffmpeg to 96 kbps MP3, loudness-normalised to -20 LUFS (metadata stripped)"
+  source: {vendor: "Emma_MA", product: "At the end of hope (loop section)", url: "https://opengameart.org/content/at-the-end-of-hope"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/music/soft.mp3   # 最後選擇、換位視角
+  origin: cc0
+  tool: "downloaded from OpenGameArt, re-encoded with ffmpeg to 96 kbps MP3, loudness-normalised to -20 LUFS (metadata stripped)"
+  source: {vendor: "Yoiyami", product: "The Budding of Consciousness", url: "https://opengameart.org/content/the-budding-of-consciousness-%E2%80%93-cc0-ambient-minimalist-theme-yoiyami-blue-series-%E2%80%93-no4"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/music/end.mp3   # 結局
+  origin: cc0
+  tool: "downloaded from OpenGameArt, re-encoded with ffmpeg to 96 kbps MP3, loudness-normalised to -20 LUFS (metadata stripped)"
+  source: {vendor: "cynicmusic", product: "Another August", url: "https://opengameart.org/content/another-august"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/click.mp3
+  origin: cc0
+  tool: "from click_001.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "Interface Sounds", url: "https://opengameart.org/content/interface-sounds"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/bounce.mp3
+  origin: cc0
+  tool: "from pluck_001.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "Interface Sounds", url: "https://opengameart.org/content/interface-sounds"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/unlock.mp3
+  origin: cc0
+  tool: "from metalLatch.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "50 RPG sound effects (RPG Audio)", url: "https://opengameart.org/content/50-rpg-sound-effects"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/wrong.mp3
+  origin: cc0
+  tool: "from bong_001.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "Interface Sounds", url: "https://opengameart.org/content/interface-sounds"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/card.mp3
+  origin: cc0
+  tool: "from card-place-1.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "54 Casino sound effects (Casino Audio)", url: "https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/snap.mp3
+  origin: cc0
+  tool: "from select_001.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "Interface Sounds", url: "https://opengameart.org/content/interface-sounds"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/chime.mp3
+  origin: cc0
+  tool: "from confirmation_001.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "Interface Sounds", url: "https://opengameart.org/content/interface-sounds"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/open.mp3
+  origin: cc0
+  tool: "from open_001.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "Interface Sounds", url: "https://opengameart.org/content/interface-sounds"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/close.mp3
+  origin: cc0
+  tool: "from close_001.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "Interface Sounds", url: "https://opengameart.org/content/interface-sounds"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/learn.mp3
+  origin: cc0
+  tool: "from maximize_006.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "Interface Sounds", url: "https://opengameart.org/content/interface-sounds"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/lock.mp3
+  origin: cc0
+  tool: "from metalClick.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "50 RPG sound effects (RPG Audio)", url: "https://opengameart.org/content/50-rpg-sound-effects"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/step0.mp3
+  origin: cc0
+  tool: "from footstep00.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "50 RPG sound effects (RPG Audio)", url: "https://opengameart.org/content/50-rpg-sound-effects"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/step1.mp3
+  origin: cc0
+  tool: "from footstep01.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "50 RPG sound effects (RPG Audio)", url: "https://opengameart.org/content/50-rpg-sound-effects"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/page.mp3
+  origin: cc0
+  tool: "from bookFlip1.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "50 RPG sound effects (RPG Audio)", url: "https://opengameart.org/content/50-rpg-sound-effects"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/sfx/coin.mp3
+  origin: cc0
+  tool: "from handleCoins.ogg in the pack zip; ffmpeg peak-normalised to -4 dB, mono 96 kbps MP3"
+  source: {vendor: "Kenney", product: "50 RPG sound effects (RPG Audio)", url: "https://opengameart.org/content/50-rpg-sound-effects"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true
+- path: assets/music/town.mp3   # 小城
+  origin: cc0
+  tool: "downloaded from OpenGameArt, re-encoded with ffmpeg to 96 kbps MP3, loudness-normalised to -20 LUFS (metadata stripped)"
+  source: {vendor: "Pro Sensory", product: "Town 3", url: "https://opengameart.org/content/town-3"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-08
+  ships: true

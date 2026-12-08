@@ -6,7 +6,9 @@
 window.CONFIG = {
   seed: 1, // every gameplay random call reads rng(), seeded from this (or ?seed= in the address)
   volume: { value: 0.5, min: 0, max: 1, step: 0.05 },        // master volume
-  music_volume: { value: 0.35, min: 0, max: 1, step: 0.05 }, // background drone, relative to master
+  music_volume: { value: 0.2, min: 0, max: 1, step: 0.05 }, // background music (CC0 tracks), relative to master
+  music_fade: { value: 1.5, min: 0.2, max: 4, step: 0.1 },    // seconds to crossfade between scene tracks
+  music_duck: { value: 0, min: 0, max: 1, step: 0.05 },      // town music level while a feature window is open (0 = fade out)
 
   // ---- 小城 ----
   town_walk_speed: { value: 4.2, min: 1, max: 10, step: 0.1 },   // tiles per second
@@ -61,5 +63,9 @@ window.CONFIG = {
   jiao_max_fail: { value: 2, min: 0, max: 5, step: 1 },       // 小廟：最多擲幾次不是聖筊，之後一定是聖筊
   knot_turns: { value: 2, min: 1, max: 5, step: 0.5 },        // 小廟：綁籤要繞幾圈
   voice_seconds: { value: 14, min: 4, max: 40, step: 1 },     // 劇情 4：姊姊的語音訊息從頭播到尾要幾秒
+  trace_radius: { value: 26, min: 10, max: 60, step: 2 },    // 劇情 5：描畫時，離線多近算描到（px）
+  trace_need: { value: 0.8, min: 0.4, max: 1, step: 0.05 },   // 劇情 5：一個圖案描到幾成就上色
+  yarn_nodes: { value: 7, min: 5, max: 10, step: 1 },         // 劇情 5：打結毛線的線結數（越多越難）
+  cut_slack: { value: 1, min: 0, max: 3, step: 1 },           // 劇情 5：剪紙條時，離正確的位置差幾個字也算剪對
   cam_frame: { value: 96, min: 50, max: 160, step: 2 },       // 劇情 2：對質時鏡頭框的寬（全景圖上的 px）
 };

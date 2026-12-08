@@ -5,7 +5,12 @@
 // → 窗戶亮燈 → 學會傾聽之鏡 → 回房間開封印。沒有失敗；心門關到 0 只會進暫停空間。
 'use strict';
 
-const S3 = window.STORY3;
+/** 所有劇情的資料（storyN.js）。ST＝目前所在的劇情，SID＝它的 id；進門時由 setStory() 切換 */
+const STORIES = { story1: window.STORY1, story2: window.STORY2, story3: window.STORY3 };
+let ST = STORIES.story3, SID = 'story3';
+/** 目前劇情的房間邏輯（rooms.js 的 ROOM_LOGIC） */
+function LG() { return ROOM_LOGIC[SID]; }
+function setStory(id) { SID = id; ST = STORIES[id]; HOTSPOTS = HOTSPOT_SETS[id]; HERO_LOOK = ST.heroLook || null; }
 const $ = s => document.querySelector(s);
 const gs = window.gsap || { // GSAP 不在時的退路：直接跳到結果
   to(t, v) { [].concat(t).forEach(o => applyVars(o, v)); v.onComplete && v.onComplete(); return { kill() {} }; },
@@ -17,14 +22,31 @@ function applyVars(o, v) { for (const k in v) if (!['duration', 'ease', 'delay',
 // ---------------------------------------------------------------------------------------------
 // 進度（只存在這台電腦的 localStorage；讀寫失敗也照常玩）
 const SAVE_KEY = 'djr_proto_v1';
-function defProg() { return { lit: {}, endings: [], hidden: [], skills: [], letters: [], noHint: false, roomDone: false, settings: { fs: 1, sound: true, reduce: null } }; }
+function defProg() {
+  return { lit: {}, endings: [], hidden: [], skills: [], letters: [], noHint: false, roomDone: false, settings: { fs: 1, sound: true, reduce: null },
+    money: 0, got: [], owned: [], catAcc: null, coinDay: null, fortune: null, slips: [], tied: 0, // 小廟：今天的籤、抽過的籤號、綁了幾支
+    // 金錢：錢包、拿過的藏錢點、買過的配件、貓戴的配件、今天撿過的零錢
+    endingsBy: {}, doneBy: {}, noHintBy: {} }; // 每個劇情各自的結局紀錄、房間是否解完、是否沒用提示
+}
 let prog = defProg();
+/** 舊存檔只有劇情 3：endings / roomDone / noHint 搬進 story3 */
+function migrate(p) {
+  if (p.endings.length && !p.endingsBy.story3) p.endingsBy.story3 = p.endings.slice();
+  if (p.roomDone && p.doneBy.story3 == null) p.doneBy.story3 = true;
+  if (p.noHint && p.noHintBy.story3 == null) p.noHintBy.story3 = true;
+  if (p.got.includes('s3_allow') && !p.got.includes('story3_allow')) p.got.push('story3_allow'); // 零用錢 id 改成 劇情id_allow
+  p.endings = []; p.roomDone = false; p.noHint = false;
+  return p;
+}
 function loadProg() {
-  try { if (params.get('fresh') === '1') return defProg(); const raw = localStorage.getItem(SAVE_KEY); if (raw) return Object.assign(defProg(), JSON.parse(raw)); } catch (e) { /* 私密視窗等情況 */ }
+  try { if (params.get('fresh') === '1') return defProg(); const raw = localStorage.getItem(SAVE_KEY); if (raw) return migrate(Object.assign(defProg(), JSON.parse(raw))); } catch (e) { /* 私密視窗等情況 */ }
   return defProg();
 }
+function endingsOf(id) { return prog.endingsBy[id] || (prog.endingsBy[id] = []); }
 function saveProg() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(prog)); } catch (e) { /* 沒存到也能玩 */ } }
 prog = loadProg();
+CAT_ACC = prog.catAcc;
+const CITYD = window.CITY;
 function RM() { return prog.settings.reduce != null ? prog.settings.reduce : matchMedia('(prefers-reduced-motion: reduce)').matches; }
 function D(d) { return RM() ? Math.min(d, 0.15) : d; }
 
@@ -46,6 +68,8 @@ const ICON = {
   frags: '<svg viewBox="0 0 40 40"><path d="M6 10 l14 -3 l3 12 l-15 4z" fill="#EEF2F8" stroke="#7FA3CF" stroke-width="2"/><path d="M20 22 l14 -2 l-1 13 l-12 1z" fill="#EEF2F8" stroke="#7FA3CF" stroke-width="2"/></svg>',
   cat: '<svg viewBox="0 0 80 80"><path d="M14 66 q-10-6-6-20" stroke="#E8A35C" stroke-width="6" fill="none" stroke-linecap="round"/><ellipse cx="38" cy="56" rx="20" ry="18" fill="#E8A35C"/><ellipse cx="44" cy="60" rx="8" ry="12" fill="#FFF3E2"/><circle cx="42" cy="30" r="16" fill="#E8A35C"/><path d="M28 24 l2-16 l9 9z M56 24 l-2-16 l-9 9z" fill="#E8A35C"/><path d="M31 21 l1-8 l5 5z M53 21 l-1-8 l-5 5z" fill="#F2B8A0"/><path d="M33 31 q3-4 6 0 M45 31 q3-4 6 0" stroke="#3A2A1E" stroke-width="2.4" fill="none"/><path d="M40 36 l4 0 l-2 2.5z" fill="#C0605A"/></svg>',
   pause: '<svg viewBox="0 0 32 32"><rect x="8" y="7" width="5" height="18" rx="2" fill="#5A6280"/><rect x="19" y="7" width="5" height="18" rx="2" fill="#5A6280"/></svg>',
+  coin: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="#E8B04A"/><circle cx="15" cy="15" r="8.5" fill="#FAD27A"/><path d="M12 11 h6 M15 11 v9 M11.5 15.5 h7" stroke="#B5862D" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  clip: '<svg viewBox="0 0 40 40"><path d="M14 30 V10 a5 5 0 0 1 10 0 V28 a3 3 0 0 1 -6 0 V13" stroke="#8C9AA6" stroke-width="3" fill="none" stroke-linecap="round"/></svg>',
   hand: '<svg viewBox="0 0 32 32"><rect x="6" y="7" width="13" height="18" rx="2" fill="#F7EFD9" stroke="#B5862D" stroke-width="2" transform="rotate(-10 12 16)"/><rect x="13" y="7" width="13" height="18" rx="2" fill="#FFF1C8" stroke="#B5862D" stroke-width="2" transform="rotate(8 20 16)"/></svg>',
 };
 const CLUE_ICON = {
@@ -66,11 +90,11 @@ function emoFace(id) {
   const extra = id === 'sad' ? '<path d="M22 34 q-2 5 0 7" stroke="#5B8BD6" stroke-width="3" fill="none"/>' : id === 'irritated' ? '<path d="M50 12 l4 -4 M54 16 l5 -2" stroke="#C0504A" stroke-width="3"/>' : '';
   return `<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="${c}"/><circle cx="23" cy="31" r="3" fill="#2A1E1A"/><circle cx="41" cy="31" r="3" fill="#2A1E1A"/><path d="${brow}" stroke="#2A1E1A" stroke-width="3" fill="none" stroke-linecap="round"/><path d="${mouth}" stroke="#2A1E1A" stroke-width="3" fill="none" stroke-linecap="round"/>${extra}</svg>`;
 }
-function clueData(id) { return S3.clues[id] || (id === 'k_need' ? S3.board.keyNeed : id === 'k_worry' ? S3.board.keyWorry : null); }
+function clueData(id) { return ST.clues[id] || (id === 'k_need' ? ST.board.keyNeed : id === 'k_worry' ? ST.board.keyWorry : null); }
 function cardHTML(id, opts = {}) {
   const c = clueData(id), key = id.startsWith('k_');
   if (opts.unknown) return `<div class="card unknown ${opts.small ? 'small' : ''}"><svg viewBox="0 0 64 64"><rect x="12" y="10" width="40" height="44" rx="6" fill="#D3CDBE"/><path d="M26 26 a6 6 0 1 1 8 6 v4" stroke="#9A9384" stroke-width="4" fill="none"/><circle cx="34" cy="44" r="2.5" fill="#9A9384"/></svg><b>？？？</b><i>還沒找到</i></div>`;
-  return `<div class="card ${key ? 'key' : ''} ${opts.small ? 'small' : ''}" data-card="${id}"><span class="kind">${c.kind}</span>${CLUE_ICON[id]}<b>${c.name}</b>${opts.small ? '' : `<i>${c.text}</i>`}</div>`;
+  return `<div class="card ${key ? 'key' : ''} ${opts.small ? 'small' : ''}" data-card="${id}"><span class="kind">${c.kind}</span>${(ST.icons && ST.icons[id]) || CLUE_ICON[id]}<b>${c.name}</b>${opts.small ? '' : `<i>${c.text}</i>`}</div>`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -105,6 +129,10 @@ const SFX = {
   step(i) { sfxTone(i % 2 ? 210 : 190, 0.04, 'sine', 0.05); },
   page() { noise(0.18, 0.2, 1500, 0, 600); },
   thump(v) { sfxTone(72, 0.18, 'sine', 0.18 * v); },
+  coin() { sfxTone(1318, 0.08, 'square', 0.05); sfxTone(1760, 0.22, 'sine', 0.1, 0.07); },
+  bubble() { sfxTone(900 + (MUS.beat % 7) * 90, 0.05, 'sine', 0.05); },
+  water() { noise(0.12, 0.12, 2400); },
+  dryer() { noise(0.1, 0.08, 900); },
 };
 const MUS = { nodes: null, mode: 'town', level: 0, beat: 0 };
 const CHORDS = { town: [196, 246.9, 293.7, 370], room: [174.6, 220, 261.6, 329.6], board: [174.6, 220, 261.6, 349.2], confront: [146.8, 220, 261.6, 349.2], soft: [196, 246.9, 293.7, 392], end: [261.6, 329.6, 392, 523.3], quiet: [130.8, 196, 261.6, 329.6] };
@@ -145,8 +173,8 @@ function makeTown() {
   const B = (id, gx, h, label, story, lit, tank, cl) => ({ id, gx, gy0: -4, w: 3, d: 3, h, label, story, lit, tank, storyRow: 2, colL: cl });
   return {
     buildings: [
-      B('story1', 0.5, 190, '劇情 1', false, [1, 0, 0, 0, 1, 0, 0], true, '#2C3A6B'),
-      B('story2', 5, 230, '劇情 2', false, [0, 0, 1, 0, 0, 0, 1, 0], false, '#33406F'),
+      B('story1', 0.5, 190, '劇情 1', true, [1, 0, 0, 0, 1, 0, 0], true, '#2C3A6B'),
+      B('story2', 5, 230, '劇情 2', true, [0, 0, 1, 0, 0, 0, 1, 0], false, '#33406F'),
       B('story3', 9.5, 260, '劇情 3', true, [0, 1, 0, 0, 0, 1, 0, 0, 0], true, '#2E3D70'),
       B('story4', 14, 210, '劇情 4', false, [0, 0, 0, 1, 0, 0], false, '#2C3A6B'),
       B('story5', 18.5, 240, '劇情 5', false, [1, 0, 0, 0, 0, 0, 1], true, '#33406F'),
@@ -156,23 +184,43 @@ function makeTown() {
       { kind: 'tree', gx: 5.6, gy: 5.3 }, { kind: 'tree', gx: 10.8, gy: 5.4 }, { kind: 'tree', gx: 15.8, gy: 5.3 }, { kind: 'tree', gx: 21, gy: 5.3 }, { kind: 'tree', gx: 0.6, gy: 5.2 },
       { kind: 'bench', gx: 6.2, gy: 4.2 }, { kind: 'bench', gx: 16.4, gy: 4.2 },
     ],
+    shops: CITYD.shops.map((s, i) => Object.assign({ shop: true, gy0: -4, w: 3.4, d: 3, h: [160, 150, 170][i % 3], colL: i % 2 ? '#34457A' : '#3A4A80', colR: i % 2 ? '#43558F' : '#4A5C96' }, s)),
+    coins: todayCoins(),
     p: { gx: 4, gy: 2.4, dir: 1, moving: false, walk: 0 },
     cat: { gx: 3.2, gy: 2.8, dir: 1, moving: false, walk: 0 },
     target: null, pendingDoor: null, nearDoor: null,
-    litAmt: {}, spread: {}, lift: 0, stars: [false, false, false], stepCount: 0,
+    litAmt: {}, spread: {}, lift: 0, stars: {}, stepCount: 0,
   };
 }
+/** 房間的共用狀態；各劇情自己的欄位由 ROOM_LOGIC[SID].init 補上 */
 function makeRoom(solved = false) {
-  const mess = [3, 0, 4, 1, 2];
   const R = {
     hero: { x: 380, tx: 380, dir: 1, moving: false, walk: 0 }, cat: { x: 250, dir: 1, moving: false, walk: 0 },
-    dadAlpha: solved ? 0 : 1, dadFace: 'neutral', heroFace: 'calm', locked: solved, doorReady: solved, steam: true, lampOn: true,
-    hasPhoto: solved, photoSeen: solved, calendarSeen: solved, cabinetOpen: solved, chairMoved: solved, chairDrag: null, trashTip: solved ? 1 : 0, heroLift: 0, lockShake2: 0, found: {}, frags: 0, bookSolved: solved, wallSolved: solved,
-    wallMess: mess, clues: {}, reportOpen: prog.hidden.includes('report'), hasMirror: prog.skills.includes('mirror'),
+    dadAlpha: solved ? 0 : 1, dadFace: 'neutral', heroFace: 'calm', locked: solved, doorReady: solved, lampOn: true,
+    heroLift: 0, found: {}, frags: 0, clues: {}, sealOpen: prog.hidden.includes(ST.seal.id), hasMirror: prog.skills.includes('mirror'),
     hover: null, ping: null, fragHint: false, boardDone: solved, inv: [], pending: null, lockShake: 0,
+    moneyGot: Object.fromEntries(ST.money.map(m => [m.id, prog.got.includes(m.id)])), // 藏錢點拿過就不會再出現（重玩也一樣）
   };
-  if (solved) { ['sill', 'chair', 'table', 'trash', 'cabinet'].forEach(k => R.found[k] = true); ['unsaid', 'notes', 'redpen', 'journey', 'flyer'].forEach(k => R.clues[k] = true); R.inv = [{ id: 'photo' }]; }
+  if (solved) ST.clueOrder.forEach(k => R.clues[k] = true);
+  if (typeof ROOM_LOGIC !== 'undefined') LG().init(R, solved);
   return R;
+}
+/** 今天的日期（?day=20261209 可以指定，方便測試） */
+function dayKey() {
+  const p = params.get('day'); if (p) return p;
+  const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+}
+/** 以日期為種子的亂數：同一天每次都抽到一樣的位置，隔天才換（和 rng() 同一種 mulberry32） */
+function dayRng(key) {
+  let s = Number(key) | 0;
+  return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+/** 今天路上的零錢：從 CITY.coinSpots 抽 coins_per_day 個，撿過的記在 prog.coinDay */
+function todayCoins() {
+  const key = dayKey();
+  if (!prog.coinDay || prog.coinDay.key !== key) { prog.coinDay = { key, got: [] }; saveProg(); }
+  const r = dayRng(key), spots = CITYD.coinSpots.map((p, i) => ({ i, p, k: r() })).sort((a, b) => a.k - b.k).slice(0, tune.coins_per_day);
+  return spots.map(s => ({ id: s.i, gx: s.p[0], gy: s.p[1], got: prog.coinDay.got.includes(s.i) }));
 }
 function newState() {
   return { t: 0, score: 0, gained: '', mode: 'town', town: makeTown(), room: makeRoom(), conf: null, dialog: null, modalOpen: 0, selItem: null, selSkill: null,
@@ -189,7 +237,7 @@ function enterPlay() {
 function refreshTown() {
   const T = state.town;
   T.buildings.forEach(b => { if (prog.lit[b.id] && T.spread[b.id] == null) { T.litAmt[b.id] = 1; T.spread[b.id] = 1; } });
-  T.stars = [prog.hidden.includes('report'), prog.noHint, new Set(prog.endings).size >= 3];
+  for (const id in STORIES) T.stars[id] = [prog.hidden.includes(STORIES[id].seal.id), !!prog.noHintBy[id], new Set(endingsOf(id)).size >= 3];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -219,11 +267,22 @@ function gameDraw() {
 // 小城
 function townCamera() {
   const p = state.town.p, sx = (p.gx - p.gy) * ISO.hw, sy = (p.gx + p.gy) * ISO.hh;
-  const tx = Math.min(Math.max(sx - W / 2, -300), 1140 - W), ty = Math.min(Math.max(sy - 430, -360), -60);
+  const tx = Math.min(Math.max(sx - W / 2, -300), CITYD.streetEnd * ISO.hw + 196 - W), ty = Math.min(Math.max(sy - 430, -360), Math.max(-60, sy - 520)); // 商店街往右下延伸，鏡頭跟著往下
   camX += (tx - camX) * 0.12; camY += (ty - camY) * 0.12;
   if (!state.camInit) { camX = tx; camY = ty; state.camInit = true; }
 }
-function doorPoint(b) { return [b.gx + b.w / 2, -0.55]; }
+function doorPoint(b) { return [b.kind === 'temple' ? b.gx + b.w / 2 : b.shop ? b.gx + b.w - 0.6 : b.gx + b.w / 2, -0.55]; }
+function townDoors() { return state.town.buildings.concat(state.town.shops); }
+/** 走到零錢旁邊就撿起來 */
+function pickCoins() {
+  const T = state.town, p = T.p;
+  for (const c of T.coins) {
+    if (c.got || Math.hypot(p.gx - c.gx, p.gy - c.gy) > tune.coin_reach) continue;
+    c.got = true; prog.coinDay.got.push(c.id);
+    const [x, y] = iso(c.gx, c.gy, 14);
+    addMoney(tune.coin_value, CITYD.coinFound.replace('{n}', tune.coin_value), x, y);
+  }
+}
 function updateTown(dt) {
   const T = state.town, p = T.p;
   // 亮燈動畫
@@ -252,20 +311,21 @@ function updateTown(dt) {
     p.moving = false;
     if (T.target) { T.target = null; if (T.pendingDoor) { const b = T.pendingDoor; T.pendingDoor = null; tryDoor(b); } }
   }
-  p.gx = Math.min(Math.max(p.gx, -1.2), 23.6); p.gy = Math.min(Math.max(p.gy, -0.75), 4.2);
+  p.gx = Math.min(Math.max(p.gx, -1.2), CITYD.streetEnd); p.gy = Math.min(Math.max(p.gy, -0.75), 4.2);
+  pickCoins();
   // 貓跟在後面
   const c = T.cat, dx = p.gx - c.gx, dy = p.gy - c.gy, d = Math.hypot(dx, dy);
   if (d > tune.cat_follow_gap) { const sp = tune.town_walk_speed * 0.95 * dt; c.gx += dx / d * Math.min(sp, d - tune.cat_follow_gap); c.gy += dy / d * Math.min(sp, d - tune.cat_follow_gap); c.moving = true; c.walk += dt * 12; c.dir = (dx - dy) > 0 ? 1 : -1; }
   else c.moving = false;
   // 靠近門
   T.nearDoor = null;
-  for (const b of T.buildings) { const [dgx, dgy] = doorPoint(b); if (Math.hypot(p.gx - dgx, p.gy - dgy) < tune.door_reach) T.nearDoor = b; }
+  for (const b of townDoors()) { const [dgx, dgy] = doorPoint(b); if (Math.hypot(p.gx - dgx, p.gy - dgy) < tune.door_reach) T.nearDoor = b; }
   if (T.nearDoor && (pressed('Enter') || pressed('Space'))) tryDoor(T.nearDoor);
 }
 function townClick(x, y) {
   const T = state.town;
   // 點到門附近：走過去再進門
-  for (const b of T.buildings) {
+  for (const b of townDoors()) {
     const [dgx, dgy] = doorPoint(b), [dx, dy] = iso(dgx, dgy + 0.5);
     if (Math.abs(x - dx) < 40 && y > dy - 110 && y < dy + 20) {
       T.target = [dgx, dgy]; T.pendingDoor = b; SFX.click();
@@ -274,11 +334,13 @@ function townClick(x, y) {
     }
   }
   const [gx, gy] = screenToGrid(x, y);
-  T.target = [Math.min(Math.max(gx, -1.2), 23.6), Math.min(Math.max(gy, -0.75), 4.2)]; T.pendingDoor = null;
+  T.target = [Math.min(Math.max(gx, -1.2), CITYD.streetEnd), Math.min(Math.max(gy, -0.75), 4.2)]; T.pendingDoor = null;
 }
 function tryDoor(b) {
+  if (b.kind === 'temple') { SFX.open(); openTemple(); return; }
+  if (b.shop) { if (b.open) { SFX.open(); openSalon(); } else { toast(CITYD.closedLine.replace('{name}', b.name)); SFX.wrong(); } return; }
   if (!b.story) { toast(`${b.label}的窗之後開放。`); SFX.wrong(); return; }
-  SFX.open(); enterStory();
+  SFX.open(); enterStory(b.id);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -288,17 +350,17 @@ function fadeThen(fn, dur = 0.5) {
   const f = $('#fade');
   gs.to(f, { opacity: 1, duration: D(dur), onComplete: () => { fn(); gs.to(f, { opacity: 0, duration: D(dur), onComplete: () => { state.busy = false; } }); } });
 }
-function enterStory() {
+function enterStory(id = SID) {
   fadeThen(() => {
-    hideCat();
-    if (prog.roomDone) {
+    hideCat(); setStory(id); clearSel(); clearSkill();
+    if (prog.doneBy[SID]) {
       state.replay = true; state.room = makeRoom(true); state.mode = 'room'; state.usedHint = true;
       setMusic('room'); buildInv();
-      setTimeout(() => catSay(state.room.hasMirror && !state.room.reportOpen ? '學會了「傾聽之鏡」，房間裡好像有什麼不一樣了。<small>冰箱上的成績單在發光。點技能欄的鏡子，再點它。</small>' : '房間還是老樣子。點門可以再談一次，看看不一樣的結局。', 8), 600);
+      setTimeout(() => catSay(state.room.hasMirror && !state.room.sealOpen ? `學會了「傾聽之鏡」，房間裡好像有什麼不一樣了。<small>${ST.seal.glowHint}點技能欄的鏡子，再點它。</small>` : '房間還是老樣子。點門可以再談一次，看看不一樣的結局。', 8), 600);
     } else {
       state.replay = false; state.room = makeRoom(false); state.mode = 'intro'; state.usedHint = false; state.hintTier = {};
       setMusic('quiet');
-      setTimeout(() => say(S3.intro, afterIntro), 500);
+      setTimeout(() => say(ST.intro, afterIntro), 500);
     }
   });
 }
@@ -313,6 +375,7 @@ function lineHooks(L) {
   if (L.who === '阿澄') R.heroFace = 'calm';
   if (L.conflict) { state.shake = 0.6; SFX.close(); R.heroFace = 'down'; }
   if (L.clue) setTimeout(() => giveClue(L.clue, 930, 450), 400);
+  if (L.dark) R.dark = true; // 劇情 1：爸爸順手關了燈
   if (L.lock) {
     gs.to(R, { dadAlpha: 0, duration: D(1.2) });
     setTimeout(() => { R.locked = true; SFX.lock(); state.shake = 0.4; R.lockShake = 10; gs.to(R, { lockShake: 0, duration: D(0.6), ease: 'elastic.out(1,0.3)' }); }, 1300);
@@ -355,7 +418,7 @@ $('#dialog').addEventListener('pointerdown', e => { e.stopPropagation(); advance
 function openEmotion() {
   const picks = [];
   const html = `<h2>阿澄現在的感受是……</h2><p class="sub">選 1～2 張。沒有正確答案，兩種感覺擠在一起也很正常。</p>
-    <div style="display:grid;grid-template-columns:repeat(4,118px);justify-content:center;margin:16px auto;gap:14px;width:600px">${S3.emotions.map(e => `<button class="emo" data-e="${e.id}">${emoFace(e.id)}<span>${e.name}</span></button>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(4,118px);justify-content:center;margin:16px auto;gap:14px;width:600px">${ST.emotions.map(e => `<button class="emo" data-e="${e.id}">${emoFace(e.id)}<span>${e.name}</span></button>`).join('')}</div>
     <div class="err" id="emoErr"></div><div class="row" style="justify-content:center"><button class="btn warm" id="emoOk">就是這樣</button></div>`;
   const m = openModal(html, { noClose: true });
   m.querySelectorAll('.emo').forEach(b => b.addEventListener('click', () => {
@@ -367,8 +430,8 @@ function openEmotion() {
   m.querySelector('#emoOk').addEventListener('click', () => {
     if (!picks.length) { m.querySelector('#emoErr').textContent = '先選一張卡吧，選哪一張都可以。'; return; }
     state.emotions = picks.slice(); closeModal(m);
-    const lines = picks.map(id => { const e = S3.emotions.find(x => x.id === id); return { who: '阿澄（心裡）', text: `（${e.name}）${e.line}` }; });
-    if (picks.length === 2) lines.push({ who: '阿澄（心裡）', text: S3.mixedLine });
+    const lines = picks.map(id => { const e = ST.emotions.find(x => x.id === id); return { who: '阿澄（心裡）', text: `（${e.name}）${e.line}` }; });
+    if (picks.length === 2) lines.push({ who: '阿澄（心裡）', text: ST.mixedLine });
     lines.push({ who: '', text: '先看看這個房間吧。也許藏著那句話沒說完的部分。' });
     say(lines, startRoom);
   });
@@ -376,8 +439,8 @@ function openEmotion() {
 function startRoom() {
   state.mode = 'room'; setMusic('room'); buildInv();
   const R = state.room; R.heroFace = 'calm';
-  catSay('喵……<small>（貓抬頭看著櫃子上方那張合照）點物品，阿澄會走過去調查。</small>', 7);
-  pingAt(1063, 146);
+  catSay(ST.roomStart.say, 7);
+  pingAt(...ST.roomStart.ping);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -406,13 +469,15 @@ function roomKeys() {
   }
 }
 function hotVisible(s) {
-  const R = state.room;
+  const R = state.room, own = LG().visible && LG().visible(s, R);
+  if (own != null) return own;
   if (s.frag) return !R.found[s.id.slice(5)];
-  if (s.id === 'flyer') return !R.clues.flyer;
-  if (s.id === 'dadchair') return !R.chairMoved;
+  if (s.id === ST.misleadId) return !R.clues[ST.misleadId];
+  if (s.money) { const m = ST.money.find(x => x.hot === s.id); return !!m && !R.moneyGot[m.id]; }
+  if (s.when) return !!R[s.when]; // 某個狀態成立後才出現的物件
   return true;
 }
-function syncChairHot() { const s = HOTSPOTS.find(o => o.id === 'dadchair'), cx = chairX(state.room); s.x = cx - 35; s.walk = cx - 60; }
+function syncChairHot() { const s = HOTSPOTS.find(o => o.id === 'dadchair'); if (!s) return; const cx = chairX(state.room); s.x = cx - 35; s.walk = cx - 60; }
 function hotAt(x, y) {
   syncChairHot();
   for (let i = HOTSPOTS.length - 1; i >= 0; i--) { const s = HOTSPOTS[i]; if (!hotVisible(s)) continue; const pad = s.frag ? 10 : 0; if (x >= s.x - pad && x <= s.x + s.w + pad && y >= s.y - pad && y <= s.y + s.h + pad) return s; }
@@ -430,72 +495,58 @@ function roomClick(x, y) {
   if (y > 520 && y < 680) { R.hero.tx = Math.min(Math.max(x, 120), 1180); R.pending = null; }
 }
 function pingAt(x, y) { state.room.ping = { x, y, k: 0 }; }
+/** 調查房間物件：共用的部分（門、封印點、藏錢、碎片）在這裡，其他交給各劇情的 ROOM_LOGIC */
 function interact(id, item) {
-  const R = state.room, L = S3.look;
+  const R = state.room, L = ST.look, G = LG();
   const h = HOTSPOTS.find(o => o.id === id); pingAt(h.x + h.w / 2, h.y + h.h / 2); SFX.bounce();
-  if (state.selSkill && id !== 'report') { catSay('鏡子照了照……這裡好像沒有藏著什麼。', 3); clearSkill(); return; }
+  if (state.selSkill && id !== ST.seal.hot) { catSay('鏡子照了照……這裡好像沒有藏著什麼。', 3); clearSkill(); return; }
   if (item) { combine(item, id); return; }
   if (id.startsWith('frag_')) { findFrag(id.slice(5), h); return; }
-  switch (id) {
-    case 'door':
-      if (R.boardDone) { askConfirm('再談一次？', '回到餐桌，和爸爸再談一次。', '再談一次', startConfront); }
-      else if (R.doorReady) { catSay(L.doorReady, 3); setTimeout(openBoard, 400); }
-      else { catSay(L.door + `<small>線索 ${mainClueCount()}/3</small>`, 3); SFX.wrong(); }
-      break;
-    case 'bag': catSay(L.bag, 3); break;
-    case 'cabinet': R.cabinetOpen ? catSay(L.cabinetOpen, 2) : openLock(); break;
-    case 'calendar': openCalendar(); break;
-    case 'frame':
-      if (R.hasPhoto) catSay(L.frameOpen, 2);
-      else if (R.chairMoved) takePhoto();
-      else { catSay(L.frame, 3); SFX.wrong(); }
-      break;
-    case 'book':
-      if (R.bookSolved) showClue('redpen');
-      else if (R.frags < S3.puzzles.fragments) catSay(L.book + `<small>${L.bookNeed}（${R.frags}/${S3.puzzles.fragments}）</small>`, 4);
-      else openPuzzle();
-      break;
-    case 'wall': R.wallSolved ? openWallView() : openSort(); break;
-    case 'flyer': giveClue('flyer', 768, 418); break;
-    case 'trash':
-      if (!R.found.trash) { SFX.thump(1); gs.to(R, { trashTip: 1, duration: D(0.5), ease: 'bounce.out', onComplete: () => findFrag('trash', h) }); }
-      else catSay(L.trash, 2);
-      break;
-    case 'window': catSay(L.window, 3); break;
-    case 'dadchair': catSay(R.chairMoved ? '椅子已經搬到櫃子前面了。' : L.chairDrag + '<small>按住椅子拖曳。</small>', 3); break;
-    case 'report':
-      if (R.reportOpen) showMemory('report');
-      else if (state.selSkill === 'mirror') { clearSkill(); openSeal(); }
-      else if (R.hasMirror) catSay('也許可以用技能欄的「傾聽之鏡」照照看。', 4);
-      else catSay(L.sealed, 4);
-      break;
+  if (h.money) { findMoney(ST.money.find(m => m.hot === id), h); return; }
+  const m = ST.money.find(x => x.where === id); // 第一次點這個物件時順便找到錢
+  if (m && !R.moneyGot[m.id]) { findMoney(m, h); return; }
+  if (id === 'door') {
+    if (R.boardDone) askConfirm('再談一次？', `回到${ST.place}，和${ST.family}再談一次。`, '再談一次', startConfront);
+    else if (R.doorReady) { catSay(L.doorReady, 3); setTimeout(openBoard, 400); }
+    else { catSay(L.door + `<small>線索 ${mainClueCount()}/${ST.mainClues.length}</small>`, 3); SFX.wrong(); }
+    return;
   }
+  if (id === ST.misleadId) { giveClue(ST.misleadId, h.x + h.w / 2, h.y + h.h / 2); return; }
+  if (id === ST.seal.hot) {
+    if (R.sealOpen) showMemory();
+    else if (state.selSkill === 'mirror') { clearSkill(); openSeal(); }
+    else if (R.hasMirror) catSay('也許可以用技能欄的「傾聽之鏡」照照看。', 4);
+    else catSay(L.sealed, 4);
+    return;
+  }
+  if (G.interact(id, h, R, L) === false && L[id]) catSay(L[id], 3);
 }
 function combine(item, id) {
-  const R = state.room; clearSel();
-  if (item === 'photo') { if (id === 'cabinet') { openLock(); return; } if (id === 'calendar') { openCalendar(); return; } openPhoto(); return; }
-  if (item === 'frags' && id === 'book') { R.frags >= S3.puzzles.fragments ? openPuzzle() : catSay(`碎片還不夠（${R.frags}/${S3.puzzles.fragments}）。`, 3); return; }
-  catSay('好像對不上。換個地方試試？', 2);
+  clearSel();
+  if (LG().combine(item, id, state.room) === false) catSay('好像對不上。換個地方試試？', 2);
 }
+/** 找到散落的東西（碎片、紗布……）。各劇情可以用 onFrag 自己決定找到後的事 */
 function findFrag(key, h) {
   const R = state.room; if (R.found[key]) return;
   R.found[key] = true; R.frags++; SFX.snap();
+  const need = ST.frag.count;
+  if (LG().onFrag) { LG().onFrag(key, h, R); if (R.frags >= need) R.fragHint = false; return; }
   addItem('frags', h);
-  catSay(`找到手冊碎片（${R.frags}/${S3.puzzles.fragments}）。` + (R.frags >= S3.puzzles.fragments ? '<small>齊了！點桌上的手冊拼回去。</small>' : ''), 3);
-  if (R.frags >= S3.puzzles.fragments) R.fragHint = false;
+  catSay(`找到${ST.frag.name}（${R.frags}/${need}）。` + (R.frags >= need ? `<small>${ST.frag.allFound}</small>` : ''), 3);
+  if (R.frags >= need) R.fragHint = false;
 }
 /** 站上椅子拿下高處的合照 */
 function takePhoto() {
   const R = state.room; state.busy = true;
   gs.to(R, { heroLift: 62, duration: D(0.35), ease: 'power2.out', onComplete: () => {
     R.hasPhoto = true; SFX.snap(); addItem('photo', HOTSPOTS.find(o => o.id === 'frame'));
-    catSay(S3.look.frameChair + '<small>點背包裡的合照，仔細看看。</small>', 5);
+    catSay(ST.look.frameChair + '<small>點背包裡的合照，仔細看看。</small>', 5);
     gs.to(R, { heroLift: 0, duration: D(0.35), delay: D(0.3), ease: 'power2.in', onComplete: () => { state.busy = false; } });
   } });
 }
 /** 家裡的月曆：好幾個標記，只有一個和合照對得上 */
 function openCalendar() {
-  const C = S3.puzzles.calendar, R = state.room; R.calendarSeen = true;
+  const C = ST.puzzles.calendar, R = state.room; R.calendarSeen = true;
   const cells = [];
   ['日', '一', '二', '三', '四', '五', '六'].forEach(d => cells.push(`<div style="font-weight:bold;color:#8A5A1E;text-align:center">${d}</div>`));
   for (let i = 0; i < C.firstWeekday; i++) cells.push('<div></div>');
@@ -503,14 +554,21 @@ function openCalendar() {
     const mk = C.marks.find(m => m.day === d);
     cells.push(`<div style="height:62px;border:1px solid #E2D3B5;border-radius:6px;padding:3px 5px;position:relative;background:#fff"><span style="font-size:15px">${d}</span>${mk ? `<div style="position:absolute;inset:0;border:2.5px solid ${mk.color};border-radius:50%;margin:4px 8px;opacity:.75"></div><div style="font-size:${mk.small ? 13 : 15}px;color:${mk.color};font-weight:bold;text-align:center;font-family:'Kaiti TC','BiauKai',serif">${mk.text}</div>` : ''}</div>`);
   }
-  openModal(`<h2>2026 年 10 月</h2><p class="sub">${S3.look.calendar}</p><div style="display:grid;grid-template-columns:repeat(7,78px);gap:5px;margin-top:8px">${cells.join('')}</div>`, { style: 'width:620px' });
+  openModal(`<h2>2026 年 10 月</h2><p class="sub">${ST.look.calendar}</p><div style="display:grid;grid-template-columns:repeat(7,78px);gap:5px;margin-top:8px">${cells.join('')}</div>`, { style: 'width:620px' });
   if (R.photoSeen && !R.cabinetOpen) setTimeout(() => catSay('好多縮寫……哪一個跟合照有關？', 3), 500);
 }
-function mainClueCount() { const c = state.room.clues; return ['notes', 'redpen', 'journey'].filter(k => c[k]).length; }
+/** 找到房間裡藏的錢（和解謎分開，只拿得到一次） */
+function findMoney(m, h) {
+  const R = state.room; if (!m || R.moneyGot[m.id]) return;
+  R.moneyGot[m.id] = true; prog.got.push(m.id);
+  catSay(m.text + `<small>＋${m.amount} 元</small>`, 4);
+  addMoney(m.amount, null, h.x + h.w / 2, h.y + h.h / 2);
+}
+function mainClueCount() { const c = state.room.clues; return ST.mainClues.filter(k => c[k]).length; }
 
 // ---------------------------------------------------------------------------------------------
 // 背包
-const ITEM_NAME = { photo: '社團合照', frags: '手冊碎片' };
+function itemName(id) { return ST.items[id]; }
 function addItem(id, from) {
   const R = state.room;
   if (!R.inv.find(i => i.id === id)) R.inv.push({ id });
@@ -521,14 +579,14 @@ function removeItem(id) { const R = state.room; R.inv = R.inv.filter(i => i.id !
 function clearSel() { state.selItem = null; document.querySelectorAll('.item.sel').forEach(e => e.classList.remove('sel')); }
 function buildInv() {
   const inv = $('#inv'), R = state.room;
-  inv.innerHTML = `<span class="lab">背包</span>` + (R.inv.length ? R.inv.map(i => `<div class="item" data-item="${i.id}">${ICON[i.id]}<span>${ITEM_NAME[i.id]}</span>${i.id === 'frags' ? `<span class="cnt">${R.frags}/${S3.puzzles.fragments}</span>` : ''}</div>`).join('') : '<span class="lab" style="opacity:.6">（空的）</span>');
+  inv.innerHTML = `<span class="lab">背包</span>` + (R.inv.length ? R.inv.map(i => `<div class="item" data-item="${i.id}">${ICON[i.id]}<span>${itemName(i.id)}</span>${i.id === 'frags' && !LG().onFrag ? `<span class="cnt">${R.frags}/${ST.frag.count}</span>` : ''}</div>`).join('') : '<span class="lab" style="opacity:.6">（空的）</span>');
   inv.querySelectorAll('.item').forEach(el => makeDraggable(el, {
     onClick() {
       const id = el.dataset.item;
-      if (id === 'photo') { openPhoto(); return; }
+      if (LG().itemClick && LG().itemClick(id) !== false) return;
       if (state.selItem === id) { clearSel(); return; }
       clearSel(); state.selItem = id; el.classList.add('sel'); SFX.click();
-      catSay(`拿著${ITEM_NAME[id]}。點房間裡的東西試試看。`, 3);
+      catSay(`拿著${itemName(id)}。點房間裡的東西試試看。`, 3);
     },
     onDrop(x, y) { const s = hotAt(x, y); if (s) goTo(s.id, el.dataset.item); },
   }));
@@ -602,9 +660,9 @@ function giveClue(id, x, y) {
   R.clues[id] = true; state.score = Object.keys(R.clues).length; events.push({ type: 'clue', id });
   buildTools();
   whenFree(() => flyClue(id, x, y));
-  if (['notes', 'redpen', 'journey'].every(k => R.clues[k]) && !R.doorReady) {
+  if (ST.mainClues.every(k => R.clues[k]) && !R.doorReady) {
     R.doorReady = true;
-    setTimeout(() => whenFree(() => { catSay('三張線索都到手了！門上的鎖在發光。<small>點左邊的門，打開推理板。</small>', 6); SFX.chime(); }), 2400);
+    setTimeout(() => whenFree(() => { catSay('重要的線索都到手了！門上的鎖在發光。<small>點左邊的門，打開推理板。</small>', 6); SFX.chime(); }), 2400);
   }
 }
 function flyClue(id, x, y) {
@@ -637,10 +695,10 @@ function toolPos(id) { const t = document.querySelector(`[data-tool="${id}"]`); 
 function bumpTool(id) { const t = document.querySelector(`[data-tool="${id}"]`); if (t && !RM()) gs.fromTo(t, { scale: 1.25 }, { scale: 1, duration: 0.4, ease: 'back.out(3)' }); }
 
 // ---------------------------------------------------------------------------------------------
-// 機關 1：密碼鎖（書包）
+// 機關：密碼鎖（文字與密碼在 storyN.js 的 puzzles.lock；打開後交給 ROOM_LOGIC.onUnlock）
 function openLock() {
-  const n = tune.lock_digits, code = S3.puzzles.lockCode.padStart(n, '0').slice(-n), digits = new Array(n).fill(0);
-  const html = `<h2>櫃子的密碼鎖</h2><p class="sub">${n} 位數。我把最重要的筆記鎖在這裡，密碼是一個對我很重要的日子。也可以直接用鍵盤打數字。</p>
+  const K = ST.puzzles.lock, n = tune.lock_digits, code = K.code.padStart(n, '0').slice(-n), digits = new Array(n).fill(0);
+  const html = `<h2>${K.title}</h2><p class="sub">${n} 位數。${K.sub}也可以直接用鍵盤打數字。</p>
     <div class="lockrow">${digits.map((_, i) => `<div class="dial"><button class="arrow" data-u="${i}" aria-label="加一"></button><div class="d" id="d${i}">0</div><button class="arrow dn" data-d="${i}" aria-label="減一"></button></div>`).join('')}</div>
     <div class="err" id="lockErr" style="text-align:center"></div><div class="row" style="justify-content:center"><button class="btn warm" id="lockTry">打開看看</button></div>`;
   const m = openModal(html); let cursor = 0;
@@ -653,9 +711,9 @@ function openLock() {
     if (digits.join('') === code) {
       SFX.unlock(); state.shake = 0.3; removeEventListener('keydown', key);
       m.querySelector('.lockrow').style.filter = 'drop-shadow(0 0 12px #FFD27A)';
-      setTimeout(() => { closeModal(m); openCabinet(); }, 500);
+      setTimeout(() => { closeModal(m); LG().onUnlock(); }, 500);
     } else {
-      SFX.wrong(); m.querySelector('#lockErr').textContent = '鎖沒有動。再找找密碼的線索吧。';
+      SFX.wrong(); m.querySelector('#lockErr').textContent = K.fail;
       if (!RM()) gs.fromTo(m.querySelector('.lockrow'), { x: -10 }, { x: 0, duration: 0.4, ease: 'elastic.out(1,0.3)' });
     }
   };
@@ -664,7 +722,7 @@ function openLock() {
 
 function openCabinet() {
   const R = state.room; R.cabinetOpen = true; SFX.open();
-  say([{ who: '阿澄（心裡）', text: S3.puzzles.cabinetLine }], () => {
+  say([{ who: '阿澄（心裡）', text: ST.puzzles.cabinetLine }], () => {
     giveClue('notes', 1068, 400);
     setTimeout(() => findFrag('cabinet', HOTSPOTS.find(o => o.id === 'cabinet')), 2400);
   });
@@ -674,9 +732,9 @@ function openCabinet() {
 // 翻看合照
 function withCtx(c2, fn) { const keep = ctx; ctx = c2; try { fn(); } finally { ctx = keep; } }
 function openPhoto() {
-  const m = openModal(`<h2>化學實驗社的合照</h2><p class="sub">點照片翻面。</p><div class="flip"><div class="in"><div class="f"><canvas width="400" height="280" style="width:100%;height:100%"></canvas></div><div class="b"><div style="font-size:28px">${S3.puzzles.photoBack}</div><div style="font-size:18px;margin-top:14px;color:#8C6A4A">（沒有寫日期）</div></div></div></div>`);
+  const m = openModal(`<h2>化學實驗社的合照</h2><p class="sub">點照片翻面。</p><div class="flip"><div class="in"><div class="f"><canvas width="400" height="280" style="width:100%;height:100%"></canvas></div><div class="b"><div style="font-size:28px">${ST.puzzles.photoBack}</div><div style="font-size:18px;margin-top:14px;color:#8C6A4A">（沒有寫日期）</div></div></div></div>`);
   const cv = m.querySelector('canvas'), c2 = cv.getContext('2d');
-  withCtx(c2, () => { c2.fillStyle = '#BCD9EE'; c2.fillRect(0, 0, 400, 280); c2.fillStyle = '#9FC3E0'; c2.fillRect(0, 180, 400, 100); c2.fillStyle = '#F7EFD9'; c2.fillRect(70, 26, 260, 46); c2.strokeStyle = '#1D9E75'; c2.lineWidth = 3; c2.strokeRect(70, 26, 260, 46); c2.fillStyle = '#1D9E75'; c2.font = `bold 28px ${FONT}`; c2.textAlign = 'center'; c2.fillText(S3.puzzles.photoBanner, 200, 60); drawGroupPhotoMini(200, 170, 4); });
+  withCtx(c2, () => { c2.fillStyle = '#BCD9EE'; c2.fillRect(0, 0, 400, 280); c2.fillStyle = '#9FC3E0'; c2.fillRect(0, 180, 400, 100); c2.fillStyle = '#F7EFD9'; c2.fillRect(70, 26, 260, 46); c2.strokeStyle = '#1D9E75'; c2.lineWidth = 3; c2.strokeRect(70, 26, 260, 46); c2.fillStyle = '#1D9E75'; c2.font = `bold 28px ${FONT}`; c2.textAlign = 'center'; c2.fillText(ST.puzzles.photoBanner, 200, 60); drawGroupPhotoMini(200, 170, 4); });
   let flipped = false;
   if (!state.room.photoSeen) { state.room.photoSeen = true; setTimeout(() => catSay('布條上寫著「CSF 2026」……這個縮寫，好像在家裡哪裡看過？', 5), 500); }
   m.querySelector('.flip').onclick = () => {
@@ -695,16 +753,9 @@ const PIECES = [
   [[150, 120], [300, 150], [300, 270], [160, 250]],
   [[0, 260], [160, 250], [300, 270], [300, 380], [0, 380]],
 ];
-const PAGE_SVG = `<svg viewBox="0 0 300 380" width="300" height="380"><rect width="300" height="380" fill="#FFFBF2"/><rect width="300" height="64" fill="#4F7CB8"/><text x="150" y="40" font-size="24" font-weight="bold" fill="#fff" text-anchor="middle">化學系　系所介紹</text>
-  <g fill="#C9C2B0"><rect x="24" y="86" width="250" height="8"/><rect x="24" y="104" width="220" height="8"/><rect x="24" y="122" width="236" height="8"/></g>
-  <text x="26" y="170" font-size="17" fill="#26304F" font-weight="bold">數學要求</text><text x="26" y="194" font-size="14" fill="#5A6280">微積分、線性代數、物理化學</text>
-  <ellipse cx="110" cy="182" rx="98" ry="28" stroke="#E8564A" stroke-width="4" fill="none"/>
-  <g fill="#C9C2B0"><rect x="24" y="228" width="250" height="8"/><rect x="24" y="246" width="200" height="8"/></g>
-  <text x="26" y="290" font-size="15" fill="#26304F">畢業出路：研究、化工、材料、教職</text>
-  <g transform="rotate(6 220 330)"><rect x="160" y="296" width="122" height="70" fill="#FFE27A"/><text x="221" y="326" font-size="14" fill="#5A4410" text-anchor="middle">問問看</text><text x="221" y="348" font-size="14" fill="#5A4410" text-anchor="middle">同事的小孩</text></g></svg>`;
 function openPuzzle() {
-  const slot = [600, 10];
-  const m = openModal(`<h2>拼回科系介紹手冊</h2><p class="sub">把左邊的碎片拖到右邊的框裡，靠近對的位置就會吸住。</p><div class="pz" style="width:920px"><div class="page" style="left:600px"></div></div><div class="err" id="pzMsg"></div>`);
+  const P = ST.puzzles.jigsaw, slot = [600, 10];
+  const m = openModal(`<h2>${P.title}</h2><p class="sub">把左邊的碎片拖到右邊的框裡，靠近對的位置就會吸住。</p><div class="pz" style="width:920px"><div class="page" style="left:600px"></div></div><div class="err" id="pzMsg"></div>`);
   const pz = m.querySelector('.pz'); let placed = 0;
   const taken = [];
   PIECES.forEach((pts, i) => {
@@ -719,7 +770,7 @@ function openPuzzle() {
     taken.push([best[0], best[1], bw, bh]);
     const px = best[0] - minx, py = best[1] - miny;
     const d = document.createElement('div'); d.className = 'piece'; d.style.left = px + 'px'; d.style.top = py + 'px';
-    d.innerHTML = `<div class="pc" style="clip-path:polygon(${pts.map(p => `${p[0]}px ${p[1]}px`).join(',')})">${PAGE_SVG}</div>`;
+    d.innerHTML = `<div class="pc" style="clip-path:polygon(${pts.map(p => `${p[0]}px ${p[1]}px`).join(',')})">${P.page}</div>`;
     pz.append(d);
     let pos = [px, py], done = false;
     d.querySelector('.pc').addEventListener('pointerdown', e => {
@@ -741,20 +792,20 @@ function openPuzzle() {
   function finish() {
     SFX.chime();
     const pg = m.querySelector('.page'); pg.style.border = '3px solid #FFD27A'; pg.style.boxShadow = '0 0 30px 10px rgba(255,210,122,.6)';
-    m.querySelector('#pzMsg').innerHTML = '<span style="color:#26304F">拼好了。「數學要求」被紅筆圈起來，旁邊還貼著便利貼……</span>';
-    setTimeout(() => { closeModal(m); const R = state.room; R.bookSolved = true; removeItem('frags'); giveClue('redpen', 630, 420); }, 1600);
+    m.querySelector('#pzMsg').innerHTML = `<span style="color:#26304F">${P.done}</span>`;
+    setTimeout(() => { closeModal(m); const R = state.room; R.bookSolved = true; removeItem('frags'); giveClue(P.clue, ...P.from); }, 1600);
   }
 }
 
 // ---------------------------------------------------------------------------------------------
 // 機關 4：時間排序（照片牆）
 function openSort() {
-  const items = S3.puzzles.timeline.slice(), order = items.map((_, i) => i);
+  const P = ST.puzzles.sort, items = P.items.slice(), order = items.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   if (order.every((v, i) => v === i)) order.reverse();
   const slots = new Array(items.length).fill(null);
-  const m = openModal(`<h2>把照片照時間排好</h2><p class="sub">從最早到最近。看看制服和身高。拖曳照片到下面的格子（或點照片再點格子）。</p>
-    <div class="sortrow" id="pool"></div><div style="text-align:center;color:#B5862D;font-size:15px">最早 ───────────────────────────────▶ 最近</div>
+  const m = openModal(`<h2>${P.title}</h2><p class="sub">${P.sub}拖曳到下面的格子（或點一下再點格子）。</p>
+    <div class="sortrow" id="pool"></div><div style="text-align:center;color:#B5862D;font-size:15px">${P.from} ───────────────────────────────▶ ${P.to}</div>
     <div class="sortrow" id="tl">${slots.map((_, i) => `<div class="tslot" data-slot="${i}" data-drop="1"><span class="lab">${i + 1}</span></div>`).join('')}</div>
     <div class="err" id="sortMsg" style="text-align:center;margin-top:20px"></div><div class="row" style="justify-content:center"><button class="btn warm" id="sortOk">排好了</button></div>`, { style: 'width:900px' });
   const pool = m.querySelector('#pool'); let sel = null;
@@ -787,39 +838,40 @@ function openSort() {
     let right = 0;
     m.querySelectorAll('.tslot').forEach((t, i) => { if (slots[i] === i) { t.classList.add('ok'); right++; } });
     if (right === items.length) {
-      SFX.chime(); m.querySelector('#sortMsg').innerHTML = '<span style="color:#26304F">從小學一路到高中。是真的喜歡，不是一時衝動。</span>';
-      setTimeout(() => { closeModal(m); state.room.wallSolved = true; giveClue('journey', 570, 200); }, 1400);
+      SFX.chime(); m.querySelector('#sortMsg').innerHTML = `<span style="color:#26304F">${P.done}</span>`;
+      setTimeout(() => { closeModal(m); state.room.wallSolved = true; giveClue(P.clue, ...P.at); }, 1400);
     } else {
-      SFX.wrong(); m.querySelector('#sortMsg').textContent = `有 ${right} 張放對了（亮起來的那幾格）。其他的再想想。`;
+      SFX.wrong(); m.querySelector('#sortMsg').textContent = `有 ${right} 個放對了（亮起來的那幾格）。其他的再想想。`;
       m.querySelectorAll('.tslot').forEach((t, i) => { if (slots[i] !== i) { const p = t.querySelector('.photo'); if (p) { pool.append(p); slots[i] = null; } } });
     }
   };
 }
 
-/** 照片牆的一張照片：story3.js 的 timeline 有 img 就用真實照片，沒有就用畫的 */
+/** 排序的一格：有 img 就用真實照片；note 風格畫成便條；其他用畫的照片 */
 function fillPhoto(box, k, w, h) {
-  const it = S3.puzzles.timeline[k];
+  const P = ST.puzzles.sort, it = P.items[k];
+  if (P.style === 'note') { box.innerHTML = `<div class="note" style="width:${w}px;height:${h}px;background:${it.color || '#FFF1C8'}"><b>${it.date}</b><span>${it.note}</span></div>`; return; }
   if (it.img) { box.innerHTML = `<img src="${it.img}" alt="${it.label}" style="width:${w}px;height:${h}px;object-fit:cover;display:block;pointer-events:none">`; return; }
   box.innerHTML = `<canvas width="${w}" height="${h}" style="width:${w}px;height:${h}px;display:block;pointer-events:none"></canvas>`;
   withCtx(box.firstChild.getContext('2d'), () => drawTimelinePhoto(w / 2, h / 2, Math.min(w / 113, h / 102), k));
 }
 /** 排好的照片牆：可以重看五張照片，再看線索卡 */
 function openWallView() {
-  const items = S3.puzzles.timeline;
-  const m = openModal(`<h2>一路的興趣</h2><p class="sub">從小學到高中，和化學有關的五個瞬間。</p>
+  const P = ST.puzzles.sort, items = P.items;
+  const m = openModal(`<h2>${P.viewTitle}</h2><p class="sub">${P.viewSub}</p>
     <div class="row" style="gap:14px;margin:14px 0 6px;flex-wrap:nowrap">${items.map((it, k) => `<div class="photo" style="width:160px;height:auto;cursor:default"><div class="pic" data-k="${k}"></div><span><b>${it.label}</b></span><span style="color:#5A6280">${it.hint}</span></div>`).join('')}</div>
-    <div style="text-align:center;color:#B5862D;font-size:15px">最早 ─────────────────────────────────▶ 最近</div>
-    <p style="margin-top:12px">${clueData('journey').text}</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" id="wvCard">看線索卡</button></div>`, { style: 'width:940px' });
+    <div style="text-align:center;color:#B5862D;font-size:15px">${P.from} ─────────────────────────────────▶ ${P.to}</div>
+    <p style="margin-top:12px">${clueData(P.clue).text}</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" id="wvCard">看線索卡</button></div>`, { style: 'width:940px' });
   m.querySelectorAll('.pic').forEach(b => fillPhoto(b, +b.dataset.k, 146, 132));
-  m.querySelector('#wvCard').onclick = () => { closeModal(m); showClue('journey'); };
+  m.querySelector('#wvCard').onclick = () => { closeModal(m); showClue(P.clue); };
 }
 
 // ---------------------------------------------------------------------------------------------
 // 推理板
 function openBoard() {
   setMusic('board'); state.mode = 'room';
-  const R = state.room, B = S3.board;
-  const hand = ['unsaid', 'notes', 'redpen', 'journey', 'flyer'].filter(k => R.clues[k]);
+  const R = state.room, B = ST.board;
+  const hand = ST.clueOrder.filter(k => R.clues[k]);
   const pick = { q1: null, q2: null }, slots = { q1: [null, null], q2: [null, null] }, ok = { q1: false, q2: false };
   const qHTML = (q, key, left) => `<div class="q" style="left:${left}px" id="${key}"><h3>${q.ask}${key === 'q2' ? '<span class="maybe">可能</span>' : ''}</h3><div class="chips">${q.answers.map(a => `<button class="chip" data-q="${key}" data-a="${a}">${a}</button>`).join('')}</div><div class="slots">${[0, 1].map(i => `<div class="slot" data-q="${key}" data-s="${i}" data-drop="1">放證據</div>`).join('')}</div></div>`;
   const html = `<div class="board"><h2>推理板</h2><p class="sub" style="color:#E9D6B4;margin:0">每個問題選一個答案，再放上 2 張線索卡當證據。</p>
@@ -864,7 +916,7 @@ function openBoard() {
       const Q = B[q], ev = slots[q];
       const slotEls = [...m.querySelectorAll(`.slot[data-q="${q}"]`)];
       if (!pick[q] || ev.some(e => !e)) { msg('每個問題都要選一個答案，再放兩張證據喔。'); anyFail = true; break; }
-      const fi = ev.indexOf('flyer');
+      const fi = ev.indexOf(ST.misleadId);
       if (fi >= 0) { msg(B.mislead); SFX.wrong(); slotEls[fi].classList.add('bad'); shakeEl(slotEls[fi]); setTimeout(() => { slots[q][fi] = null; renderSlots(); renderHand(); }, 900); anyFail = true; break; }
       const evOk = Q.evidence.every(e => ev.includes(e));
       if (!evOk) { const bad = ev.findIndex(e => !Q.evidence.includes(e)); msg(B.notEnough); SFX.wrong(); if (bad >= 0) { slotEls[bad].classList.add('bad'); shakeEl(slotEls[bad]); } anyFail = true; break; }
@@ -896,11 +948,11 @@ function openBoard() {
 }
 function shakeEl(el) { if (!RM() && el) gs.fromTo(el, { x: -8 }, { x: 0, duration: 0.45, ease: 'elastic.out(1,0.3)' }); }
 function openReveal() {
-  const B = S3.board;
+  const B = ST.board;
   const m = openModal(`<div style="text-align:center;max-width:820px"><p class="sub">推理成立</p><h2 style="font-size:24px">${B.reveal}</h2>
     <p style="font-size:34px;color:#8A5A1E;margin:18px 0" id="rq"></p><span class="maybe">這是一種可能</span>
     <p class="sub" style="margin-top:18px">推理的兩個結論，變成了對質時的關鍵卡：</p><div class="row" style="justify-content:center;gap:24px">${cardHTML('k_need')}${cardHTML('k_worry')}</div>
-    <button class="btn warm" id="rgo" style="margin-top:18px">回到餐桌，再談一次</button></div>`, { noClose: true });
+    <button class="btn warm" id="rgo" style="margin-top:18px">${ST.confront.goLabel}</button></div>`, { noClose: true });
   const q = m.querySelector('#rq'), full = B.revealQuote; let i = 0;
   if (RM()) q.textContent = full; else { const iv = setInterval(() => { i++; q.textContent = full.slice(0, i); if (i >= full.length) clearInterval(iv); }, 70); }
   if (!RM()) gs.from(m.querySelectorAll('.card'), { y: 40, opacity: 0, rotation: -8, stagger: 0.2, delay: 1.6, duration: 0.6, ease: 'back.out(1.6)' });
@@ -915,17 +967,19 @@ function startConfront(retry = false) {
   state.mode = 'confront';
   state.conf = {
     open: retry ? tune.door_retry : tune.door_start, max: tune.door_max, i: 0, listened: false, skillLeft: R.hasMirror ? tune.skill_uses : 0,
-    hand: ['unsaid', 'notes', 'redpen', 'journey', 'flyer', 'k_need', 'k_worry'].filter(k => R.clues[k] || k.startsWith('k_')),
+    hand: ST.clueOrder.filter(k => R.clues[k]).concat(['k_need', 'k_worry']),
     dadFace: 'stern', heroFace: 'calm', zoom: 1, panX: 0, pulse: 0, keyPut: [], busy: false, retry,
   };
   const C = state.conf;
   setMusic('confront', 0);
   if (RM()) { C.zoom = tune.confront_zoom; C.panX = 40; } else gs.to(C, { zoom: tune.confront_zoom, panX: 40, duration: 1.2, ease: 'power2.inOut' });
+  if (ST.confrontStyle === 'video') makePano(R);
   buildConfrontUI();
-  if (retry) setTimeout(() => toastConf(S3.confront.retryLine), 300);
+  if (retry) setTimeout(() => toastConf(ST.confront.retryLine), 300);
+  else if (ST.confrontStyle === 'video') setTimeout(() => toastConf(ST.confront.camTip), 2400);
   setTimeout(() => showDadLine(), retry ? 1400 : 900);
 }
-function curLine() { return S3.confront.lines[state.conf.i]; }
+function curLine() { return ST.confront.lines[state.conf.i]; }
 function buildConfrontUI() {
   const C = state.conf, box = $('#conf');
   box.classList.remove('hide');
@@ -939,14 +993,16 @@ function buildConfrontUI() {
     </div><div id="chand"></div></div>`;
   $('#cListen').onclick = () => confAction('listen');
   $('#cSkill').onclick = () => confAction('skill');
-  $('#cHint').onclick = () => { const L = curLine(); const tier = bumpHint('confront'); const txt = tier === 3 ? `試試「${L.answer.map(a => clueData(a).name).join('」＋「')}」。` : S3.hints.confront[tier - 1]; toastConf(txt); };
+  $('#cHint').onclick = () => { const L = curLine(); const tier = bumpHint('confront'); const txt = tier === 3 ? (isCam() ? `把鏡頭轉向「${camName(L.answer[0])}」。` : `試試「${L.answer.map(a => clueData(a).name).join('」＋「')}」。`) : ST.hints.confront[tier - 1]; toastConf(txt); };
   $('#cPause').onclick = () => openPauseSpace(false);
   renderHand(); renderSkill();
 }
 function renderSkill() { const C = state.conf, b = $('#cSkill'); if (!b) return; b.classList.toggle('off', C.skillLeft <= 0); $('#cSkillN').textContent = state.room.hasMirror ? `×${C.skillLeft}` : '・未學會'; }
 function renderHand() {
   const C = state.conf, h = $('#chand'); if (!h) return;
-  h.innerHTML = C.hand.map(k => cardHTML(k, { small: true })).join('');
+  if (isCam()) { renderCam(); return; }
+  const cards = ST.confrontStyle === 'video' ? C.hand.filter(k => k.startsWith('k_')) : C.hand; // 視訊：一般句子用鏡頭，關鍵句才出關鍵卡
+  h.innerHTML = cards.map(k => cardHTML(k, { small: true })).join('');
   h.querySelectorAll('.card').forEach(c => makeDraggable(c, {
     onClick() { if (C.busy) return; h.querySelectorAll('.card').forEach(x => x.classList.remove('sel')); if (C.sel === c.dataset.card) { C.sel = null; return; } C.sel = c.dataset.card; c.classList.add('sel'); SFX.click(); toastConf('點爸爸的話，把卡遞出去。'); },
     onDrop(x, y, ev) { if (overEl($('#bubble'), ev)) playCard(c.dataset.card); },
@@ -965,6 +1021,7 @@ function showDadLine(textOverride) {
   $('#bkw').innerHTML = L.keys.map(k => `<span class="kw">${k}</span>`).join('');
   $('#bslots').innerHTML = L.key ? `<div class="kslots"><div class="kslot" id="ks0">需求卡</div><div class="kslot" id="ks1">擔心卡</div></div><div class="tip">關鍵句：要同時放上推理出的兩張關鍵卡</div>` : '';
   setMusic('confront', C.i + (L.key ? 1 : 0));
+  if (ST.confrontStyle === 'video') renderHand();
   if (!RM()) gs.fromTo('#bubble', { scale: 0.9, opacity: 0.4 }, { scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(2)' });
 }
 function typeInto(el, s) {
@@ -985,7 +1042,7 @@ function setDoor(delta) {
 }
 function playCard(k) {
   const C = state.conf, L = curLine(); if (C.busy) return;
-  const S = S3.confront;
+  const S = ST.confront;
   if (L.key) { // 關鍵句：兩張關鍵卡
     if (!L.answer.includes(k)) return wrongCard(k, L);
     if (!C.keyPut.includes(k)) C.keyPut.push(k);
@@ -996,26 +1053,80 @@ function playCard(k) {
     return;
   }
   if (L.answer.includes(k)) { C.hand = C.hand.filter(x => x !== k); renderHand(); rightCard(L); }
-  else if (k === 'flyer') {
+  else if (k === ST.misleadId) {
     C.busy = true; C.dadFace = 'defensive'; setDoor(-1); state.shake = 0.3;
-    heroSays('（遞出補習班傳單）');
+    heroSays(showSay(camName(k)));
     setTimeout(() => { typeInto($('#btext'), S.mislead); $('#bmore').textContent = S.misleadUnder; afterWrong(); }, 900);
     setTimeout(() => heroSays(S.misleadSelf, 3000), 2600); // 阿澄自己發現想太多，不判對錯
   }
   else wrongCard(k, L);
 }
-function wrongCard(k, L) {
+function wrongCard(k, L, label) {
   const C = state.conf; C.busy = true; C.dadFace = 'defensive'; setDoor(-1); SFX.wrong();
   if (!RM()) gs.fromTo('#bubble', { x: -10 }, { x: 0, duration: 0.5, ease: 'elastic.out(1,0.3)' });
-  heroSays(`（遞出「${clueData(k).name}」）`, 1500);
+  heroSays(showSay(label || camName(k)), 1500);
   setTimeout(() => { typeInto($('#btext'), L.wrong); afterWrong(); }, 900);
+}
+// ---- 劇情 2：轉動鏡頭給爸爸看（取代一般句子的出牌）----
+/** 這一句是不是用鏡頭回應（視訊對質、而且不是關鍵句） */
+function isCam() { return ST.confrontStyle === 'video' && state.conf && !curLine().key; }
+/** 出牌時阿澄的動作 */
+function showSay(name) { return ST.confrontStyle === 'video' ? `（把鏡頭轉向「${name}」）` : `（遞出「${name}」）`; }
+/** 線索在鏡頭裡叫什麼（沒有就用線索卡名稱） */
+function camName(k) { const o = (ST.camera || []).find(c => c.clue === k); return o ? o.name : clueData(k).name; }
+const CAM = { k: 0.278, x0: 40, y0: 80 }; // 全景圖：房間 x 40–1240、y 80–620 縮小
+/** 把整個房間畫成一張全景圖（不畫人物，傳單畫在地上） */
+function makePano(R) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const R2 = Object.assign({}, R, { dadAlpha: 0, clues: Object.assign({}, R.clues, { [ST.misleadId]: false }) });
+  withCtx(cv.getContext('2d'), () => ROOM_DRAW[SID](R2, state.t));
+  state.conf.pano = cv; state.conf.cam = { x: 160, y: 75 };
+}
+/** 鏡頭框目前拍到的東西（框裡離中心最近的一個） */
+function camTarget() {
+  const C = state.conf, fw = tune.cam_frame, fh = fw * 0.75;
+  let best = null, bd = 1e9;
+  for (const o of ST.camera) {
+    const sx = (o.x - CAM.x0) * CAM.k, sy = (o.y - CAM.y0) * CAM.k;
+    if (Math.abs(sx - C.cam.x) > fw / 2 || Math.abs(sy - C.cam.y) > fh / 2) continue;
+    const d = Math.hypot(sx - C.cam.x, sy - C.cam.y); if (d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+function renderCam() {
+  const C = state.conf, h = $('#chand'), SW = Math.round(1200 * CAM.k), SH = Math.round(540 * CAM.k);
+  h.innerHTML = `<div class="cam"><div class="camstrip" id="camStrip" style="width:${SW}px;height:${SH}px"><canvas id="camPano" width="${SW}" height="${SH}"></canvas><div id="camFrame"></div></div>
+    <div class="campv"><canvas id="camPv" width="192" height="144"></canvas><span id="camLab"></span></div><button class="btn warm" id="camGo">給爸爸看</button></div>`;
+  $('#camPano').getContext('2d').drawImage(C.pano, CAM.x0, CAM.y0, 1200, 540, 0, 0, SW, SH);
+  const strip = $('#camStrip'), fw = tune.cam_frame, fh = fw * 0.75;
+  const draw = () => {
+    C.cam.x = Math.min(Math.max(C.cam.x, fw / 2), SW - fw / 2); C.cam.y = Math.min(Math.max(C.cam.y, fh / 2), SH - fh / 2);
+    const f = $('#camFrame'); if (!f) return;
+    f.style.cssText = `left:${C.cam.x - fw / 2}px;top:${C.cam.y - fh / 2}px;width:${fw}px;height:${fh}px`;
+    const pv = $('#camPv').getContext('2d'), rx = CAM.x0 + (C.cam.x - fw / 2) / CAM.k, ry = CAM.y0 + (C.cam.y - fh / 2) / CAM.k;
+    pv.drawImage(C.pano, rx, ry, fw / CAM.k, fh / CAM.k, 0, 0, 192, 144);
+    const o = camTarget(); $('#camLab').textContent = o ? `鏡頭裡：${o.name}` : '鏡頭裡：（沒拍到什麼）';
+  };
+  const at = e => { const r = strip.getBoundingClientRect(); C.cam.x = (e.clientX - r.left) / VIEW.s; C.cam.y = (e.clientY - r.top) / VIEW.s; draw(); };
+  strip.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); at(e); SFX.click();
+    const mv = ev => at(ev), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  });
+  $('#camGo').onclick = () => {
+    if (C.busy) return;
+    const o = camTarget(), L = curLine();
+    if (!o) { toastConf(ST.confront.camEmpty); return; }
+    if (o.clue) playCard(o.clue); else wrongCard(null, L, o.name);
+  };
+  draw();
 }
 function afterWrong() {
   const C = state.conf;
   setTimeout(() => {
     C.busy = false;
     if (C.open <= 0) { openPauseSpace(true); return; }
-    toastConf('爸爸換了個說法。這句話底下，他想說的可能是什麼？');
+    toastConf(`${ST.family}換了個說法。這句話底下，他想說的可能是什麼？`);
   }, 1400);
 }
 function rightCard(L) {
@@ -1032,7 +1143,7 @@ function rightCard(L) {
 function confAction(a) {
   const C = state.conf, L = curLine(); if (C.busy) return;
   if (a === 'listen') {
-    if (C.listened) { toastConf(S3.confront.listenOnce); return; }
+    if (C.listened) { toastConf(ST.confront.listenOnce); return; }
     C.listened = true; SFX.page(); typeInto($('#bmore'), '……' + L.more);
     heroSays('（先不出牌，讓爸爸把話說完）', 1800);
   }
@@ -1047,7 +1158,7 @@ function confAction(a) {
 function finalReveal() {
   const C = state.conf; state.mode = 'final'; setMusic('soft');
   $('#herosay').classList.add('hide');
-  const fin = S3.confront.finals;
+  const fin = ST.confront.finals;
   const html = `<h2>最後，你想怎麼說？</h2><p class="sub">三種說法都沒有好壞。心門現在打開了 ${C.open}/${C.max} 格。</p>
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;width:620px">${fin.map(f => {
       const locked = f.need && C.open < tune.request_needs;
@@ -1070,10 +1181,10 @@ const DESK_ICON = {
   d3: '<svg viewBox="0 0 64 64"><rect x="8" y="10" width="48" height="44" fill="#F7EFD9" stroke="#B5862D" stroke-width="2" transform="rotate(-5 32 32)"/><rect x="14" y="16" width="36" height="26" fill="#9B6BC8" transform="rotate(-5 32 32)"/><circle cx="30" cy="30" r="6" fill="#F2C9A0" transform="rotate(-5 32 32)"/><rect x="36" y="30" width="8" height="10" fill="#C9A8F0" transform="rotate(-5 32 32)"/></svg>',
 };
 function openDadView(ending) {
-  const V = S3.dadView, seen = new Set();
+  const V = ST.dadView, seen = new Set();
   $('#conf').classList.add('hide'); $('#herosay') && $('#herosay').classList.add('hide');
   const html = `<div style="width:760px"><h2>${V.title}</h2><p class="sub">${V.sub}</p>
-    <div class="desk">${V.items.map(it => `<button class="dcard" data-d="${it.id}"><div class="dfront">${DESK_ICON[it.id]}<b>${it.name}</b></div><div class="dback"><p>${it.text}</p><span class="maybe">可能</span></div></button>`).join('')}</div>
+    <div class="desk">${V.items.map(it => `<button class="dcard" data-d="${it.id}"><div class="dfront">${it.icon || DESK_ICON[it.id]}<b>${it.name}</b></div><div class="dback"><p>${it.text}</p><span class="maybe">可能</span></div></button>`).join('')}</div>
     <p class="sub" id="dDone" style="visibility:hidden">${V.done}</p>
     <div class="row"><button class="btn warm hide" id="dNext">繼續</button><button class="btn ghost" id="dSkip">略過</button></div></div>`;
   const m = openModal(html, { noClose: true });
@@ -1098,7 +1209,7 @@ function openDadView(ending) {
 function openPauseSpace(forced) {
   const C = state.conf;
   const m = openModal(`<div style="display:flex;gap:22px;align-items:center;max-width:720px"><div style="width:150px;flex:none">${ICON.cat}</div><div>
-    <h2>暫停空間</h2><p>${forced ? S3.confront.pauseCat : '先到旁邊坐一下。想停多久都可以。'}</p><p class="sub">深呼吸。剛剛那些感覺，都是正常的。</p>
+    <h2>暫停空間</h2><p>${forced ? ST.confront.pauseCat : '先到旁邊坐一下。想停多久都可以。'}</p><p class="sub">深呼吸。剛剛那些感覺，都是正常的。</p>
     <div class="row"><button class="btn warm" id="pBack">${C ? '回去再談' : '回去再試'}</button><button class="btn ghost" id="pStop">今天先到這裡</button></div></div></div>`, { noClose: forced, onClose: () => {} });
   m.querySelector('#pBack').onclick = () => { closeModal(m); if (C && forced) startConfront(true); };
   m.querySelector('#pStop').onclick = () => { closeModal(m); endStory('blank'); };
@@ -1107,16 +1218,20 @@ function openPauseSpace(forced) {
 // ---------------------------------------------------------------------------------------------
 // 結局、回顧、亮燈、學會能力
 function endStory(key) {
-  const E = S3.endings[key];
+  const E = ST.endings[key];
   $('#conf').classList.add('hide'); $('#herosay') && $('#herosay').classList.add('hide');
   state.mode = 'room'; setMusic('end');
-  const first = !prog.lit.story3;
-  if (!prog.endings.includes(key)) prog.endings.push(key);
-  if (!state.usedHint && !state.replay) prog.noHint = true;
-  prog.lit.story3 = true; if (state.room.boardDone) prog.roomDone = true; saveProg();
+  const first = !prog.lit[SID], ends = endingsOf(SID);
+  if (!ends.includes(key)) ends.push(key);
+  if (!state.usedHint && !state.replay) prog.noHintBy[SID] = true;
+  prog.lit[SID] = true; if (state.room.boardDone) prog.doneBy[SID] = true; saveProg();
   state.firstLight = first;
+  // 零用錢：第一次看完任何一種結局都一樣給（不和選擇掛勾）
+  const allowId = `${SID}_allow`, allow = !prog.got.includes(allowId);
+  if (allow) prog.got.push(allowId);
+  const allowHTML = allow ? `<p class="allow">${ICON.coin.replace('viewBox="0 0 32 32"', 'viewBox="0 0 32 32" width="22" height="22" style="vertical-align:-5px"')} ${E.allowance.replace('{n}', ST.allowanceAmount)}</p>` : '';
   const art = `<div class="ending-art"><canvas width="760" height="170" style="width:100%;height:100%"></canvas></div>`;
-  const m = openModal(`<div style="width:780px">${art}<p class="sub" style="margin-top:12px">結局</p><h2>${E.name}</h2><p>${E.text}</p><p style="color:#5A6280">${E.dad}</p><p class="sub">三種結局沒有好壞，都留下了修復的可能。（已看過 ${prog.endings.length}/3 種）</p><button class="btn warm" id="eNext">回顧</button></div>`, { noClose: true });
+  const m = openModal(`<div style="width:780px">${art}<p class="sub" style="margin-top:12px">結局</p><h2>${E.name}</h2><p>${E.text}</p><p style="color:#5A6280">${E.dad}</p>${allowHTML}<p class="sub">三種結局沒有好壞，都留下了修復的可能。（已看過 ${ends.length}/3 種）</p><button class="btn warm" id="eNext">回顧</button></div>`, { noClose: true });
   const c2 = m.querySelector('canvas').getContext('2d');
   withCtx(c2, () => {
     c2.fillStyle = key === 'blank' ? '#2C3A6B' : '#1B2547'; c2.fillRect(0, 0, 760, 170);
@@ -1124,11 +1239,12 @@ function endStory(key) {
     if (key === 'lamps') { [[200, '#FFD27A'], [560, '#FFD27A']].forEach(([x, cc]) => { c2.fillStyle = '#34457A'; c2.fillRect(x - 70, 30, 140, 140); c2.fillStyle = cc; c2.fillRect(x - 30, 60, 60, 50); glow(x, 85, 90, 0.35); }); drawHero(200, 165, 0.45, 1, 0, 'calm'); drawDad(560, 165, 0.45, -1, 'neutral'); }
     if (key === 'blank') { c2.fillStyle = '#F7EFD9'; c2.save(); c2.translate(380, 90); c2.rotate(-0.06); c2.fillRect(-120, -60, 240, 120); c2.fillStyle = '#C9C2B0'; for (let i = 0; i < 5; i++) c2.fillRect(-100, -40 + i * 18, 200 - i * 20, 4); c2.restore(); c2.fillStyle = '#FFFFFF'; c2.fillRect(600, 110, 30, 40); c2.fillStyle = '#F2E6CC'; c2.fillRect(603, 116, 24, 30); glow(615, 100, 50, 0.3); }
   });
+  if (allow) setTimeout(() => { const el = m.querySelector('.allow'); const r = el.getBoundingClientRect(), [x, y] = toLogical(r.left + 20, r.top + r.height / 2); addMoney(ST.allowanceAmount, null, x, y); }, RM() ? 0 : 900);
   m.querySelector('#eNext').onclick = () => { closeModal(m); openReview(key); };
 }
 function openReview(key) {
-  const R = S3.review;
-  const mono = state.emotions.length ? state.emotions.map(id => { const e = S3.emotions.find(x => x.id === id); return `<p>「${e.line}」<span class="sub">（${e.name}）</span></p>`; }).join('') : '<p class="sub">（這次沒有選情緒卡）</p>';
+  const R = ST.review;
+  const mono = state.emotions.length ? state.emotions.map(id => { const e = ST.emotions.find(x => x.id === id); return `<p>「${e.line}」<span class="sub">（${e.name}）</span></p>`; }).join('') : '<p class="sub">（這次沒有選情緒卡）</p>';
   const pages = [
     `<h2>回顧 1／4：阿澄的內心獨白</h2>${mono}`,
     `<h2>回顧 2／4：爸爸「可能」的心聲</h2>${R.voices.map(v => `<p>${v.replace('（這是一種可能）', '')}<span class="maybe">這是一種可能</span></p>`).join('')}<p class="sub">理解不等於同意，也不等於原諒。</p>`,
@@ -1139,7 +1255,7 @@ function openReview(key) {
   const m = openModal(`<div style="width:720px" id="rv"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" id="rvSkip">略過</button><button class="btn warm" id="rvNext">下一頁</button></div>`, { noClose: true });
   const show = () => { m.querySelector('#rv').innerHTML = pages[i]; m.querySelector('#rvNext').textContent = i === pages.length - 1 ? '回到小城' : '下一頁'; m.querySelector('#rvSkip').style.visibility = i >= 2 ? 'visible' : 'hidden'; SFX.page(); };
   const next = () => {
-    if (i === 3) { const t = m.querySelector('#letter').value.trim(); if (t) { prog.letters.push({ to: '爸爸（劇情 3）', text: t }); saveProg(); } }
+    if (i === 3) { const t = m.querySelector('#letter').value.trim(); if (t) { prog.letters.push({ to: `${ST.family}（劇情 ${ST.no}）`, text: t }); saveProg(); } }
     i++; if (i >= pages.length) { closeModal(m); returnToTown(); return; } show();
   };
   m.querySelector('#rvNext').onclick = next; m.querySelector('#rvSkip').onclick = () => { if (i === 3) { closeModal(m); returnToTown(); } else { i++; show(); } };
@@ -1148,10 +1264,10 @@ function openReview(key) {
 function returnToTown() {
   fadeThen(() => {
     state.mode = 'town'; state.conf = null; $('#conf').classList.add('hide'); setMusic('town');
-    const T = state.town, b = T.buildings.find(x => x.id === 'story3');
+    const T = state.town, b = T.buildings.find(x => x.id === SID);
     T.p.gx = b.gx + b.w / 2; T.p.gy = 1.4; T.cat.gx = T.p.gx - 0.8; T.cat.gy = 1.8; state.camInit = false;
     refreshTown();
-    if (state.firstLight) { T.spread.story3 = 0; T.litAmt.story3 = 0; setTimeout(() => SFX.chime(), 300); }
+    if (state.firstLight) { T.spread[SID] = 0; T.litAmt[SID] = 0; setTimeout(() => SFX.chime(), 300); }
     else catSay('窗還亮著。可以再進去看看其他結局。', 4);
     buildTools(); buildSkills();
   }, 0.7);
@@ -1165,26 +1281,156 @@ function openLearn() {
   prog.skills.push('mirror'); saveProg(); state.room.hasMirror = true; buildSkills(); SFX.learn();
   const m = openModal(`<div class="learn"><p class="sub">第一扇窗亮了</p><h2 style="font-size:32px">習得新技能：傾聽之鏡</h2><div id="lm">${ICON.mirror}</div>
     <p><b>在房間裡</b>：照向物品，看見上面隱藏的字。</p><p><b>在對質時</b>：每場可用 ${tune.skill_uses} 次，看見家人某一句話底下的意思。</p>
-    <p class="sub">回到劇情 3 的房間，冰箱上的成績單好像藏著什麼。</p><button class="btn warm" id="lok">好</button></div>`, { noClose: true });
+    <p class="sub">回到劇情 ${ST.no} 的房間，${ST.seal.where}好像藏著什麼。</p><button class="btn warm" id="lok">好</button></div>`, { noClose: true });
   if (!RM()) gs.fromTo(m.querySelector('#lm'), { scale: 0, rotation: -180 }, { scale: 1, rotation: 0, duration: 1, ease: 'back.out(1.8)' });
-  m.querySelector('#lok').onclick = () => { closeModal(m); catSay('回房間試試傾聽之鏡吧。<small>走到劇情 3 的門口按 Enter。</small>', 6); };
+  m.querySelector('#lok').onclick = () => { closeModal(m); catSay(`回房間試試傾聽之鏡吧。<small>走到劇情 ${ST.no} 的門口按 Enter。</small>`, 6); };
+}
+
+// ---------------------------------------------------------------------------------------------
+// 寵物美容館：洗澡（搓泡泡 → 沖水 → 吹乾）→ 選配件。洗澡要錢；只換已經有的配件不用錢。
+function accPrice(a) { return tune[a.price]; }
+function openSalon() {
+  const C = CITYD.salon;
+  const m = openModal(`<div style="width:660px;display:flex;gap:20px;align-items:center"><div style="width:120px;flex:none">${ICON.cat}</div><div>
+    <h2>${C.title}</h2><p>${C.greet}</p>
+    <div class="row"><button class="btn warm" id="sWash">${C.washLabel}（${tune.wash_price} 元）</button><button class="btn ghost" id="sAcc">${C.accLabel}</button><button class="btn ghost" id="sLeave">${C.leave}</button></div>
+    <p class="sub" id="sMsg">錢包：${prog.money} 元</p></div></div>`);
+  m.querySelector('#sWash').onclick = () => {
+    if (prog.money < tune.wash_price) { m.querySelector('#sMsg').textContent = C.notEnough.replace('{n}', tune.wash_price - prog.money); SFX.wrong(); shakeEl(m.querySelector('#sWash')); return; }
+    addMoney(-tune.wash_price); closeModal(m); startSalon(0);
+  };
+  m.querySelector('#sAcc').onclick = () => { closeModal(m); startSalon(3); };
+  m.querySelector('#sLeave').onclick = () => closeModal(m);
+}
+/** 點在貓身上（含一點邊） */
+function salonCatHit(x, y, pad = 0) {
+  const [bx, by, brx, bry] = SALON_CAT.body, [hx, hy, hr] = SALON_CAT.head;
+  return ((x - bx) / (brx + pad)) ** 2 + ((y - by) / (bry + pad)) ** 2 <= 1 || Math.hypot(x - hx, y - hy) <= hr + pad;
+}
+function startSalon(step) {
+  const C = CITYD.salon, TOOLS = ['brush', 'shower', 'dryer', null];
+  const S = { step, bubbles: [], wet: 0, fluff: 0, fx: [], tool: TOOLS[step], px: null, py: null, down: false, shake: 0, reduce: RM(), acc: 0, total: 0, popped: 0, lastSfx: 0, ending: false };
+  const savedAcc = prog.catAcc;
+  CAT_ACC = step < 3 ? null : prog.catAcc; // 洗澡時先拿下配件
+  const m = openModal(`<div style="width:900px">
+    <div class="sbar">${C.steps.map((n, i) => `<span class="spill" data-i="${i}">${i + 1}　${n}</span>`).join('')}<span class="stip" id="sTip"></span></div>
+    <canvas id="sCan" width="900" height="460"></canvas>
+    <div class="sprog" id="sProg"><div></div></div>
+    <div class="saccs hide" id="sAccs"></div>
+    <div class="row" style="justify-content:space-between;align-items:center"><span class="scat" id="sCat"></span><span><button class="btn warm hide" id="sDone">${C.done}</button><button class="btn ghost" id="sExit">${C.exit}</button></span></div></div>`, { noClose: true });
+  const can = m.querySelector('#sCan'), cctx = can.getContext('2d');
+  const catLine = s => { const el = m.querySelector('#sCat'); el.textContent = s; if (!RM()) gs.fromTo(el, { y: 6, opacity: 0 }, { y: 0, opacity: 1, duration: 0.25 }); };
+  const setProg = k => { m.querySelector('#sProg div').style.width = `${Math.round(Math.min(1, k) * 100)}%`; };
+  function showStep() {
+    m.querySelectorAll('.spill').forEach(p => { const i = +p.dataset.i; p.classList.toggle('on', i === S.step); p.classList.toggle('done', i < S.step || (step === 3 && i < 3)); });
+    m.querySelector('#sTip').textContent = C.tips[S.step];
+    S.tool = TOOLS[S.step]; setProg(0);
+    m.querySelector('#sProg').classList.toggle('hide', S.step === 3);
+    can.style.cursor = S.tool ? 'none' : 'default';
+    if (S.step === 3) { CAT_ACC = prog.catAcc; buildAccs(); m.querySelector('#sDone').classList.remove('hide'); }
+  }
+  function nextStep() {
+    S.step++; S.acc = 0; SFX.chime();
+    if (S.step === 2) { S.shake = 1; catLine(C.catLines.shake); gs.to(S, { shake: 0, duration: D(0.9) }); }
+    else if (S.step === 3) catLine(C.catLines.dry[1]);
+    showStep();
+  }
+  function buildAccs() {
+    const box = m.querySelector('#sAccs'); box.classList.remove('hide');
+    const btn = (id, name, sub) => `<button class="acc ${prog.catAcc === id ? 'on' : ''}" data-a="${id || ''}"><canvas width="96" height="80"></canvas><b>${name}</b><span>${sub}</span></button>`;
+    box.innerHTML = btn(null, C.none, prog.catAcc ? '' : C.wearing) + CITYD.accessories.map(a => btn(a.id, a.name, prog.catAcc === a.id ? C.wearing : prog.owned.includes(a.id) ? C.owned : `${accPrice(a)} 元`)).join('');
+    box.querySelectorAll('.acc').forEach(b => {
+      const id = b.dataset.a || null, c2 = b.querySelector('canvas').getContext('2d');
+      withCtx(c2, () => { const keep = CAT_ACC; CAT_ACC = id; c2.fillStyle = '#FFF3E6'; c2.fillRect(0, 0, 96, 80); drawCat(46, 78, 1.25, 1, 0, true); CAT_ACC = keep; });
+      b.onclick = () => {
+        SFX.click();
+        const a = CITYD.accessories.find(x => x.id === id);
+        if (!a || prog.owned.includes(a.id)) { wear(id); return; }
+        if (prog.money < accPrice(a)) { catLine(C.notEnough.replace('{n}', accPrice(a) - prog.money)); SFX.wrong(); shakeEl(b); return; }
+        askConfirm(C.buyAsk.replace('{name}', a.name).replace('{price}', accPrice(a)), `${a.text}<br><span class="sub">錢包：${prog.money} 元 → ${prog.money - accPrice(a)} 元</span>`, C.buy, () => { prog.owned.push(a.id); addMoney(-accPrice(a)); wear(a.id); });
+      };
+    });
+  }
+  function wear(id) {
+    prog.catAcc = id; CAT_ACC = id; saveProg(); buildAccs();
+    if (id) { S.fx.push({ kind: 'heart', x: SALON_CAT.head[0] + 30, y: SALON_CAT.head[1] - 40, k: 0 }); SFX.bounce(); }
+  }
+  // 拖曳工具
+  const pos = e => { const r = can.getBoundingClientRect(); return [(e.clientX - r.left) * 900 / r.width, (e.clientY - r.top) * 460 / r.height]; };
+  can.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); can.setPointerCapture(e.pointerId); S.down = true; [S.px, S.py] = pos(e); });
+  can.addEventListener('pointermove', e => {
+    const [x, y] = pos(e), dist = S.px == null ? 0 : Math.hypot(x - S.px, y - S.py);
+    S.px = x; S.py = y;
+    if (S.down && !S.ending) useTool(x, y, dist);
+  });
+  const up = () => { S.down = false; };
+  can.addEventListener('pointerup', up); can.addEventListener('pointercancel', up);
+  can.addEventListener('pointerleave', e => { up(); if (e.pointerType === 'mouse') S.px = null; });
+  function useTool(x, y, dist) {
+    const now = performance.now(), sfxOk = now - S.lastSfx > 90;
+    if (S.step === 0 && salonCatHit(x, y)) {
+      S.acc += dist;
+      while (S.acc > 16 && S.bubbles.length < tune.scrub_bubbles) {
+        S.acc -= 16;
+        S.bubbles.push({ x: x + (rng() - 0.5) * 40, y: y + (rng() - 0.5) * 30, r: 8 + rng() * 9, pop: 0 });
+        if (sfxOk) { SFX.bubble(); S.lastSfx = now; }
+        if (S.bubbles.length % 7 === 0) { S.fx.push({ kind: 'heart', x: x + 20, y: y - 20, k: 0 }); catLine(C.catLines.scrub[(S.bubbles.length / 7) % C.catLines.scrub.length | 0]); }
+      }
+      setProg(S.bubbles.length / tune.scrub_bubbles);
+      if (S.bubbles.length >= tune.scrub_bubbles) { S.total = S.bubbles.length; S.popped = 0; nextStep(); catLine(C.catLines.rinse[0]); }
+    } else if (S.step === 1) {
+      for (const b of S.bubbles) if (!b.pop && Math.hypot(b.x - x, b.y - (y + 30)) < tune.rinse_radius) { b.pop = 0.001; S.popped++; }
+      if (sfxOk) { SFX.water(); S.lastSfx = now; }
+      S.wet = Math.min(1, S.popped / S.total + 0.2);
+      setProg(S.popped / S.total);
+      if (S.popped >= S.total) { S.wet = 1; nextStep(); }
+    } else if (S.step === 2 && salonCatHit(x, y + 40, 70)) {
+      S.wet = Math.max(0, S.wet - dist * tune.dry_rate); S.fluff = 1 - S.wet;
+      if (sfxOk) { SFX.dryer(); S.lastSfx = now; }
+      if (rng() < 0.04) S.fx.push({ kind: 'note', x: SALON_CAT.head[0] - 60, y: SALON_CAT.head[1] - 30, k: 0 });
+      if (rng() < 0.01) catLine(C.catLines.dry[0]);
+      setProg(1 - S.wet);
+      if (S.wet <= 0) nextStep();
+    }
+  }
+  m.querySelector('#sDone').onclick = () => {
+    if (S.ending) return; S.ending = true;
+    catLine(C.catLines.done); SFX.learn();
+    for (let i = 0; i < 6; i++) S.fx.push({ kind: 'heart', x: SALON_CAT.head[0] - 80 + i * 32, y: SALON_CAT.head[1] - 20 - (i % 2) * 20, k: -i * 0.08 });
+    setTimeout(() => { closeModal(m); toast(C.finish); }, RM() ? 300 : 1500);
+  };
+  m.querySelector('#sExit').onclick = () => { CAT_ACC = prog.catAcc; closeModal(m); if (prog.catAcc === savedAcc && S.step < 3) toast('下次再來洗澡吧。'); };
+  // 畫面
+  const t0 = performance.now();
+  (function loop(now) {
+    if (!m.isConnected) { CAT_ACC = prog.catAcc; return; }
+    const t = (now - t0) / 1000;
+    S.bubbles = S.bubbles.filter(b => { if (b.pop) b.pop += 0.07; return b.pop < 1; });
+    S.fx = S.fx.filter(f => (f.k += 0.02) < 1);
+    withCtx(cctx, () => { const keep = [camX, camY]; drawSalon(S, t); [camX, camY] = keep; });
+    requestAnimationFrame(loop);
+  })(t0);
+  if (step === 3) S.fluff = 0; else catLine(C.catLines.scrub[0]);
+  showStep();
 }
 
 // ---------------------------------------------------------------------------------------------
 // 封印點：傾聽之鏡照成績單
+/** 封印點：拖動鏡子照文件，照到藏起來的字就收進回憶冊。文件內容在 storyN.js 的 seal */
 function openSeal() {
-  const S = S3.sealed.report;
-  const m = openModal(`<h2>傾聽之鏡</h2><p class="sub">拖動鏡子，照一照成績單。</p><div id="sealBox" style="position:relative;width:520px;height:300px;margin:10px auto;background:#FFFBF2;border:2px solid #E2D3B5;border-radius:8px;overflow:hidden;touch-action:none">
-    <div style="padding:24px 30px;font-size:18px;line-height:2;color:#5A6280">國文　78<br>英文　82<br>數學　61<br><span style="color:#26304F">化學　93</span></div>
-    <div id="hiddenTxt" style="position:absolute;left:118px;top:124px;font-size:24px;color:#3E4FA0;font-style:italic;opacity:0;z-index:3;pointer-events:none;text-shadow:0 0 8px #fff">← 不錯</div>
+  const S = ST.seal, [hx, hy] = S.at;
+  const m = openModal(`<h2>傾聽之鏡</h2><p class="sub">拖動鏡子，照一照${S.name0}。</p><div id="sealBox" style="position:relative;width:520px;height:300px;margin:10px auto;background:${S.bg || '#FFFBF2'};border:2px solid #E2D3B5;border-radius:8px;overflow:hidden;touch-action:none">
+    ${S.doc}
+    <div id="hiddenTxt" style="position:absolute;left:${hx}px;top:${hy}px;font-size:22px;color:#3E4FA0;font-style:italic;opacity:0;z-index:3;pointer-events:none;text-shadow:0 0 8px #fff;white-space:nowrap">${S.hidden}</div>
     <div id="mir" style="position:absolute;left:20px;top:180px;width:120px;height:120px;cursor:grab">${ICON.mirror.replace('viewBox="0 0 48 48"', 'viewBox="0 0 48 48" width="120" height="120"')}</div></div><p id="sealMsg"></p>`);
   const mir = m.querySelector('#mir'), box = m.querySelector('#sealBox'), ht = m.querySelector('#hiddenTxt'); let found = false;
+  const cx = hx + ht.offsetWidth / 2, cy = hy + ht.offsetHeight / 2;
   mir.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
     const mv = ev => {
       const r = box.getBoundingClientRect(), x = (ev.clientX - r.left) / VIEW.s - 50, y = (ev.clientY - r.top) / VIEW.s - 50;
       mir.style.left = x + 'px'; mir.style.top = y + 'px';
-      const d = Math.hypot(x + 50 - 150, y + 50 - 140), a = Math.max(0, 1 - d / 110); ht.style.opacity = a;
+      const d = Math.hypot(x + 50 - cx, y + 50 - cy), a = Math.max(0, 1 - d / 110); ht.style.opacity = a;
       if (a > 0.75 && !found) { found = true; done(); }
     };
     const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
@@ -1192,31 +1438,21 @@ function openSeal() {
   });
   function done() {
     ht.style.opacity = 1; SFX.chime();
-    state.room.reportOpen = true; if (!prog.hidden.includes('report')) { prog.hidden.push('report'); saveProg(); }
+    state.room.sealOpen = true; if (!prog.hidden.includes(S.id)) { prog.hidden.push(S.id); saveProg(); }
     m.querySelector('#sealMsg').innerHTML = `${S.text}<span class="maybe">可能</span><br><span class="sub">收進回憶冊。</span>`;
     refreshTown(); buildTools();
   }
 }
-function showMemory(id) { const S = S3.sealed[id]; openModal(`<h2>${S.name}</h2><p>${S.text}<span class="maybe">可能</span></p>`); }
+function showMemory() { const S = ST.seal; openModal(`<h2>${S.name}</h2><p>${S.text}<span class="maybe">可能</span></p>`); }
 
 // ---------------------------------------------------------------------------------------------
 // 提示（三層，不扣分）
-function objective() {
-  const R = state.room;
-  if (!R.hasPhoto) return 'chair';
-  if (!R.photoSeen) return 'photo';
-  if (!R.cabinetOpen && !R.calendarSeen) return 'calendar';
-  if (!R.cabinetOpen) return 'lock';
-  if (R.frags < S3.puzzles.fragments) return 'frags';
-  if (!R.bookSolved) return 'book';
-  if (!R.wallSolved) return 'wall';
-  return 'door';
-}
+function objective() { return LG().objective(state.room); }
 function bumpHint(obj) { state.usedHint = true; const t = Math.min(3, (state.hintTier[obj] || 0) + 1); state.hintTier[obj] = t; return t; }
 function hintFor(obj) {
-  const tier = bumpHint(obj); let s = S3.hints[obj][tier - 1];
-  if (obj === 'frags') {
-    const names = { sill: '窗台', chair: '書包那張椅子底下', table: '餐桌底下', trash: '垃圾桶裡（要翻倒）', cabinet: '鎖住的櫃子裡' };
+  const tier = bumpHint(obj); let s = ST.hints[obj][tier - 1];
+  if (s.includes('{where}')) {
+    const names = ST.frag.where;
     s = s.replace('{where}', Object.keys(names).filter(k => !state.room.found[k]).map(k => names[k]).join('、'));
     if (tier === 3) state.room.fragHint = true;
   }
@@ -1228,32 +1464,69 @@ $('#cat').addEventListener('pointerdown', e => {
   e.stopPropagation(); SFX.bounce();
   if (!RM()) gs.fromTo('#cat', { y: -8 }, { y: 0, duration: 0.4, ease: 'bounce.out' });
   if (state.mode === 'room' && !state.replay) catSay(hintFor(objective()), 6);
-  else if (state.mode === 'room') catSay(state.room.hasMirror && !state.room.reportOpen ? '點技能欄的鏡子，再點冰箱上的成績單。' : '點門可以再談一次。', 4);
-  else if (state.mode === 'town') catSay(prog.lit.story3 ? (state.room.reportOpen || prog.hidden.includes('report') ? '其他的窗之後才會開放。你已經做得很好了。' : '回劇情 3 的房間，用傾聽之鏡照照冰箱上的成績單。') : '走到那扇在閃的窗下面，按 Enter 進去。', 5);
+  else if (state.mode === 'room') catSay(state.room.hasMirror && !state.room.sealOpen ? `點技能欄的鏡子，再點${ST.seal.where}。` : '點門可以再談一次。', 4);
+  else if (state.mode === 'town' && state.town.p.gx > 36) catSay('前面是小廟，一天可以抽一支籤。<small>籤不好的話，可以綁在籤架上。</small>', 5);
+  else if (state.mode === 'town' && state.town.p.gx > CITYD.streetStart) catSay('寵物美容館開著。走到門口按 Enter。<small>洗澡要花錢；只換已經有的配件不用錢。</small>', 5);
+  else if (state.mode === 'town') catSay(townHint(), 5);
   else catSay('喵。', 2);
 });
+
+/** 小城裡貓的提示：先指還沒亮的窗，再指還沒開的封印點，最後指商店街 */
+function townHint() {
+  const ids = Object.keys(STORIES), dark = ids.filter(id => !prog.lit[id]);
+  const sealed = prog.skills.includes('mirror') ? ids.find(id => prog.lit[id] && !prog.hidden.includes(STORIES[id].seal.id)) : null;
+  if (sealed) { const S = STORIES[sealed]; return `回劇情 ${S.no} 的房間，用傾聽之鏡照照${S.seal.where}。${dark.length ? '<small>也可以先去還沒亮的窗。</small>' : ''}`; }
+  if (dark.length) return `走到在閃的窗下面，按 Enter 進去。<small>還有 ${dark.length} 扇窗在等你。</small>`;
+  return '其他的窗之後才會開放。你已經做得很好了。<small>往右走到底，是商店街。</small>';
+}
 
 // ---------------------------------------------------------------------------------------------
 // 上方工具列與技能欄
 function buildTools() {
   const n = Object.keys(state.room.clues).length;
   const inRoom = state.mode !== 'town';
-  $('#tools').innerHTML = `<button class="tool" data-tool="book">${ICON.book}收集冊<span class="n">${n}</span></button>
+  $('#tools').innerHTML = `<button class="tool wallet" id="wallet" data-tool="wallet">${ICON.coin}<b id="wmoney">${prog.money}</b> 元</button><button class="tool" data-tool="book">${ICON.book}收集冊<span class="n">${n}</span></button>
     <button class="tool" data-tool="mail">${ICON.mail}信箱</button><button class="tool" data-tool="help">${ICON.help}求助</button>
     ${inRoom ? `<button class="tool" data-tool="pause">${ICON.bench}暫停</button>` : ''}<button class="tool" data-tool="gear">${ICON.gear}設定</button>`;
   $('#tools').querySelectorAll('.tool').forEach(b => b.addEventListener('pointerdown', e => { e.stopPropagation(); SFX.click(); toolAction(b.dataset.tool); }));
 }
 function toolAction(id) {
-  if (id === 'book') {
-    const R = state.room, ids = ['unsaid', 'notes', 'redpen', 'journey', 'flyer'];
-    const m = openModal(`<h2>收集冊</h2><p class="sub">點卡片看內容。</p><div class="row" style="gap:12px;margin:10px 0">${ids.map(k => R.clues[k] ? cardHTML(k, { small: true }) : cardHTML(k, { small: true, unknown: true })).join('')}</div>
-      <h2 style="font-size:20px;margin-top:14px">回憶冊</h2>${prog.hidden.includes('report') ? `<p>・${S3.sealed.report.name}：${S3.sealed.report.text}<span class="maybe">可能</span></p>` : '<p class="sub">還沒有隱藏回憶。學會能力後，回房間找找發光的封印點。（0/1）</p>'}`, { style: 'width:760px' });
-    m.querySelectorAll('.card[data-card]').forEach(c => c.addEventListener('click', () => showClue(c.dataset.card)));
+  if (id === 'wallet') {
+    const own = CITYD.accessories.filter(a => prog.owned.includes(a.id)).map(a => a.name);
+    openModal(`<h2>錢包：${prog.money} 元</h2><p>${CITYD.walletInfo}</p><p class="sub">貓咪的配件：${own.length ? own.join('、') : '還沒有'}</p>`, { style: 'width:560px' });
   }
+  if (id === 'book') openBook(state.mode !== 'town' ? SID : null);
   if (id === 'mail') openModal(`<h2>信箱</h2><p class="sub">沒寄出的信，只存在這台電腦。</p>${prog.letters.length ? prog.letters.map(l => `<p style="background:#F7EFD9;border-radius:10px;padding:8px 12px">給${l.to}：${escapeHTML(l.text)}</p>`).join('') : '<p>還沒有信。</p>'}`, { style: 'width:620px' });
   if (id === 'help') openModal(`<h2>需要找人聊聊嗎？</h2><p>這個遊戲不是心理治療。如果你現在很不舒服，可以打給：</p><p style="font-size:22px"><b>1925</b> 安心專線（24 小時）<br><b>1980</b> 張老師專線<br><b>1995</b> 生命線</p><p class="sub">也可以按「暫停」，或今天先到這裡。</p>`);
   if (id === 'pause') { if (state.mode === 'confront') openPauseSpace(false); else openPauseSpace(false); }
   if (id === 'gear') openSettings();
+}
+/** 暫時切到別的劇情資料（收集冊要畫其他劇情的卡片） */
+function withStory(id, fn) { const keep = SID; ST = STORIES[id]; SID = id; try { return fn(); } finally { ST = STORIES[keep]; SID = keep; } }
+/** 收集冊：每個劇情一列。正在玩的劇情看房間裡找到哪些；亮過的劇情全部看得到 */
+function openBook(cur) {
+  const ids = Object.keys(STORIES).filter(id => id === cur || prog.lit[id]);
+  const rows = ids.map(id => withStory(id, () => {
+    const known = k => id === cur ? state.room.clues[k] : true;
+    return `<h3 style="margin:10px 0 4px">劇情 ${ST.no}　${ST.title}</h3><div class="row" style="gap:12px;margin:0 0 6px" data-story="${id}">${ST.clueOrder.map(k => cardHTML(k, { small: true, unknown: !known(k) })).join('')}</div>`;
+  })).join('') || '<p class="sub">還沒有線索卡。進到在閃的窗裡找找看。</p>';
+  const mem = Object.keys(STORIES).filter(id => prog.hidden.includes(STORIES[id].seal.id)).map(id => { const S = STORIES[id].seal; return `<p>・${S.name}：${S.text}<span class="maybe">可能</span></p>`; }).join('');
+  const total = Object.keys(STORIES).length;
+  const m = openModal(`<h2>收集冊</h2><p class="sub">點卡片看內容。</p><div style="max-height:400px;overflow:auto">${rows}</div>
+    <h2 style="font-size:20px;margin-top:14px">回憶冊</h2>${mem || '<p class="sub">還沒有隱藏回憶。學會能力後，回房間找找發光的封印點。</p>'}<p class="sub">（${prog.hidden.length}/${total}）</p>`, { style: 'width:860px' });
+  m.querySelectorAll('.card[data-card]').forEach(c => c.addEventListener('click', () => withStory(c.parentNode.dataset.story, () => showClue(c.dataset.card))));
+}
+/** 錢包加減（n 可以是負的）。x,y 有給時，硬幣從那裡飛進錢包 */
+function addMoney(n, msg, x, y) {
+  prog.money = Math.max(0, prog.money + n); saveProg();
+  events.push({ type: 'money', n, total: prog.money });
+  const w = $('#wmoney'); if (w) w.textContent = prog.money;
+  if (n > 0) {
+    SFX.coin();
+    if (x != null && $('#wallet')) flyIcon(ICON.coin, x, y, '#wallet');
+    setTimeout(() => bumpTool('wallet'), RM() ? 0 : 700);
+    if (msg) toast(`${ICON.coin.replace('viewBox="0 0 32 32"', 'viewBox="0 0 32 32" width="20" height="20" style="vertical-align:-4px"')} ${msg}`);
+  } else bumpTool('wallet');
 }
 function escapeHTML(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function openSettings() {
@@ -1268,7 +1541,7 @@ function openSettings() {
   m.querySelector('#sOff').onclick = () => { st.sound = false; saveProg(); onMuteChange(); closeModal(m); openSettings(); };
   m.querySelector('#rOn').onclick = () => { st.reduce = true; saveProg(); closeModal(m); openSettings(); };
   m.querySelector('#rOff').onclick = () => { st.reduce = false; saveProg(); closeModal(m); openSettings(); };
-  m.querySelector('#sReset').onclick = () => { closeModal(m); askConfirm('清除進度？', '亮起的窗、技能、信箱和結局紀錄都會清掉，沒辦法復原。', '清除', () => { prog = defProg(); saveProg(); reset(); scene = 'play'; enterPlay(); }); };
+  m.querySelector('#sReset').onclick = () => { closeModal(m); askConfirm('清除進度？', '亮起的窗、技能、信箱、結局紀錄、錢包和貓咪的配件都會清掉，沒辦法復原。', '清除', () => { prog = defProg(); CAT_ACC = null; saveProg(); reset(); scene = 'play'; enterPlay(); }); };
 }
 function applySettings() { document.documentElement.style.setProperty('--fs', prog.settings.fs); }
 function buildSkills() {
@@ -1294,7 +1567,8 @@ let lastUIKey = '';
 function syncUI() {
   const play = scene === 'play' || scene === 'pause';
   const m = state.mode;
-  const key = [play, m, state.dialog ? 1 : 0, prog.lit.story3 ? 1 : 0].join('|');
+  const onStreet = m === 'town' && state.town.p.gx > CITYD.streetStart;
+  const key = [play, m, state.dialog ? 1 : 0, Object.keys(prog.lit).length, onStreet ? 1 : 0, SID].join('|');
   if (key !== lastUIKey) {
     lastUIKey = key;
     $('#hud').classList.toggle('hide', !play);
@@ -1303,7 +1577,7 @@ function syncUI() {
     $('#catbox').classList.toggle('hide', !play || !(m === 'town' || m === 'room'));
     if (!play) { $('#dialog').classList.add('hide'); $('#conf').classList.add('hide'); }
     const lit = Object.keys(prog.lit).length;
-    $('#where').innerHTML = m === 'town' ? `夜晚的小城 <span class="tag">亮著的窗 ${lit}/5</span>` : `劇情 3　${S3.title}${m === 'confront' || m === 'final' ? ' <span class="tag">再談一次</span>' : ''}`;
+    $('#where').innerHTML = m === 'town' ? (onStreet ? `商店街 <span class="tag">寵物美容館營業中</span>` : `夜晚的小城 <span class="tag">亮著的窗 ${lit}/5</span>`) : `劇情 ${ST.no}　${ST.title}${m === 'confront' || m === 'final' ? ' <span class="tag">再談一次</span>' : ''}`;
     if (play) buildTools();
   }
   if (state.dialog) renderDialog(false);
@@ -1318,8 +1592,9 @@ canvas.addEventListener('pointerdown', e => {
   if (state.dialog) { advanceDialog(); return; }
   if (state.mode === 'town') townClick(x, y);
   else if (state.mode === 'room') {
+    state.room.light = { x, y };
     const s = hotAt(x, y);
-    if (s && s.id === 'dadchair' && !state.room.chairMoved) { startChairDrag(e, x); return; }
+    if (s && LG().pointerDown && LG().pointerDown(s, e, x, y)) return;
     roomClick(x, y);
   }
 });
@@ -1342,6 +1617,8 @@ function startChairDrag(e, sx) {
 }
 canvas.addEventListener('pointermove', e => {
   if (scene !== 'play' || state.mode !== 'room') return;
-  const [x, y] = toLogical(e.clientX, e.clientY), s = hotAt(x, y);
+  const [x, y] = toLogical(e.clientX, e.clientY);
+  state.room.light = { x, y }; // 劇情 1：手電筒跟著游標或手指
+  const s = hotAt(x, y);
   state.room.hover = s ? s.id : null; canvas.style.cursor = s ? 'pointer' : 'default';
 });

@@ -7,10 +7,21 @@
 // （right / wrong / mislead / listen），遊戲邏輯不必改。家人的心境一律標示「可能」。
 window.STORY3 = {
   id: 'story3',
+  no: 3,
   title: '我想試試看這條路',
   family: '爸爸',
   hero: '阿澄',
+  place: '餐桌',
   warning: '這個劇情談到升學選擇與家人的否定。',
+  heroLook: null,
+  // 收集冊的順序；mainClues 三張齊了門就會發光；misleadId 是誤導線索
+  clueOrder: ['unsaid', 'notes', 'redpen', 'journey', 'flyer'],
+  mainClues: ['notes', 'redpen', 'journey'],
+  misleadId: 'flyer',
+  items: { photo: '社團合照', frags: '手冊碎片' },
+  frag: { count: 5, name: '手冊碎片', allFound: '齊了！點桌上的手冊拼回去。',
+    where: { sill: '窗台', chair: '書包那張椅子底下', table: '餐桌底下', trash: '垃圾桶裡（要翻倒）', cabinet: '鎖住的櫃子裡' } },
+  roomStart: { say: '喵……<small>（貓抬頭看著櫃子上方那張合照）點物品，阿澄會走過去調查。</small>', ping: [1063, 146] },
 
   // ---- 開場 ----
   intro: [
@@ -46,7 +57,7 @@ window.STORY3 = {
 
   // ---- 房間機關 ----
   puzzles: {
-    lockCode: '1027', // 合照布條的 CSF ＝ 月曆上 10/27 的標記
+    lock: { code: '1027', title: '櫃子的密碼鎖', sub: '我把最重要的筆記鎖在這裡，密碼是一個對我很重要的日子。', fail: '鎖沒有動。再找找密碼的線索吧。' }, // 合照布條的 CSF ＝ 月曆上 10/27 的標記
     photoBanner: 'CSF 2026',   // 合照裡的科展布條（Chemistry Science Fair）
     photoBack: '化學實驗社　大家一起加油！',
     // 家裡共用的 2026 年 10 月月曆：好幾個縮寫，只有一個和合照對得上
@@ -58,8 +69,17 @@ window.STORY3 = {
       { day: 31, text: '繳費', color: '#B5862D' },
     ] },
     cabinetLine: '對，就是那天。我第一次覺得，我好像真的可以。',
-    fragments: 5,
+    jigsaw: { title: '拼回科系介紹手冊', done: '拼好了。「數學要求」被紅筆圈起來，旁邊還貼著便利貼……', clue: 'redpen', from: [630, 420],
+      page: `<svg viewBox="0 0 300 380" width="300" height="380"><rect width="300" height="380" fill="#FFFBF2"/><rect width="300" height="64" fill="#4F7CB8"/><text x="150" y="40" font-size="24" font-weight="bold" fill="#fff" text-anchor="middle">化學系　系所介紹</text>
+  <g fill="#C9C2B0"><rect x="24" y="86" width="250" height="8"/><rect x="24" y="104" width="220" height="8"/><rect x="24" y="122" width="236" height="8"/></g>
+  <text x="26" y="170" font-size="17" fill="#26304F" font-weight="bold">數學要求</text><text x="26" y="194" font-size="14" fill="#5A6280">微積分、線性代數、物理化學</text>
+  <ellipse cx="110" cy="182" rx="98" ry="28" stroke="#E8564A" stroke-width="4" fill="none"/>
+  <g fill="#C9C2B0"><rect x="24" y="228" width="250" height="8"/><rect x="24" y="246" width="200" height="8"/></g>
+  <text x="26" y="290" font-size="15" fill="#26304F">畢業出路：研究、化工、材料、教職</text>
+  <g transform="rotate(6 220 330)"><rect x="160" y="296" width="122" height="70" fill="#FFE27A"/><text x="221" y="326" font-size="14" fill="#5A4410" text-anchor="middle">問問看</text><text x="221" y="348" font-size="14" fill="#5A4410" text-anchor="middle">同事的小孩</text></g></svg>` },
     // 時間排序：正確順序就是陣列順序；畫面上會打亂
+    sort: { title: '把照片照時間排好', sub: '從最早到最近。看看制服和身高。', from: '最早', to: '最近', done: '從小學一路到高中。是真的喜歡，不是一時衝動。', clue: 'journey', at: [570, 200],
+      viewTitle: '一路的興趣', viewSub: '從小學到高中，和化學有關的五個瞬間。', items: null },
     timeline: [
       { id: 't1', label: '紫高麗菜汁變色', hint: '小學制服，個子最矮', age: 1 },
       { id: 't2', label: '參觀科學館', hint: '小學畢業旅行的帽子', age: 2 },
@@ -92,10 +112,10 @@ window.STORY3 = {
     chair: '爸爸剛才坐的位子。',
   },
 
-  // ---- 封印點（需要能力）----
-  sealed: {
-    report: { skill: 'mirror', name: '成績單上的小字', text: '化學成績旁，有一行很淡的鉛筆字：「不錯」。也許爸爸一直都有在看。', maybe: true },
-  },
+  // ---- 封印點（需要傾聽之鏡）：hot 是房間物件，doc 是照的文件，hidden 照到才浮現，at 是它在文件上的位置 ----
+  seal: { id: 'report', hot: 'report', skill: 'mirror', name: '成績單上的小字', name0: '成績單', where: '冰箱上的成績單', glowHint: '冰箱上的成績單在發光。',
+    text: '化學成績旁，有一行很淡的鉛筆字：「不錯」。也許爸爸一直都有在看。', hidden: '← 不錯', at: [118, 124],
+    doc: '<div style="padding:24px 30px;font-size:18px;line-height:2;color:#5A6280">國文　78<br>英文　82<br>數學　61<br><span style="color:#26304F">化學　93</span></div>' },
 
   // ---- 推理板 ----
   board: {
@@ -124,6 +144,7 @@ window.STORY3 = {
   // ---- 對質關 ----
   confront: {
     doorStart: 2, doorMax: 5, doorRetry: 2, // 實際數值以 config.js 為準
+    goLabel: '回到餐桌，再談一次',
     lines: [
       {
         id: 'c1', text: '你數學從小就不好。', keys: ['數學', '從小'],
@@ -187,11 +208,20 @@ window.STORY3 = {
     ],
   },
 
-  // ---- 三種結局：沒有好壞 ----
+  // ---- 房間裡藏的錢：和解謎分開，每處只拿得到一次（重玩不會再出現）----
+  // where: 'bag' 是點書包時觸發；hot 是房間裡的隱藏點（draw.js 的 HOTSPOTS）。之後每個劇情各自安排位置。
+  money: [
+    { id: 's3_bag', where: 'bag', amount: 30, text: '書包夾層掉出幾枚零錢。是上週買飲料找的錢。' },
+    { id: 's3_chair', hot: 'money_chair', amount: 10, text: '爸爸的椅子原本擋住的地方，有一枚十元硬幣。' },
+    { id: 's3_drawer', hot: 'money_drawer', amount: 100, text: '櫃子最下層的抽屜深處，夾著一個舊紅包。是小學時忘了拆的壓歲錢。' },
+  ],
+
+  // ---- 三種結局：沒有好壞（第一次看完任何一種結局，都會拿到同樣的零用錢）----
+  allowanceAmount: 100,
   endings: {
-    crack: { name: '一道縫', text: '爸爸沉默了很久，拿出手機：「那……週末一起看看那間學校的課表？」他沒有說好，但願意先一起查。', dad: '「先說好，我還是會擔心。」' },
-    lamps: { name: '各自的燈', text: '爸爸沒有回答，只是點點頭，把那本手冊收回自己的公事包。兩個人各自回房，燈都還亮著。', dad: '「……早點睡。」' },
-    blank: { name: '留白', text: '阿澄回到房間，寫了一封沒有寄出的信。隔天早上，書桌上多了一杯溫豆漿。', dad: '（爸爸什麼也沒說。）' },
+    crack: { name: '一道縫', text: '爸爸沉默了很久，拿出手機：「那……週末一起看看那間學校的課表？」他沒有說好，但願意先一起查。', dad: '「先說好，我還是會擔心。」', allowance: '爸爸收起手機前，塞給阿澄 {n} 元：「週末出門，順便買點東西。」' },
+    lamps: { name: '各自的燈', text: '爸爸沒有回答，只是點點頭，把那本手冊收回自己的公事包。兩個人各自回房，燈都還亮著。', dad: '「……早點睡。」', allowance: '爸爸回房前，把 {n} 元放在餐桌上：「……拿去買點東西。」' },
+    blank: { name: '留白', text: '阿澄回到房間，寫了一封沒有寄出的信。隔天早上，書桌上多了一杯溫豆漿。', dad: '（爸爸什麼也沒說。）', allowance: '溫豆漿旁邊，壓著 {n} 元。' },
   },
 
   // ---- 回顧 ----
@@ -218,3 +248,4 @@ window.STORY3 = {
     confront: ['看爸爸這句話裡的關鍵詞，找說得上話的卡。', '不確定時，可以先「先聽完」，讓他多說一句。', '{answer}'],
   },
 };
+window.STORY3.puzzles.sort.items = window.STORY3.puzzles.timeline;

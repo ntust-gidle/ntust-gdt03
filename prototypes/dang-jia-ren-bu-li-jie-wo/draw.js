@@ -41,7 +41,10 @@ function star5(x, y, r, fill, stroke) {
 // ---------------------------------------------------------------------------------------------
 // 角色：阿澄（側面／正面皆可）、爸爸（四種表情）、橘貓
 /** 阿澄。x,y 是腳底中心；s 比例；dir 1 朝右 -1 朝左；walk 走路相位；face 表情 */
+/** 阿澄在不同劇情的樣子：null 制服、'bandage' 右手包紗布（劇情 1）、'casual' 便服（劇情 2） */
+let HERO_LOOK = null;
 function drawHero(x, y, s = 1, dir = 1, walk = 0, face = 'calm') {
+  const shirt = HERO_LOOK === 'casual' ? '#E39B6B' : PAL.shirt;
   ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s);
   const sw = Math.sin(walk) * 8;
   // 影子
@@ -54,16 +57,21 @@ function drawHero(x, y, s = 1, dir = 1, walk = 0, face = 'calm') {
   ctx.fillStyle = '#F5F5F0';
   rr(-12 + sw, -8, 16, 8, 3); ctx.fill(); rr(-1 - sw, -8, 16, 8, 3); ctx.fill();
   // 身體（白襯衫＋領帶色條）
-  ctx.fillStyle = PAL.shirt; rr(-16, -96, 32, 54, 10); ctx.fill();
-  ctx.strokeStyle = '#D8DCE6'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = PAL.navy; ctx.fillRect(-3, -92, 6, 22);
+  ctx.fillStyle = shirt; rr(-16, -96, 32, 54, 10); ctx.fill();
+  ctx.strokeStyle = HERO_LOOK === 'casual' ? '#C27A4E' : '#D8DCE6'; ctx.lineWidth = 1.5; ctx.stroke();
+  if (HERO_LOOK === 'casual') { ctx.strokeStyle = '#FFF1E2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6, -94); ctx.lineTo(-4, -78); ctx.moveTo(6, -94); ctx.lineTo(4, -78); ctx.stroke(); }
+  else { ctx.fillStyle = PAL.navy; ctx.fillRect(-3, -92, 6, 22); }
   // 手臂
-  ctx.strokeStyle = PAL.shirt; ctx.lineWidth = 10;
+  ctx.strokeStyle = shirt; ctx.lineWidth = 10;
   ctx.beginPath(); ctx.moveTo(-14, -88); ctx.lineTo(-18 - sw * 0.6, -54); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(14, -88); ctx.lineTo(18 + sw * 0.6, -54); ctx.stroke();
   ctx.fillStyle = PAL.skin;
   ctx.beginPath(); ctx.arc(-18 - sw * 0.6, -51, 5, 0, 7); ctx.fill();
   ctx.beginPath(); ctx.arc(18 + sw * 0.6, -51, 5, 0, 7); ctx.fill();
+  if (HERO_LOOK === 'bandage') { // 右手包著紗布
+    ctx.fillStyle = '#FFFFFF'; rr(12 + sw * 0.6, -60, 13, 14, 4); ctx.fill();
+    ctx.strokeStyle = '#D5D9E2'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(12 + sw * 0.6, -55); ctx.lineTo(25 + sw * 0.6, -55); ctx.moveTo(12 + sw * 0.6, -50); ctx.lineTo(25 + sw * 0.6, -50); ctx.stroke();
+  }
   // 頭
   ctx.fillStyle = PAL.skin; ctx.beginPath(); ctx.arc(0, -122, 26, 0, Math.PI * 2); ctx.fill();
   // 短髮（瀏海）
@@ -185,7 +193,35 @@ function drawCat(x, y, s = 1, dir = 1, t = 0, sit = true, walk = 0) {
   ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(hx + 6, hy + 5); ctx.lineTo(hx + 16, hy + 3); ctx.moveTo(hx + 6, hy + 7); ctx.lineTo(hx + 16, hy + 8);
   ctx.moveTo(hx - 6, hy + 5); ctx.lineTo(hx - 16, hy + 3); ctx.moveTo(hx - 6, hy + 7); ctx.lineTo(hx - 16, hy + 8); ctx.stroke();
+  if (CAT_ACC) drawCatAcc(CAT_ACC, hx, hy, sit);
   ctx.restore();
+}
+/** 陪伴貓目前戴的配件（寵物美容館換的）；null 表示不戴。所有畫貓的地方都會帶上 */
+let CAT_ACC = null;
+/** 在貓的區域座標裡畫配件：hx,hy 是頭的中心 */
+function drawCatAcc(id, hx, hy, sit) {
+  const nx = sit ? hx - 2 : hx - 7, ny = sit ? hy + 12 : hy + 9;
+  if (id === 'bow') {
+    poly([[nx, ny], [nx - 9, ny - 6], [nx - 9, ny + 6]], '#E24B4A', '#A32D2D', 1);
+    poly([[nx, ny], [nx + 9, ny - 6], [nx + 9, ny + 6]], '#E24B4A', '#A32D2D', 1);
+    ctx.fillStyle = '#A32D2D'; ctx.beginPath(); ctx.arc(nx, ny, 2.6, 0, 7); ctx.fill();
+  } else if (id === 'scarf') {
+    ctx.fillStyle = '#2F4677'; ctx.beginPath(); ctx.ellipse(nx, ny - 1, 12, 4.5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#F0997B'; ctx.fillRect(nx - 10, ny - 2, 20, 1.6);
+    ctx.fillStyle = '#2F4677'; rr(nx + 3, ny, 6, 15, 2); ctx.fill();
+    ctx.fillStyle = '#F0997B'; ctx.fillRect(nx + 3, ny + 5, 6, 1.6); ctx.fillRect(nx + 3, ny + 10, 6, 1.6);
+  } else if (id === 'hat') {
+    ctx.fillStyle = '#F2C230'; ctx.beginPath(); ctx.ellipse(hx, hy - 11, 12, 3.5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#FAD27A'; ctx.beginPath(); ctx.arc(hx, hy - 12, 8, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#E24B4A'; ctx.fillRect(hx - 8, hy - 15, 16, 2.5);
+  } else if (id === 'flower') {
+    const cols = ['#ED93B1', '#FAD27A', '#FFFFFF', '#F0997B', '#C9A8F0'];
+    for (let i = 0; i < 5; i++) {
+      const a = -2.5 + i * 0.42, x = hx + Math.cos(a) * 12.5, y = hy + Math.sin(a) * 12.5;
+      ctx.fillStyle = '#4C8A4A'; ctx.beginPath(); ctx.arc(x, y + 1.5, 2.2, 0, 7); ctx.fill();
+      ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.arc(x, y, 3.4, 0, 7); ctx.fill();
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -312,13 +348,15 @@ function drawTown(T, t) {
   // 遠方剪影
   ctx.fillStyle = `rgba(20,28,60,${0.8 - lift * 0.4})`;
   for (let i = 0; i < 14; i++) { const bx = i * 100 - ((camX * 0.2) % 100), bh = 60 + ((i * 37) % 70); ctx.fillRect(bx, 330 - bh, 70, bh + 200); }
-  // 地面：人行道＋石板街
-  for (let gy = -1; gy < 6; gy++) for (let gx = -2; gx < 25; gx++) {
+  // 地面：人行道＋石板街（一路延伸到商店街）
+  for (let gy = -1; gy < 6; gy++) for (let gx = -2; gx < 46; gx++) {
     const c = gy < 0 ? '#46527F' : ((gx + gy) % 2 ? PAL.stone : PAL.stone2);
     poly([iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], c, 'rgba(20,28,60,0.35)', 1);
   }
   // 人行道邊緣
-  poly([iso(-2, 0), iso(25, 0), iso(25, 0.12), iso(-2, 0.12)], '#5A6694');
+  poly([iso(-2, 0), iso(46, 0), iso(46, 0.12), iso(-2, 0.12)], '#5A6694');
+  // 商店街的櫥窗光灑在人行道上
+  for (const s of T.shops) { const [x, y] = iso(s.gx + 1.3, 0.6); glow(x, y, 130, s.open ? 0.3 : 0.16); }
   // 窗光沿街擴散（招牌效果）
   for (const b of T.buildings) {
     const L = T.litAmt[b.id] || 0;
@@ -335,12 +373,14 @@ function drawTown(T, t) {
       }
     }
   }
-  // 大樓
+  // 大樓與商店
   for (const b of T.buildings) drawBuilding(b, T.litAmt[b.id] || 0, b.story && !T.litAmt[b.id] ? 0.5 + 0.5 * Math.sin(t * 3.2) : 0);
+  for (const s of T.shops) s.kind === 'temple' ? drawTemple(s, t) : drawShop(s, t);
   // 故事之窗旁的三顆星
   for (const b of T.buildings) if (b.story) {
     const [sx, sy] = iso(b.gx + b.w + 0.2, b.gy0 + b.d, 70 + b.storyRow * 36 + 30);
-    for (let i = 0; i < 3; i++) star5(sx + 8 + i * 18, sy - 8, 7, T.stars[i] ? PAL.lamp : 'rgba(255,255,255,0.08)', T.stars[i] ? '#B5862D' : 'rgba(255,255,255,0.5)');
+    const st = T.stars[b.id] || [];
+    for (let i = 0; i < 3; i++) star5(sx + 8 + i * 18, sy - 8, 7, st[i] ? PAL.lamp : 'rgba(255,255,255,0.08)', st[i] ? '#B5862D' : 'rgba(255,255,255,0.5)');
   }
   // 還沒亮的故事之窗：門上方跳動的光標
   for (const b of T.buildings) if (b.story && !T.litAmt[b.id]) {
@@ -353,9 +393,13 @@ function drawTown(T, t) {
   // 前景：依深度排序
   const items = [];
   T.props.forEach(p => items.push({ d: p.gx + p.gy, f: () => p.kind === 'lamp' ? drawLamp(p.gx, p.gy, t) : p.kind === 'tree' ? drawTree(p.gx, p.gy, t) : drawBench(p.gx, p.gy) }));
+  T.coins.forEach((c, i) => { if (!c.got) items.push({ d: c.gx + c.gy, f: () => drawCoin(c.gx, c.gy, t, i) }); });
+  for (const s of T.shops) if (s.kind === 'temple') items.push({ d: s.gx + 0.2 - 0.45, f: () => drawTownRack(s.gx + 0.2, -0.45, t) });
+  for (const s of T.shops) if (s.id === 'flower') [[0.4, -0.3], [1.0, -0.25], [2.6, -0.3]].forEach(([a, b]) => items.push({ d: s.gx + a + b, f: () => drawBucket(s.gx + a, b) }));
   items.push({ d: T.cat.gx + T.cat.gy, f: () => { const [x, y] = iso(T.cat.gx, T.cat.gy); drawCat(x, y, 0.62, T.cat.dir, t, !T.cat.moving, T.cat.walk); } });
   items.push({ d: T.p.gx + T.p.gy, f: () => { const [x, y] = iso(T.p.gx, T.p.gy); drawHero(x, y, 0.5, T.p.dir, T.p.moving ? T.p.walk : 0); } });
   items.sort((a, b) => a.d - b.d).forEach(i => i.f());
+  drawStreetBanner(CITY.streetStart + 0.2);
   // 點擊目標
   if (T.target) {
     const [x, y] = iso(T.target[0], T.target[1]);
@@ -365,7 +409,7 @@ function drawTown(T, t) {
   // 門前提示
   if (T.nearDoor) {
     const b = T.nearDoor, [x, y] = iso(b.gx + b.w / 2, b.gy0 + b.d, 120);
-    const msg = b.story ? (T.litAmt[b.id] ? '再進去一次（Enter）' : '進去（Enter）') : '之後開放';
+    const msg = b.shop ? (b.open ? `${b.name}（Enter）` : '準備中') : b.story ? (T.litAmt[b.id] ? '再進去一次（Enter）' : '進去（Enter）') : '之後開放';
     ctx.font = `bold 18px ${FONT}`; const tw = ctx.measureText(msg).width + 28;
     ctx.fillStyle = 'rgba(255,251,242,0.95)'; rr(x - tw / 2, y - 18, tw, 36, 18); ctx.fill();
     poly([[x - 7, y + 17], [x + 7, y + 17], [x, y + 26]], 'rgba(255,251,242,0.95)');
@@ -375,10 +419,190 @@ function drawTown(T, t) {
 function mixCol(a, b, f) { return a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(','); }
 
 // ---------------------------------------------------------------------------------------------
-// 房間：側面剖開的餐桌（劇情 3）
+// 商店街：店面、櫥窗、零錢、街口的布條
+function clipPoly(pts, fn) { ctx.save(); ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath(); ctx.clip(); fn(); ctx.restore(); }
+/** 一間等角店面：s 來自 CITY.shops，加上 gy0、w、d、h、顏色 */
+function drawShop(s, t) {
+  const { gx, gy0, w, d, h } = s, gy1 = gy0 + d, gx1 = gx + w;
+  const P = (u, z, out = 0) => iso(gx + u, gy1 + out, z), Q = (v, z) => iso(gx1, gy0 + v, z);
+  poly([P(0, 0), P(w, 0), P(w, h), P(0, h)], s.colL);
+  poly([Q(0, 0), Q(d, 0), Q(d, h), Q(0, h)], s.colR);
+  poly([iso(gx, gy0, h), iso(gx1, gy0, h), iso(gx1, gy1, h), iso(gx, gy1, h)], PAL.roof);
+  poly([iso(gx, gy0, h + 6), iso(gx1, gy0, h + 6), iso(gx1, gy1, h + 6), iso(gx, gy1, h + 6)], null, '#5A6CA8', 2);
+  [0.5, w - 1.1].forEach((u, i) => poly([P(u, 118), P(u + 0.6, 118), P(u + 0.6, 142), P(u, 142)], i === 0 ? '#E8B860' : PAL.winDark));
+  [0.6, 1.6].forEach(v => poly([Q(v, 118), Q(v + 0.6, 118), Q(v + 0.6, 142), Q(v, 142)], '#3D4D80'));
+  // 一樓櫥窗：開店的亮暖光，準備中的暗一點
+  const win = [P(0.25, 8), P(w - 1.05, 8), P(w - 1.05, 66), P(0.25, 66)];
+  poly(win, s.open ? '#F7DFB0' : '#B9A88A');
+  clipPoly(win, () => {
+    const [cx, cy] = P((w - 0.8) / 2, 34);
+    glow(cx, cy, 90, s.open ? 0.25 : 0.1, '255,190,110');
+    (SHOP_WINDOW[s.window] || (() => {}))(cx, cy, t);
+    if (!s.open) { ctx.fillStyle = 'rgba(40,40,70,0.35)'; ctx.fillRect(cx - 200, cy - 100, 400, 200); }
+  });
+  poly(win, null, '#22305A', 3);
+  // 門
+  const du0 = w - 0.9, du1 = w - 0.3;
+  poly([P(du0, 0), P(du1, 0), P(du1, 56), P(du0, 56)], '#22305A');
+  poly([P(du0 + 0.05, 0), P(du1 - 0.05, 0), P(du1 - 0.05, 52), P(du0 + 0.05, 52)], '#7A5536');
+  poly([P(du0 + 0.12, 26), P(du1 - 0.12, 26), P(du1 - 0.12, 46), P(du0 + 0.12, 46)], s.open ? '#FFD9A0' : '#6E6070');
+  if (!s.open) { // 門上掛的「準備中」小牌
+    const [mx, my] = P((du0 + du1) / 2, 34);
+    ctx.fillStyle = '#F3E6CF'; rr(mx - 16, my - 8, 32, 16, 3); ctx.fill();
+    ctx.fillStyle = PAL.ink; ctx.font = `bold 9px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('準備中', mx, my + 1);
+  }
+  // 條紋遮陽棚
+  const n = Math.round(w * 3);
+  for (let i = 0; i < n; i++) {
+    const u0 = 0.05 + (w - 0.1) * i / n, u1 = 0.05 + (w - 0.1) * (i + 1) / n;
+    poly([P(u0, 84), P(u1, 84), P(u1, 76, 0.3), P(u0, 76, 0.3)], i % 2 ? '#FFF3E2' : s.awning);
+  }
+  for (let i = 0; i < n; i++) { const um = 0.05 + (w - 0.1) * (i + 0.5) / n, [x, y] = P(um, 76, 0.3); ctx.fillStyle = i % 2 ? '#FFF3E2' : s.awning; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI); ctx.fill(); }
+  // 招牌（字跟著牆面斜）
+  poly([P(0.5, 92), P(w - 0.5, 92), P(w - 0.5, 112), P(0.5, 112)], '#F3E6CF', '#B5862D', 2);
+  const [tx, ty] = P(w / 2, 102);
+  ctx.save(); ctx.translate(tx, ty); ctx.transform(1, -0.5, 0, 1, 0, 0);
+  ctx.fillStyle = PAL.ink; ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.name, 0, 1); ctx.restore();
+  if (s.open) { const [lx, ly] = P(w / 2, 118); glow(lx, ly, 40, 0.3); }
+}
+/** 櫥窗裡的東西 */
+const SHOP_WINDOW = {
+  salon(cx, cy, t) { // 浴缸裡的小白狗和泡泡
+    ctx.fillStyle = '#F7F2FF'; rr(cx - 46, cy + 6, 92, 26, 12); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(cx, cy - 6, 15, 0, 7); ctx.fill();
+    ctx.fillStyle = '#C99B6B'; ctx.beginPath(); ctx.ellipse(cx - 13, cy - 2, 5, 10, 0.3, 0, 7); ctx.ellipse(cx + 13, cy - 2, 5, 10, -0.3, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3A2A1E'; ctx.beginPath(); ctx.arc(cx - 5, cy - 8, 2, 0, 7); ctx.arc(cx + 5, cy - 8, 2, 0, 7); ctx.arc(cx, cy - 2, 2.4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    for (let i = 0; i < 9; i++) { const a = i * 0.7 + t, r = 5 + (i % 3) * 2; ctx.beginPath(); ctx.arc(cx - 40 + i * 10, cy + 6 - Math.abs(Math.sin(a)) * 10, r, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#C9A8F0'; rr(cx + 40, cy - 30, 26, 12, 5); ctx.fill(); ctx.fillRect(cx + 50, cy - 20, 6, 18);
+  },
+  flower(cx, cy) {
+    const cols = ['#ED93B1', '#FAC775', '#F0997B', '#C9A8F0', '#FFFFFF'];
+    for (let b = 0; b < 4; b++) {
+      const x = cx - 54 + b * 36, y = cy + 26;
+      ctx.fillStyle = '#5F6E9E'; rr(x - 13, y - 14, 26, 22, 4); ctx.fill();
+      for (let k = 0; k < 6; k++) { ctx.fillStyle = '#4C8A4A'; ctx.fillRect(x - 6 + k * 2.5, y - 30, 1.5, 18); ctx.fillStyle = cols[(b + k) % 5]; ctx.beginPath(); ctx.arc(x - 8 + k * 3.5, y - 32 - (k % 2) * 6, 6, 0, 7); ctx.fill(); }
+    }
+  },
+  cake(cx, cy) {
+    ctx.fillStyle = '#E9D6B4'; rr(cx - 70, cy + 22, 140, 8, 3); ctx.fill();
+    const cake = (x, s, c) => { ctx.fillStyle = '#FFF8EA'; ctx.beginPath(); ctx.ellipse(x, cy + 22, 26 * s, 6 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = c; rr(x - 22 * s, cy + 22 - 30 * s, 44 * s, 28 * s, 6 * s); ctx.fill(); ctx.fillStyle = '#FFFFFF'; rr(x - 22 * s, cy + 22 - 32 * s, 44 * s, 8 * s, 4 * s); ctx.fill(); ctx.fillStyle = '#E24B4A'; ctx.beginPath(); ctx.arc(x, cy + 22 - 36 * s, 4 * s, 0, 7); ctx.fill(); };
+    cake(cx - 42, 0.8, '#F4C0D1'); cake(cx, 1.1, '#F5D9A8'); cake(cx + 44, 0.8, '#B9D9C0');
+  },
+};
+/** 地上的零錢：發光、上下浮動 */
+function drawCoin(gx, gy, t, i) {
+  const [x, y] = iso(gx, gy), b = Math.sin(t * 3 + i) * 3;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y, 9, 4, 0, 0, 7); ctx.fill();
+  glow(x, y - 14 + b, 22, 0.45);
+  ctx.fillStyle = '#E8B04A'; ctx.beginPath(); ctx.arc(x, y - 14 + b, 9, 0, 7); ctx.fill();
+  ctx.fillStyle = '#FAD27A'; ctx.beginPath(); ctx.arc(x - 1, y - 15 + b, 6, 0, 7); ctx.fill();
+  ctx.fillStyle = '#B5862D'; ctx.font = `bold 9px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(tune.coin_value), x - 1, y - 15 + b);
+}
+/** 花店門口的花桶 */
+function drawBucket(gx, gy) {
+  const [x, y] = iso(gx, gy);
+  ctx.fillStyle = '#5F6E9E'; rr(x - 10, y - 18, 20, 18, 3); ctx.fill();
+  ['#ED93B1', '#FAC775', '#FFFFFF', '#F0997B'].forEach((c, k) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x - 7 + k * 5, y - 24 - (k % 2) * 5, 5, 0, 7); ctx.fill(); });
+}
+/** 商店街街口：兩根柱子和橫跨的布條 */
+function drawStreetBanner(gx) {
+  const a = iso(gx, -0.3), b = iso(gx, 4.7), H2 = 150;
+  ctx.strokeStyle = '#1A2244'; ctx.lineWidth = 5;
+  [a, b].forEach(p => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0], p[1] - H2); ctx.stroke(); });
+  const c = iso(gx, 1.0, H2 - 6), d = iso(gx, 3.4, H2 - 6);
+  poly([[c[0], c[1] - 22], [d[0], d[1] - 22], [d[0], d[1] + 8], [c[0], c[1] + 8]], '#F3E6CF', '#B5862D', 2);
+  ctx.strokeStyle = '#B5862D'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(a[0], a[1] - H2 + 4); ctx.lineTo(c[0], c[1] - 18); ctx.moveTo(b[0], b[1] - H2 + 4); ctx.lineTo(d[0], d[1] - 18); ctx.stroke();
+  const m = iso(gx, 2.2, H2 - 13);
+  ctx.save(); ctx.translate(m[0], m[1]); ctx.transform(1, 0.5, 0, 1, 0, 0);
+  ctx.fillStyle = PAL.ink; ctx.font = `bold 16px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('商　店　街', 0, 0); ctx.restore();
+  [a, b].forEach(p => { ctx.fillStyle = PAL.lamp; ctx.beginPath(); ctx.arc(p[0], p[1] - H2, 4, 0, 7); ctx.fill(); glow(p[0], p[1] - H2, 26, 0.4); });
+}
+
+// ---------------------------------------------------------------------------------------------
+// 寵物美容館的浴室（畫在美容館視窗裡的小畫布，900×460）
+const SALON_CAT = { x: 450, y: 404, s: 3.6, body: [443, 339, 62, 70], head: [464, 253, 48] };
+function drawSalon(S, t) {
+  ctx.fillStyle = '#FFF3E6'; ctx.fillRect(0, 0, 900, 460);
+  ctx.strokeStyle = 'rgba(200,170,130,0.35)'; ctx.lineWidth = 1;
+  for (let x = 0; x < 900; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 330); ctx.stroke(); }
+  for (let y = 0; y < 330; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(900, y); ctx.stroke(); }
+  ctx.fillStyle = '#E9D6B4'; ctx.fillRect(0, 330, 900, 130);
+  // 層架上的瓶瓶罐罐、鏡子
+  ctx.fillStyle = PAL.woodD; ctx.fillRect(60, 150, 170, 8);
+  [['#9FE1CB', 74], ['#F4C0D1', 112], ['#FAC775', 150], ['#C9A8F0', 188]].forEach(([c, x], i) => { ctx.fillStyle = c; rr(x, 104 + (i % 2) * 10, 26, 46 - (i % 2) * 10, 6); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x + 6, 120 + (i % 2) * 10, 14, 8); });
+  ctx.fillStyle = '#DCE7F2'; rr(690, 70, 140, 170, 70); ctx.fill(); ctx.strokeStyle = '#E8C27A'; ctx.lineWidth = 6; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(722, 110); ctx.lineTo(742, 96); ctx.stroke();
+  // 浴缸後緣
+  ctx.fillStyle = '#C9D6E3'; ctx.beginPath(); ctx.ellipse(450, 384, 196, 34, 0, 0, 7); ctx.fill();
+  // 貓（甩水時左右晃）
+  const sh = S.shake > 0 && !S.reduce ? Math.sin(t * 60) * 10 * S.shake : 0;
+  ctx.save(); ctx.translate(sh, 0);
+  drawCat(SALON_CAT.x, SALON_CAT.y, SALON_CAT.s, 1, t, true);
+  const [bx, by, brx, bry] = SALON_CAT.body, [hx, hy, hr] = SALON_CAT.head;
+  if (S.fluff > 0) { // 吹蓬的毛
+    const n = Math.round(18 * S.fluff);
+    ctx.fillStyle = PAL.cat;
+    for (let i = 0; i < n; i++) { const a = -0.4 + i * 0.36; ctx.beginPath(); ctx.arc(bx + Math.cos(a) * brx, by + Math.sin(a) * bry * 0.9, 10, 0, 7); ctx.fill(); }
+    for (let i = 0; i < Math.round(8 * S.fluff); i++) { const a = -2.9 + i * 0.32; ctx.beginPath(); ctx.arc(hx + Math.cos(a) * hr * 0.95, hy + Math.sin(a) * hr * 0.95, 8, 0, 7); ctx.fill(); }
+  }
+  if (S.wet > 0) { // 濕答答：顏色變深、往下滴水
+    ctx.fillStyle = `rgba(70,95,140,${0.32 * S.wet})`;
+    ctx.beginPath(); ctx.ellipse(bx, by, brx - 4, bry - 4, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(hx, hy, hr - 6, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(133,183,235,${0.8 * S.wet})`;
+    for (let i = 0; i < 6; i++) { const k = ((t * 0.9 + i * 0.37) % 1), x = bx - 40 + i * 16; ctx.beginPath(); ctx.ellipse(x, by + 30 + k * 40, 3, 5, 0, 0, 7); ctx.fill(); }
+  }
+  ctx.restore();
+  // 泡泡
+  for (const b of S.bubbles) {
+    const r = b.r * (b.pop ? 1 + b.pop : 1), a = b.pop ? 1 - b.pop : 1;
+    const bob = S.reduce ? 0 : Math.sin(t * 2 + b.r) * 1.5;
+    ctx.fillStyle = `rgba(255,255,255,${0.92 * a})`; ctx.beginPath(); ctx.arc(b.x, b.y + bob, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(160,190,230,${0.7 * a})`; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.beginPath(); ctx.arc(b.x - r * 0.35, b.y + bob - r * 0.35, r * 0.25, 0, 7); ctx.fill();
+  }
+  // 浴缸前面
+  ctx.fillStyle = '#F7FBFF'; rr(254, 384, 392, 70, 30); ctx.fill(); ctx.strokeStyle = '#B9C4CC'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#B9C4CC'; ctx.fillRect(300, 452, 14, 8); ctx.fillRect(586, 452, 14, 8);
+  if (S.step === 1 || S.step === 2) { ctx.fillStyle = 'rgba(160,200,240,0.55)'; rr(262, 388, 376, 10, 5); ctx.fill(); }
+  // 飄起來的愛心與音符
+  for (const f of S.fx) {
+    ctx.globalAlpha = 1 - f.k;
+    if (f.kind === 'heart') { const x = f.x, y = f.y - f.k * 50; ctx.fillStyle = '#E8786E'; ctx.beginPath(); ctx.arc(x - 5, y, 6, 0, 7); ctx.arc(x + 5, y, 6, 0, 7); ctx.fill(); poly([[x - 11, y + 2], [x + 11, y + 2], [x, y + 14]], '#E8786E'); }
+    else { const x = f.x + f.k * 20, y = f.y - f.k * 40; ctx.fillStyle = '#85B7EB'; ctx.beginPath(); ctx.ellipse(x, y, 4, 6, 0, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  // 手上的工具
+  if (S.px != null && S.tool) {
+    const x = S.px, y = S.py;
+    if (S.tool === 'brush') {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-0.5);
+      ctx.fillStyle = '#C99B6B'; rr(-6, 6, 12, 40, 5); ctx.fill();
+      ctx.fillStyle = '#F2C230'; rr(-20, -14, 40, 22, 8); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; for (let i = 0; i < 6; i++) ctx.fillRect(-17 + i * 6.5, -22, 3, 9);
+      ctx.restore();
+    } else if (S.tool === 'shower') {
+      ctx.strokeStyle = '#9AA6AE'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(x + 30, y - 56); ctx.quadraticCurveTo(x + 70, y - 90, x + 120, y - 60); ctx.stroke();
+      ctx.fillStyle = '#CFD8DE'; ctx.beginPath(); ctx.ellipse(x, y - 50, 30, 12, -0.2, 0, 7); ctx.fill();
+      if (S.down) { ctx.strokeStyle = 'rgba(133,183,235,0.8)'; ctx.lineWidth = 2; for (let i = 0; i < 9; i++) { const k = (t * 3 + i * 0.13) % 1, dx = -24 + i * 6; ctx.beginPath(); ctx.moveTo(x + dx, y - 40 + k * 60); ctx.lineTo(x + dx * 1.2, y - 30 + k * 60); ctx.stroke(); } }
+    } else if (S.tool === 'dryer') {
+      ctx.save(); ctx.translate(x, y);
+      ctx.fillStyle = '#C9A8F0'; rr(-70, -60, 60, 34, 12); ctx.fill(); ctx.fillStyle = '#9B7FD0'; rr(-46, -28, 14, 40, 5); ctx.fill();
+      ctx.fillStyle = '#7F67B8'; ctx.beginPath(); ctx.ellipse(-12, -43, 6, 15, 0, 0, 7); ctx.fill();
+      if (S.down) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const k = (t * 2.5 + i * 0.33) % 1; ctx.beginPath(); ctx.moveTo(-4 + k * 50, -50 + i * 7); ctx.quadraticCurveTo(10 + k * 50, -55 + i * 7, 24 + k * 50, -48 + i * 7); ctx.stroke(); } }
+      ctx.restore();
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 房間：每個劇情一組可點物件（HOTSPOT_SETS）和一個畫法（ROOM_DRAW）；劇情 1、2 在 rooms-draw.js
 const ROOM = { floorY: 600, wallTop: 70, wallBot: 540 };
-/** 房間的可點物件（邏輯座標的方框） */
-const HOTSPOTS = [
+const HOTSPOT_SETS = {}, ROOM_DRAW = {}, ROOM_OVERLAY = {};
+/** 劇情 3（側面剖開的餐桌）的可點物件（邏輯座標的方框）。walk＝阿澄走到哪裡調查；frag＝散落的碎片；money＝藏錢 */
+HOTSPOT_SETS.story3 = [
   { id: 'door', x: 70, y: 300, w: 100, h: 240, walk: 150 },
   { id: 'window', x: 220, y: 130, w: 160, h: 170, walk: 300 },
   { id: 'frag_sill', x: 330, y: 296, w: 34, h: 22, walk: 340, frag: true },
@@ -394,36 +618,44 @@ const HOTSPOTS = [
   { id: 'frame', x: 1025, y: 100, w: 76, h: 92, walk: 1065 },
   { id: 'dadchair', x: 885, y: 380, w: 70, h: 160, walk: 860, chair: true },
   { id: 'report', x: 1170, y: 270, w: 52, h: 62, walk: 1120 },
+  // 藏錢的地方（story3.js 的 money）：放最後，點擊時優先
+  { id: 'money_chair', x: 902, y: 586, w: 36, h: 24, walk: 880, money: true },
+  { id: 'money_drawer', x: 1010, y: 460, w: 115, h: 62, walk: 1060, money: true },
 ];
+/** 目前劇情的物件（game.js 的 setStory 切換） */
+let HOTSPOTS = HOTSPOT_SETS.story3;
 /** 爸爸的椅子目前在哪（可以拖到櫃子前面） */
 function chairX(R) { return R.chairDrag != null ? R.chairDrag : R.chairMoved ? 1068 : 920; }
 
-function drawRoom(R, t) {
-  // 房子外的夜色與剖面的厚牆
+/** 房間：先畫這個劇情自己的東西，再畫共用的阿澄、貓、暗角、外框和光圈 */
+function drawRoom(R, t) { ROOM_DRAW[SID](R, t); drawRoomCommon(R, t); }
+/** 剖面房間的外殼：夜色、厚牆、壁紙、護牆板、地板。col 可換牆和地板的顏色 */
+function roomShell(col = {}) {
   ctx.fillStyle = PAL.night; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#5B4636'; ctx.fillRect(20, 50, 1240, 20); ctx.fillRect(20, 50, 20, 640); ctx.fillRect(1240, 50, 20, 640); ctx.fillRect(20, 670, 1240, 20);
-  // 牆、護牆板、地板
-  ctx.fillStyle = PAL.cream; ctx.fillRect(40, 70, 1200, 470);
-  ctx.fillStyle = 'rgba(200,170,120,0.12)';
+  ctx.fillStyle = col.wall || PAL.cream; ctx.fillRect(40, 70, 1200, 470);
+  ctx.fillStyle = col.stripe || 'rgba(200,170,120,0.12)';
   for (let x = 40; x < 1240; x += 36) ctx.fillRect(x, 70, 14, 470); // 壁紙直紋
-  ctx.fillStyle = PAL.creamD; ctx.fillRect(40, 420, 1200, 120);
-  ctx.fillStyle = '#D9C29C'; ctx.fillRect(40, 416, 1200, 6);
-  ctx.fillStyle = PAL.wood; ctx.fillRect(40, 540, 1200, 130);
+  ctx.fillStyle = col.wainscot || PAL.creamD; ctx.fillRect(40, 420, 1200, 120);
+  ctx.fillStyle = col.rail || '#D9C29C'; ctx.fillRect(40, 416, 1200, 6);
+  ctx.fillStyle = col.floor || PAL.wood; ctx.fillRect(40, 540, 1200, 130);
   ctx.strokeStyle = 'rgba(110,82,56,0.35)'; ctx.lineWidth = 2;
   for (let y = 560; y < 670; y += 26) { ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(1240, y); ctx.stroke(); }
   for (let i = 0; i < 30; i++) { const x = 40 + ((i * 173) % 1200), y = 540 + (i % 4) * 26; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 26); ctx.stroke(); }
-  ctx.fillStyle = '#B38655'; ctx.fillRect(40, 536, 1200, 6);
-  // 吊燈
-  ctx.strokeStyle = '#5B4636'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(700, 70); ctx.lineTo(700, 150); ctx.stroke();
-  poly([[660, 180], [740, 180], [722, 150], [678, 150]], '#E8C27A', '#B38655', 2);
-  glow(700, 200, 260, 0.22 * (R.lampOn ? 1 : 0.5));
-
-  // 門
+  ctx.fillStyle = col.edge || '#B38655'; ctx.fillRect(40, 536, 1200, 6);
+}
+/** 吊燈 */
+function roomLamp(x, on = true) {
+  ctx.strokeStyle = '#5B4636'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, 70); ctx.lineTo(x, 150); ctx.stroke();
+  poly([[x - 40, 180], [x + 40, 180], [x + 22, 150], [x - 22, 150]], '#E8C27A', '#B38655', 2);
+  glow(x, 200, 260, 0.22 * (on ? 1 : 0.5));
+}
+/** 左邊的門（鎖上時出現發光的鎖） */
+function roomDoor(R, t) {
   ctx.fillStyle = '#8C6A4A'; ctx.fillRect(64, 294, 112, 246);
   ctx.fillStyle = R.doorReady ? '#B07E50' : '#A07650'; ctx.fillRect(72, 302, 96, 238);
   ctx.strokeStyle = '#7A5A3C'; ctx.lineWidth = 2; ctx.strokeRect(84, 318, 72, 90); ctx.strokeRect(84, 424, 72, 100);
   ctx.fillStyle = '#E8C27A'; ctx.beginPath(); ctx.arc(152, 430, 6, 0, 7); ctx.fill();
-  // 鎖（鎖上時才出現）
   if (R.locked) {
     const lx = 120, ly = 380 + (R.lockShake || 0);
     const ready = R.doorReady, pulse = ready ? 0.5 + 0.5 * Math.sin(t * 4) : 0;
@@ -433,13 +665,34 @@ function drawRoom(R, t) {
     ctx.fillStyle = ready ? '#FFD27A' : '#6E6878'; rr(lx - 22, ly - 4, 44, 36, 6); ctx.fill();
     ctx.fillStyle = ready ? '#8A5A1E' : '#3E3A46'; ctx.beginPath(); ctx.arc(lx, ly + 10, 5, 0, 7); ctx.fill(); ctx.fillRect(lx - 2, ly + 12, 4, 10);
   }
-  // 窗戶與窗外的城市
-  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(220, 130, 160, 170);
-  ctx.fillStyle = '#1F2B52'; ctx.fillRect(230, 140, 140, 150);
-  for (let i = 0; i < 6; i++) { ctx.fillStyle = '#2C3A6B'; ctx.fillRect(234 + i * 23, 210 - (i * 17) % 50, 20, 100); }
-  for (let i = 0; i < 14; i++) { ctx.fillStyle = (i % 5 === 0) ? '#FFD27A' : '#44558A'; ctx.fillRect(238 + (i * 37) % 128, 220 + (i * 23) % 60, 5, 6); }
-  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(296, 140, 8, 150); ctx.fillRect(230, 212, 140, 6);
-  ctx.fillStyle = '#E9DCC4'; ctx.fillRect(212, 298, 176, 12); // 窗台
+}
+/** 窗戶與窗外的城市（x,y 是窗框左上角） */
+function roomWindow(x = 220, y = 130) {
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, 160, 170);
+  ctx.fillStyle = '#1F2B52'; ctx.fillRect(x + 10, y + 10, 140, 150);
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = '#2C3A6B'; ctx.fillRect(x + 14 + i * 23, y + 80 - (i * 17) % 50, 20, 90); }
+  for (let i = 0; i < 14; i++) { ctx.fillStyle = (i % 5 === 0) ? '#FFD27A' : '#44558A'; ctx.fillRect(x + 18 + (i * 37) % 128, y + 90 + (i * 23) % 60, 5, 6); }
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x + 76, y + 10, 8, 150); ctx.fillRect(x + 10, y + 82, 140, 6);
+  ctx.fillStyle = '#E9DCC4'; ctx.fillRect(x - 8, y + 168, 176, 12); // 窗台
+}
+/** 封印點的微光（還沒用傾聽之鏡照過時） */
+function sealGlow(R, t, x, y, w, h) {
+  if (R.sealOpen) return;
+  const p = 0.5 + 0.5 * Math.sin(t * 2.4);
+  ctx.strokeStyle = `rgba(150,170,255,${0.35 + 0.35 * p})`; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+  ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
+  if (R.hasMirror) glow(x + w / 2, y + h / 2, 60, 0.18 + 0.15 * p, '160,180,255');
+}
+/** 地上一枚會閃的硬幣 */
+function floorCoin(x, y, t) {
+  const tw = 0.5 + 0.5 * Math.sin(t * 3);
+  ctx.fillStyle = '#B5862D'; ctx.beginPath(); ctx.ellipse(x, y + 2, 11, 5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#E8B04A'; ctx.beginPath(); ctx.ellipse(x, y, 11, 5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = `rgba(255,255,255,${0.4 + 0.5 * tw})`; ctx.fillRect(x + 4, y - 3, 3, 2);
+}
+
+ROOM_DRAW.story3 = function (R, t) {
+  roomShell(); roomLamp(700, R.lampOn); roomDoor(R, t); roomWindow(220, 130);
   ctx.fillStyle = '#C46A5A'; rr(236, 270, 22, 28, 4); ctx.fill(); ctx.fillStyle = '#5E8C4E'; ctx.beginPath(); ctx.arc(247, 264, 10, 0, 7); ctx.fill();
 
   // 照片牆
@@ -497,14 +750,9 @@ function drawRoom(R, t) {
   ctx.fillStyle = PAL.milk; ctx.fillRect(-25, -30, 50, 62);
   ctx.fillStyle = '#C9C2B0'; for (let i = 0; i < 6; i++) ctx.fillRect(-19, -20 + i * 9, 30, 3);
   ctx.fillStyle = '#E8564A'; ctx.beginPath(); ctx.arc(0, -30, 5, 0, 7); ctx.fill();
-  if (R.reportOpen) { ctx.fillStyle = '#6E6878'; ctx.font = `italic 11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('不錯', 14, 12); }
+  if (R.sealOpen) { ctx.fillStyle = '#6E6878'; ctx.font = `italic 11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('不錯', 14, 12); }
   ctx.restore();
-  if (!R.reportOpen) { // 封印的微光
-    const p = 0.5 + 0.5 * Math.sin(t * 2.4);
-    ctx.strokeStyle = `rgba(150,170,255,${0.35 + 0.35 * p})`; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
-    ctx.strokeRect(1166, 264, 60, 72); ctx.setLineDash([]);
-    if (R.hasMirror) glow(1196, 300, 60, 0.18 + 0.15 * p, '160,180,255');
-  }
+  sealGlow(R, t, 1166, 264, 60, 72);
 
   // 垃圾桶（翻倒前看不到裡面的東西）
   ctx.save(); ctx.translate(993, 540); ctx.rotate(-(R.trashTip || 0) * 1.25);
@@ -550,8 +798,12 @@ function drawRoom(R, t) {
     ctx.restore();
   }
 
-  // 角色
+  // 爸爸的椅子搬走後，原本擋住的地方露出一枚硬幣
+  if (R.chairMoved && !R.moneyGot.s3_chair) floorCoin(920, 596, t);
   if (R.dadAlpha > 0) drawDad(930, 604, 1, -1, R.dadFace, true, R.dadAlpha);
+};
+/** 所有房間共用：阿澄、貓、暗角、滑過的外框、點擊光圈 */
+function drawRoomCommon(R, t) {
   drawHero(R.hero.x, ROOM.floorY + 6 - (R.heroLift || 0), 1, R.hero.dir, R.hero.moving ? R.hero.walk : 0, R.heroFace);
   drawCat(R.cat.x, ROOM.floorY + 10, 0.9, R.cat.dir, t, !R.cat.moving, R.cat.walk);
 
@@ -559,6 +811,7 @@ function drawRoom(R, t) {
   const vg = ctx.createRadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 800);
   vg.addColorStop(0, 'rgba(20,20,40,0)'); vg.addColorStop(1, `rgba(20,20,40,${R.locked ? 0.35 : 0.15})`);
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  if (ROOM_OVERLAY[SID]) ROOM_OVERLAY[SID](R, t); // 例如劇情 1 關燈後的黑暗
   // 選取中的物件外框
   if (R.hover) {
     const h = HOTSPOTS.find(o => o.id === R.hover);
@@ -585,7 +838,7 @@ function drawPhotoWall(R, t) {
     ctx.save(); ctx.translate(x + 22, y + 30); ctx.rotate(rot);
     ctx.strokeStyle = '#8C6A4A'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, -46); ctx.stroke();
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-24, -30, 48, 60);
-    const src = window.STORY3 && STORY3.puzzles.timeline[order].img, im = src && photoImg(src);
+    const src = STORY3.puzzles.timeline[order].img, im = src && photoImg(src);
     if (im && im.complete && im.naturalWidth) { const r = Math.max(42 / im.naturalWidth, 46 / im.naturalHeight), iw = im.naturalWidth * r, ih = im.naturalHeight * r; ctx.save(); ctx.beginPath(); ctx.rect(-21, -27, 42, 46); ctx.clip(); ctx.drawImage(im, -iw / 2, -4 - ih / 2, iw, ih); ctx.restore(); }
     else drawTimelinePhoto(0, -4, 0.42, order);
     ctx.restore();
@@ -672,11 +925,29 @@ function drawConfront(C, R, t) {
   const closed = C.max - C.open;
   ctx.fillStyle = `rgba(12,14,36,${0.25 + closed * tune.mood_dim_per_close})`; ctx.fillRect(0, 0, W, H);
   glow(820, 360, 420, 0.06 * C.open);
-  // 人物（放大）
+  // 人物（放大）。劇情 2 的爸爸在筆電視訊裡
   drawHero(360, 560, 1.55, 1, 0, C.heroFace);
-  drawDad(840, 560, 1.6, -1, C.dadFace, false);
+  if (ST.confrontStyle === 'video') drawVideoDad(840, 372, C.dadFace, t);
+  else drawDad(840, 560, 1.6, -1, C.dadFace, false);
   drawCat(262, 560, 1, 1, t, true);
   drawHeartDoor(1060, 300, C.open, C.max, t, C.pulse);
+}
+
+/** 對質時放大的筆電：螢幕裡是視訊中的爸爸 */
+function drawVideoDad(cx, cy, face, t) {
+  const w = 360, h = 230;
+  ctx.fillStyle = '#3A3F4E'; rr(cx - w / 2 - 14, cy - h / 2 - 14, w + 28, h + 28, 14); ctx.fill();
+  ctx.fillStyle = '#2B3A5E'; ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+  ctx.save(); ctx.beginPath(); ctx.rect(cx - w / 2, cy - h / 2, w, h); ctx.clip();
+  ctx.fillStyle = '#E9DCC4'; ctx.fillRect(cx - w / 2, cy - h / 2, w, h); // 爸爸那邊的客廳
+  ctx.fillStyle = '#C9B48E'; ctx.fillRect(cx - w / 2, cy + 40, w, 80);
+  ctx.fillStyle = '#8C6A4A'; ctx.fillRect(cx + 90, cy - 90, 60, 80); ctx.fillStyle = '#BCD9EE'; ctx.fillRect(cx + 96, cy - 84, 48, 60);
+  drawDad(cx, cy + 300, 1.9, -1, face, false);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(cx - w / 2, cy - h / 2, w, 30);
+  ctx.fillStyle = '#E8564A'; ctx.beginPath(); ctx.arc(cx - w / 2 + 18, cy - h / 2 + 15, 5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#FFFBF2'; ctx.font = `14px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('視訊通話中', cx - w / 2 + 30, cy - h / 2 + 15);
+  ctx.fillStyle = '#4A5062'; poly([[cx - w / 2 - 40, cy + h / 2 + 14], [cx + w / 2 + 40, cy + h / 2 + 14], [cx + w / 2 + 60, cy + h / 2 + 34], [cx - w / 2 - 60, cy + h / 2 + 34]], '#4A5062');
 }
 
 // ---------------------------------------------------------------------------------------------

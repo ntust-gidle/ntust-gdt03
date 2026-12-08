@@ -29,4 +29,27 @@ window.CONFIG = {
   skill_uses: { value: 1, min: 0, max: 3, step: 1 },         // 傾聽之鏡 uses per confrontation
   confront_zoom: { value: 1.18, min: 1, max: 1.5, step: 0.01 }, // camera push-in during the confrontation
   mood_dim_per_close: { value: 0.12, min: 0, max: 0.3, step: 0.01 }, // background darkening per closed segment
+
+  // ---- 金錢（和解謎分開；不和對質的選擇掛勾）----
+  coin_value: { value: 10, min: 1, max: 50, step: 1 },        // 元 per coin found on the street
+  coins_per_day: { value: 3, min: 0, max: 8, step: 1 },       // street coins per calendar day (same spots all day)
+  coin_reach: { value: 0.55, min: 0.2, max: 1.5, step: 0.05 }, // tiles from a coin to pick it up
+
+  // ---- 寵物美容館 ----
+  wash_price: { value: 20, min: 0, max: 200, step: 5 },       // 元 for one bath + dry
+  price_bow: { value: 30, min: 0, max: 300, step: 5 },        // 紅領結
+  price_scarf: { value: 40, min: 0, max: 300, step: 5 },      // 格紋圍巾
+  price_hat: { value: 50, min: 0, max: 300, step: 5 },        // 小黃帽
+  price_flower: { value: 60, min: 0, max: 300, step: 5 },     // 小花圈
+  scrub_bubbles: { value: 34, min: 8, max: 80, step: 1 },     // bubbles needed to finish scrubbing
+  rinse_radius: { value: 58, min: 20, max: 120, step: 2 },    // px the shower washes away around the pointer
+  dry_rate: { value: 0.0016, min: 0.0004, max: 0.006, step: 0.0001 }, // wetness removed per px of dryer movement over the cat
+  light_radius: { value: 125, min: 60, max: 260, step: 5 },   // 劇情 1：手機手電筒照亮的半徑（px）
+  dark_alpha: { value: 0.9, min: 0.5, max: 0.98, step: 0.02 }, // 劇情 1：關燈後房間有多暗
+  press_reveal: { value: 0.8, min: 0.3, max: 1, step: 0.05 },  // 劇情 1：壓痕要多清楚才算讀到這一行
+  fortune_price: { value: 10, min: 0, max: 100, step: 5 },   // 小廟：抽一支籤的香油錢（元）
+  shake_needed: { value: 1400, min: 200, max: 5000, step: 100 }, // 小廟：搖多少 px 才跳出一支籤（再搖一次時減半）
+  jiao_max_fail: { value: 2, min: 0, max: 5, step: 1 },       // 小廟：最多擲幾次不是聖筊，之後一定是聖筊
+  knot_turns: { value: 2, min: 1, max: 5, step: 0.5 },        // 小廟：綁籤要繞幾圈
+  cam_frame: { value: 96, min: 50, max: 160, step: 2 },       // 劇情 2：對質時鏡頭框的寬（全景圖上的 px）
 };

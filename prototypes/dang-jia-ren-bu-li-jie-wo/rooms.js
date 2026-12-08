@@ -287,3 +287,164 @@ function openAlbum2() {
   m.querySelector('#aNext').onclick = () => { page = Math.min(A.pages.length - 1, page + 1); SFX.page(); show(); };
   show();
 }
+
+// ---------------------------------------------------------------------------------------------
+// 劇情 4：週末回家的房間（平常沒人住，被當成儲藏室）。
+// 翻紙箱找到職缺單 → 把打工和讀書排進一週課表（排班表）；姊姊的語音被來電打斷，要拖進度條回去聽完。
+ROOM_LOGIC.story4 = {
+  init(R, solved) {
+    Object.assign(R, { flyerFound: solved, planDone: solved, voiceDone: solved });
+  },
+  interact(id, h, R, L) {
+    switch (id) {
+      case 'boxes': R.flyerFound ? catSay(L.boxesDone, 2) : openBoxes4(); return;
+      case 'schedule':
+        if (R.planDone) showClue('plan');
+        else if (!R.flyerFound) { catSay(ST.puzzles.schedule.noFlyer, 4); SFX.wrong(); }
+        else openSchedule4();
+        return;
+      case 'phone': openVoice4(); return;
+    }
+    return false;
+  },
+  combine() { return false; },
+  objective(R) {
+    if (!R.flyerFound) return 'box';
+    if (!R.planDone) return 'plan';
+    if (!R.voiceDone) return 'voice';
+    return 'door';
+  },
+};
+/** 劇情 4：翻紙箱。按住東西拖開，職缺單壓在最底下；露出來之後點它 */
+function openBoxes4() {
+  const P = ST.puzzles.boxes, R = state.room, CW = 640, CH = 380, F = { x: 215, y: 135, w: 214, h: 110 };
+  const m = openModal(`<h2>${P.title}</h2><p class="sub">${P.sub}</p><canvas id="bxCan" width="${CW}" height="${CH}" style="width:${CW}px;height:${CH}px;display:block;margin:8px auto;border-radius:10px;touch-action:none;cursor:grab"></canvas><p class="sub" id="bxMsg" style="text-align:center;min-height:24px"></p>`, { style: 'width:700px' });
+  const cv = m.querySelector('#bxCan'), c2 = cv.getContext('2d');
+  const spots = [[200, 120], [330, 150], [300, 210], [250, 170], [340, 110]]; // 一開始都疊在職缺單上
+  const things = P.things.map((o, i) => Object.assign({ x: spots[i][0], y: spots[i][1], rot: (i % 2 ? 0.12 : -0.1) * (i + 1) / 2 }, o));
+  let drag = null, off = [0, 0], open = false, done = false;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / VIEW.s, (e.clientY - r.top) / VIEW.s]; };
+  const hit = (o, x, y) => x > o.x - o.w / 2 && x < o.x + o.w / 2 && y > o.y - o.h / 2 && y < o.y + o.h / 2;
+  const cover = () => things.reduce((a, o) => a + Math.max(0, Math.min(o.x + o.w / 2, F.x + F.w) - Math.max(o.x - o.w / 2, F.x)) * Math.max(0, Math.min(o.y + o.h / 2, F.y + F.h) - Math.max(o.y - o.h / 2, F.y)), 0) / (F.w * F.h);
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); const [x, y] = pos(e);
+    for (let i = things.length - 1; i >= 0; i--) if (hit(things[i], x, y)) { drag = things[i]; things.splice(i, 1); things.push(drag); off = [x - drag.x, y - drag.y]; cv.setPointerCapture(e.pointerId); SFX.page(); m.querySelector('#bxMsg').textContent = drag.name; return; }
+    if (open && !done && x > F.x && x < F.x + F.w && y > F.y && y < F.y + F.h) {
+      done = true; R.flyerFound = true; SFX.chime(); m.querySelector('#bxMsg').innerHTML = `<span style="color:#26304F">${P.done}</span>`;
+      setTimeout(() => { closeModal(m); giveClue('flyer', 340, 420); }, 2200);
+    }
+  });
+  cv.addEventListener('pointermove', e => { if (!drag) return; const [x, y] = pos(e); drag.x = Math.min(Math.max(x - off[0], 20), CW - 20); drag.y = Math.min(Math.max(y - off[1], 20), CH - 20); });
+  cv.addEventListener('pointerup', () => { drag = null; if (!open && cover() < 0.12) { open = true; SFX.snap(); m.querySelector('#bxMsg').textContent = '底下壓著一張紙……點它看看。'; } });
+  (function frame() {
+    if (!m.parentNode) return;
+    withCtx(c2, () => {
+      c2.fillStyle = '#8C6A4A'; c2.fillRect(0, 0, CW, CH); c2.fillStyle = '#B5864F'; c2.fillRect(30, 24, CW - 60, CH - 48); c2.fillStyle = '#A27744'; c2.fillRect(30, 24, CW - 60, 14);
+      // 職缺單
+      c2.save(); c2.translate(F.x + F.w / 2, F.y + F.h / 2); c2.rotate(0.04);
+      if (open && !done) glow(0, 0, 130, 0.35 + 0.15 * Math.sin(performance.now() / 200));
+      c2.fillStyle = '#FFFBF2'; c2.fillRect(-F.w / 2, -F.h / 2, F.w, F.h); c2.fillStyle = '#6FB7A8'; c2.fillRect(-F.w / 2, -F.h / 2, F.w, 26);
+      c2.fillStyle = '#FFFFFF'; c2.font = `bold 15px ${FONT}`; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(P.flyer, 0, -F.h / 2 + 13);
+      c2.fillStyle = PAL.ink; c2.font = `13px ${FONT}`; c2.fillText(P.flyerSub, 0, 4);
+      c2.strokeStyle = '#E8564A'; c2.lineWidth = 2.5; c2.beginPath(); c2.ellipse(0, 4, 100, 16, 0, 0, 7); c2.stroke();
+      c2.restore();
+      for (const o of things) {
+        c2.save(); c2.translate(o.x, o.y); c2.rotate(o.rot);
+        c2.fillStyle = 'rgba(0,0,0,0.2)'; if (o.round) { c2.beginPath(); c2.ellipse(4, 6, o.w / 2, o.h / 2, 0, 0, 7); c2.fill(); } else c2.fillRect(-o.w / 2 + 4, -o.h / 2 + 6, o.w, o.h);
+        c2.fillStyle = o.color; if (o.round) { c2.beginPath(); c2.ellipse(0, 0, o.w / 2, o.h / 2, 0, 0, 7); c2.fill(); } else { c2.beginPath(); c2.roundRect(-o.w / 2, -o.h / 2, o.w, o.h, 8); c2.fill(); }
+        c2.fillStyle = 'rgba(255,255,255,0.85)'; c2.font = `bold 13px ${FONT}`; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(o.name, 0, 0);
+        c2.restore();
+      }
+    });
+    requestAnimationFrame(frame);
+  })();
+}
+/** 劇情 4：排班表。把打工（短班 2、長班 1）和讀書 2 次排進一週課表的空格 */
+function openSchedule4() {
+  const P = ST.puzzles.schedule, R = state.room, place = {}; // place[pieceId] = [day, period]
+  const m = openModal(`<h2>${P.title}</h2><p class="sub">${P.sub}</p>
+    <div class="sched"><div class="sgrid" id="sgGrid"></div><div class="sside"><div class="stray" id="sgTray"></div><ul class="srules">${P.rules.map(r => `<li>${r}</li>`).join('')}</ul></div></div>
+    <p class="sub" id="sgMsg" style="min-height:24px"></p><div class="row"><button class="btn warm" id="sgOk">排好了</button></div>`, { style: 'width:900px' });
+  const grid = m.querySelector('#sgGrid'), tray = m.querySelector('#sgTray'), msg = t => { m.querySelector('#sgMsg').innerHTML = t; };
+  const occ = () => { const o = {}; for (const id in place) { const pc = P.pieces.find(p => p.id === id), [d, q] = place[id]; for (let k = 0; k < pc.size; k++) o[d + ',' + (q + k)] = pc; } return o; };
+  function render() {
+    const o = occ();
+    grid.innerHTML = '<div></div>' + P.days.map(d => `<div class="sh">${d}</div>`).join('') + P.periods.map((pn, q) => `<div class="sh">${pn}</div>` + P.days.map((_, d) => {
+      const busy = P.busy[d][q], pc = o[d + ',' + q];
+      return `<div class="sc ${busy ? 'busy' : ''} ${pc ? 'on ' + pc.kind : ''}" data-d="${d}" data-q="${q}" data-drop="1">${busy || (pc ? pc.name : '')}</div>`;
+    }).join('')).join('');
+    tray.innerHTML = P.pieces.filter(p => !place[p.id]).map(p => `<div class="spc ${p.kind} s${p.size}" data-p="${p.id}">${p.name}${p.size > 1 ? '<small>（連兩格）</small>' : ''}</div>`).join('') || '<span class="sub">都排進去了。</span>';
+    tray.querySelectorAll('.spc').forEach(el => makeDraggable(el, {
+      onClick() { SFX.click(); msg('拖到課表上的空格放下。'); },
+      onDrop(x, y, ev) {
+        const cell = [...grid.querySelectorAll('.sc')].find(c => overEl(c, ev)); if (!cell) return;
+        const pc = P.pieces.find(p => p.id === el.dataset.p), d = +cell.dataset.d, q = +cell.dataset.q, o2 = occ();
+        for (let k = 0; k < pc.size; k++) {
+          if (q + k >= P.periods.length) { msg(P.rules[3]); SFX.wrong(); shakeEl(cell); return; }
+          if (P.busy[d][q + k] || o2[d + ',' + (q + k)]) { msg(pc.size > 1 && k ? P.rules[3] : P.rules[0]); SFX.wrong(); shakeEl(cell); return; }
+        }
+        place[pc.id] = [d, q]; SFX.snap(); msg(''); render();
+      },
+    }));
+    grid.querySelectorAll('.sc.on').forEach(c => c.onclick = () => { const id = Object.keys(place).find(k => { const pc = P.pieces.find(p => p.id === k), [d, q] = place[k]; return d === +c.dataset.d && +c.dataset.q >= q && +c.dataset.q < q + pc.size; }); if (id) { delete place[id]; SFX.click(); render(); } });
+  }
+  m.querySelector('#sgOk').onclick = () => {
+    if (P.pieces.some(p => !place[p.id])) { msg(P.notAll); SFX.wrong(); return; }
+    // 讀書：要在有小考那天的前一天晚上
+    const studyOk = P.pieces.filter(p => p.kind === 'study').every(p => { const [d, q] = place[p.id]; return q === 2 && d + 1 < 7 && P.busy[d + 1][0].includes('小考'); });
+    if (!studyOk) { msg(P.ruleStudy); SFX.wrong(); return; }
+    const perDay = {}; for (const p of P.pieces.filter(x => x.kind === 'work')) { const d = place[p.id][0]; perDay[d] = (perDay[d] || 0) + 1; }
+    if (Object.values(perDay).some(n => n > 1)) { msg(P.ruleDay); SFX.wrong(); return; }
+    R.planDone = true; SFX.chime(); msg(`<span style="color:#26304F">${P.done}</span>`); m.querySelector('#sgOk').disabled = true;
+    setTimeout(() => { closeModal(m); giveClue('plan', 650, 420); }, 2000);
+  };
+  render();
+}
+/** 劇情 4：姊姊的語音訊息。第一次播到一半被來電打斷、跳過中間那段；拖進度條回去聽完 */
+function openVoice4() {
+  const P = ST.puzzles.voice, R = state.room, n = P.segs.length, total = tune.voice_seconds;
+  const lens = P.segs.map(s => s.length), sum = lens.reduce((a, b) => a + b, 0), edges = [0]; lens.forEach(l => edges.push(edges[edges.length - 1] + l / sum));
+  const heard = P.segs.map(() => R.voiceDone ? 1 : 0); // 每段聽了多少（0–1）
+  let p = 0, playing = false, interrupted = R.voiceDone, banner = 0, done = R.voiceDone, last = performance.now();
+  const m = openModal(`<h2>${P.title}</h2><p class="sub">${P.sub}</p>
+    <div class="vbox"><div class="vfrom">${P.from}<span>${P.len}</span></div><div class="vbar"><button class="btn warm" id="vPlay">${P.play}</button><canvas id="vWave" width="460" height="70"></canvas></div>
+    <div class="vsub" id="vSub"></div><div class="vban hide" id="vBan">${P.interrupt}</div></div><p class="sub" id="vMsg" style="min-height:24px"></p>`, { style: 'width:640px' });
+  const cv = m.querySelector('#vWave'), c2 = cv.getContext('2d'), btn = m.querySelector('#vPlay'), sub = m.querySelector('#vSub'), vmsg = m.querySelector('#vMsg');
+  const segAt = x => { for (let i = 0; i < n; i++) if (x < edges[i + 1] || i === n - 1) return i; };
+  const setPlay = v => { playing = v; btn.textContent = v ? P.pause : P.play; };
+  btn.onclick = () => { SFX.click(); if (p >= 0.999) p = 0; setPlay(!playing); };
+  const seek = e => { const r = cv.getBoundingClientRect(); p = Math.min(0.999, Math.max(0, (e.clientX - r.left) / r.width)); };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cv.setPointerCapture(e.pointerId); setPlay(false); seek(e); cv._d = true; });
+  cv.addEventListener('pointermove', e => { if (cv._d) seek(e); });
+  cv.addEventListener('pointerup', () => { cv._d = false; });
+  (function frame(now) {
+    if (!m.parentNode) return;
+    const dt = Math.min(0.05, ((now || performance.now()) - last) / 1000); last = now || performance.now();
+    if (banner > 0) { banner -= dt; if (banner <= 0) { m.querySelector('#vBan').classList.add('hide'); p = edges[n - 1]; setPlay(true); vmsg.textContent = P.interruptLine; } }
+    else if (playing) {
+      const i = segAt(p), step = dt / total; p = Math.min(1, p + step);
+      heard[i] = Math.min(1, heard[i] + step / (edges[i + 1] - edges[i]));
+      if (!interrupted && p >= edges[1]) { interrupted = true; setPlay(false); banner = RM() ? 0.6 : 1.6; m.querySelector('#vBan').classList.remove('hide'); sfxTone(880, 0.15, 'sine', 0.12); sfxTone(660, 0.15, 'sine', 0.12, 0.2); }
+      if (p >= 1) { setPlay(false); if (!done) vmsg.textContent = P.gap; }
+      if ((now | 0) % 6 === 0) sfxTone(260 + Math.random() * 120, 0.03, 'triangle', 0.02);
+    }
+    const i = segAt(p), f = (p - edges[i]) / (edges[i + 1] - edges[i]);
+    sub.textContent = playing || heard[i] > 0.05 ? P.segs[i].slice(0, Math.max(1, Math.round(P.segs[i].length * (playing ? f : Math.max(f, heard[i]))))) : '';
+    if (!done && heard.every(h => h >= 0.92)) {
+      done = true; R.voiceDone = true; setPlay(false); SFX.chime(); vmsg.innerHTML = `<span style="color:#26304F">${P.done}</span>`;
+      setTimeout(() => { closeModal(m); giveClue('sister', 1050, 440); }, 2200);
+    }
+    withCtx(c2, () => {
+      c2.clearRect(0, 0, 460, 70);
+      for (let k = 0; k < 92; k++) {
+        const x = k * 5 + 2, at = x / 460, si = segAt(at), h = 8 + Math.abs(Math.sin(k * 1.7) * 18 + Math.sin(k * 0.5) * 10);
+        const gap = interrupted && si === 1 && heard[1] < 0.92 && !(segAt(p) === 1 && at <= p);
+        c2.fillStyle = gap ? '#C9C2B0' : at <= p ? '#2F4677' : heard[si] >= 0.92 ? '#9DBBE0' : '#BFD4FF';
+        c2.fillRect(x, 35 - h / 2, 3, h);
+      }
+      if (interrupted && heard[1] < 0.92) { c2.strokeStyle = '#E8786E'; c2.setLineDash([4, 4]); c2.lineWidth = 2; c2.strokeRect(edges[1] * 460, 4, (edges[2] - edges[1]) * 460, 62); c2.setLineDash([]); }
+      c2.fillStyle = '#E8564A'; c2.beginPath(); c2.arc(p * 460, 35, 8, 0, 7); c2.fill();
+    });
+    requestAnimationFrame(frame);
+  })();
+}

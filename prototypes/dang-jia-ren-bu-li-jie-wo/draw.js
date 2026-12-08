@@ -27,6 +27,12 @@ function glow(x, y, r, a, col = '255,210,122') {
   g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`);
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
 }
+/** 小愛心（貓咪運好時冒出來） */
+function heart(x, y, r, fill) {
+  ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(x, y + r);
+  ctx.bezierCurveTo(x - r * 1.6, y - r * 0.2, x - r * 0.7, y - r * 1.4, x, y - r * 0.5);
+  ctx.bezierCurveTo(x + r * 0.7, y - r * 1.4, x + r * 1.6, y - r * 0.2, x, y + r); ctx.fill();
+}
 function star5(x, y, r, fill, stroke) {
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -393,10 +399,14 @@ function drawTown(T, t) {
   // 前景：依深度排序
   const items = [];
   T.props.forEach(p => items.push({ d: p.gx + p.gy, f: () => p.kind === 'lamp' ? drawLamp(p.gx, p.gy, t) : p.kind === 'tree' ? drawTree(p.gx, p.gy, t) : drawBench(p.gx, p.gy) }));
-  T.coins.forEach((c, i) => { if (!c.got) items.push({ d: c.gx + c.gy, f: () => drawCoin(c.gx, c.gy, t, i) }); });
+  T.coins.forEach((c, i) => { if (!c.got) items.push({ d: c.gx + c.gy, f: () => drawCoin(c.gx, c.gy, t, i, c) }); });
   for (const s of T.shops) if (s.kind === 'temple') items.push({ d: s.gx + 0.2 - 0.45, f: () => drawTownRack(s.gx + 0.2, -0.45, t) });
   for (const s of T.shops) if (s.id === 'flower') [[0.4, -0.3], [1.0, -0.25], [2.6, -0.3]].forEach(([a, b]) => items.push({ d: s.gx + a + b, f: () => drawBucket(s.gx + a, b) }));
-  items.push({ d: T.cat.gx + T.cat.gy, f: () => { const [x, y] = iso(T.cat.gx, T.cat.gy); drawCat(x, y, 0.62, T.cat.dir, t, !T.cat.moving, T.cat.walk); } });
+  items.push({ d: T.cat.gx + T.cat.gy, f: () => {
+    const [x, y] = iso(T.cat.gx, T.cat.gy); drawCat(x, y, 0.62, T.cat.dir, t, !T.cat.moving, T.cat.walk);
+    const L = typeof todayLuck === 'function' ? todayLuck() : null; // 貓咪運好：頭上冒愛心
+    if (L && L.catHappy) { const k = (t * 0.6) % 1; ctx.globalAlpha = 1 - k; heart(x + 6, y - 46 - k * 22, 7, '#F07A8C'); ctx.globalAlpha = 1; }
+  } });
   items.push({ d: T.p.gx + T.p.gy, f: () => { const [x, y] = iso(T.p.gx, T.p.gy); drawHero(x, y, 0.5, T.p.dir, T.p.moving ? T.p.walk : 0); } });
   items.sort((a, b) => a.d - b.d).forEach(i => i.f());
   drawStreetBanner(CITY.streetStart + 0.2);
@@ -491,13 +501,17 @@ const SHOP_WINDOW = {
   },
 };
 /** 地上的零錢：發光、上下浮動 */
-function drawCoin(gx, gy, t, i) {
+function drawCoin(gx, gy, t, i, c = {}) {
   const [x, y] = iso(gx, gy), b = Math.sin(t * 3 + i) * 3;
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y, 9, 4, 0, 0, 7); ctx.fill();
+  if (c.lucky) { // 幸運地點的錢：大一圈的光，四周有小星星繞
+    glow(x, y - 14 + b, 46, 0.5 + 0.2 * Math.sin(t * 4), '255,190,90');
+    for (let k = 0; k < 4; k++) { const a = t * 1.6 + k * Math.PI / 2; star5(x + Math.cos(a) * 20, y - 14 + b + Math.sin(a) * 9, 3.5, '#FFE9A8', '#E8B04A'); }
+  }
   glow(x, y - 14 + b, 22, 0.45);
   ctx.fillStyle = '#E8B04A'; ctx.beginPath(); ctx.arc(x, y - 14 + b, 9, 0, 7); ctx.fill();
   ctx.fillStyle = '#FAD27A'; ctx.beginPath(); ctx.arc(x - 1, y - 15 + b, 6, 0, 7); ctx.fill();
-  ctx.fillStyle = '#B5862D'; ctx.font = `bold 9px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(tune.coin_value), x - 1, y - 15 + b);
+  ctx.fillStyle = '#B5862D'; ctx.font = `bold 9px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(c.value || tune.coin_value), x - 1, y - 15 + b);
 }
 /** 花店門口的花桶 */
 function drawBucket(gx, gy) {
@@ -912,6 +926,7 @@ function drawHeartDoor(x, y, open, max, t, pulse = 0) {
 }
 
 function drawConfront(C, R, t) {
+  if (ST.confrontStyle === 'table') { drawDinner(C, t); return; }
   const z = C.zoom;
   ctx.save();
   ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2 - C.panX, -H / 2 + 40);

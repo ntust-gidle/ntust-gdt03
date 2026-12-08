@@ -6,7 +6,7 @@
 'use strict';
 
 /** 所有劇情的資料（storyN.js）。ST＝目前所在的劇情，SID＝它的 id；進門時由 setStory() 切換 */
-const STORIES = { story1: window.STORY1, story2: window.STORY2, story3: window.STORY3 };
+const STORIES = { story1: window.STORY1, story2: window.STORY2, story3: window.STORY3, story4: window.STORY4 };
 let ST = STORIES.story3, SID = 'story3';
 /** 目前劇情的房間邏輯（rooms.js 的 ROOM_LOGIC） */
 function LG() { return ROOM_LOGIC[SID]; }
@@ -176,7 +176,7 @@ function makeTown() {
       B('story1', 0.5, 190, '劇情 1', true, [1, 0, 0, 0, 1, 0, 0], true, '#2C3A6B'),
       B('story2', 5, 230, '劇情 2', true, [0, 0, 1, 0, 0, 0, 1, 0], false, '#33406F'),
       B('story3', 9.5, 260, '劇情 3', true, [0, 1, 0, 0, 0, 1, 0, 0, 0], true, '#2E3D70'),
-      B('story4', 14, 210, '劇情 4', false, [0, 0, 0, 1, 0, 0], false, '#2C3A6B'),
+      B('story4', 14, 210, '劇情 4', true, [0, 0, 0, 1, 0, 0], false, '#2C3A6B'),
       B('story5', 18.5, 240, '劇情 5', false, [1, 0, 0, 0, 0, 0, 1], true, '#33406F'),
     ],
     props: [
@@ -220,7 +220,10 @@ function todayCoins() {
   const key = dayKey();
   if (!prog.coinDay || prog.coinDay.key !== key) { prog.coinDay = { key, got: [] }; saveProg(); }
   const r = dayRng(key), spots = CITYD.coinSpots.map((p, i) => ({ i, p, k: r() })).sort((a, b) => a.k - b.k).slice(0, tune.coins_per_day);
-  return spots.map(s => ({ id: s.i, gx: s.p[0], gy: s.p[1], got: prog.coinDay.got.includes(s.i) }));
+  const out = spots.map(s => ({ id: s.i, gx: s.p[0], gy: s.p[1], got: prog.coinDay.got.includes(s.i) }));
+  const L = typeof todayLuck === 'function' && state && state.town ? todayLuck() : null; // 抽過籤：幸運地點多一枚錢（財運星數 × lucky_coin_per_star）
+  if (L) out.push({ id: 'L', gx: L.place.gx, gy: L.place.gy, got: prog.coinDay.got.includes('L'), lucky: true, value: L.coin });
+  return out;
 }
 function newState() {
   return { t: 0, score: 0, gained: '', mode: 'town', town: makeTown(), room: makeRoom(), conf: null, dialog: null, modalOpen: 0, selItem: null, selSkill: null,
@@ -280,7 +283,9 @@ function pickCoins() {
     if (c.got || Math.hypot(p.gx - c.gx, p.gy - c.gy) > tune.coin_reach) continue;
     c.got = true; prog.coinDay.got.push(c.id);
     const [x, y] = iso(c.gx, c.gy, 14);
-    addMoney(tune.coin_value, CITYD.coinFound.replace('{n}', tune.coin_value), x, y);
+    const v = c.value || tune.coin_value;
+    addMoney(v, (c.lucky ? CITYD.temple.luckyCoin : CITYD.coinFound).replace('{n}', v), x, y);
+    if (c.lucky) SFX.chime();
   }
 }
 function updateTown(dt) {
@@ -1004,8 +1009,8 @@ function renderHand() {
   const cards = ST.confrontStyle === 'video' ? C.hand.filter(k => k.startsWith('k_')) : C.hand; // 視訊：一般句子用鏡頭，關鍵句才出關鍵卡
   h.innerHTML = cards.map(k => cardHTML(k, { small: true })).join('');
   h.querySelectorAll('.card').forEach(c => makeDraggable(c, {
-    onClick() { if (C.busy) return; h.querySelectorAll('.card').forEach(x => x.classList.remove('sel')); if (C.sel === c.dataset.card) { C.sel = null; return; } C.sel = c.dataset.card; c.classList.add('sel'); SFX.click(); toastConf('點爸爸的話，把卡遞出去。'); },
-    onDrop(x, y, ev) { if (overEl($('#bubble'), ev)) playCard(c.dataset.card); },
+    onClick() { if (C.busy) return; if (isTable()) { putOnTable(c.dataset.card); return; } h.querySelectorAll('.card').forEach(x => x.classList.remove('sel')); if (C.sel === c.dataset.card) { C.sel = null; return; } C.sel = c.dataset.card; c.classList.add('sel'); SFX.click(); toastConf(`點${ST.family}的話，把卡遞出去。`); },
+    onDrop(x, y, ev) { if (isTable()) { putOnTable(c.dataset.card); return; } if (overEl($('#bubble'), ev)) playCard(c.dataset.card); },
   }));
   $('#bubble').onclick = () => { if (C.sel) { const k = C.sel; C.sel = null; playCard(k); } };
 }
@@ -1018,7 +1023,8 @@ function showDadLine(textOverride) {
   C.listened = false; C.keyPut = [];
   $('#bunder').classList.add('hide'); $('#bmore').textContent = '';
   typeInto($('#btext'), textOverride || L.text);
-  $('#bkw').innerHTML = L.keys.map(k => `<span class="kw">${k}</span>`).join('');
+  $('#bkw').innerHTML = isTable() ? '' : L.keys.map(k => `<span class="kw">${k}</span>`).join('');
+  if (isTable()) { C.push = null; $('#bmore').innerHTML = `<button class="btn warm blisten" id="bListen">${ST.confront.listenBtn} ▸</button>`; $('#bListen').onclick = e => { e.stopPropagation(); confAction('listen'); }; }
   $('#bslots').innerHTML = L.key ? `<div class="kslots"><div class="kslot" id="ks0">需求卡</div><div class="kslot" id="ks1">擔心卡</div></div><div class="tip">關鍵句：要同時放上推理出的兩張關鍵卡</div>` : '';
   setMusic('confront', C.i + (L.key ? 1 : 0));
   if (ST.confrontStyle === 'video') renderHand();
@@ -1070,8 +1076,35 @@ function wrongCard(k, L, label) {
 // ---- 劇情 2：轉動鏡頭給爸爸看（取代一般句子的出牌）----
 /** 這一句是不是用鏡頭回應（視訊對質、而且不是關鍵句） */
 function isCam() { return ST.confrontStyle === 'video' && state.conf && !curLine().key; }
+// ---- 劇情 4：在餐桌上，先聽完，再把卡沿著桌面推過去 ----
+/** 這一場是不是餐桌對質 */
+function isTable() { return ST.confrontStyle === 'table' && !!state.conf; }
+/** 把一張卡放到阿澄這邊的桌面上（要先聽完媽媽的話） */
+function putOnTable(k) {
+  const C = state.conf; if (C.busy) return;
+  if (!C.listened) { toastConf(ST.confront.needListen); SFX.wrong(); if (!RM()) gs.fromTo('#bListen', { scale: 1.2 }, { scale: 1, duration: 0.4, ease: 'back.out(3)' }); return; }
+  C.push = { k, x: DINNER.hand[0], y: DINNER.hand[1], drag: false, rot: -0.05 }; SFX.card();
+  toastConf(ST.confront.pushTip);
+}
+/** 按住桌上的卡推：碰到碗盤會被擋住、沿著邊滑開；推到媽媽那邊就是遞出去 */
+function tablePointer(e, x, y) {
+  const C = state.conf, p = C.push; if (!p || C.busy || Math.hypot(x - p.x, y - p.y) > 60) return;
+  p.drag = true; let last = 0;
+  const mv = ev => {
+    const [nx, ny] = toLogical(ev.clientX, ev.clientY);
+    p.x = Math.min(Math.max(nx, DINNER.x0 + 50), DINNER.x1 - 50); p.y = Math.min(Math.max(ny, DINNER.top + 18), DINNER.bot - 18);
+    for (const [dx, dy, r] of DINNER.dishes) { // 碗盤：把卡推出去，沿著邊滑
+      const vx = p.x - dx, vy = (p.y - dy) / 0.45, d = Math.hypot(vx, vy), min = r + 30;
+      if (d < min) { const k = min / (d || 1); p.x = dx + vx * k; p.y = dy + vy * k * 0.45; const now = performance.now(); if (now - last > 220) { sfxTone(1900 + r * 20, 0.06, 'sine', 0.06); last = now; } }
+    }
+    p.rot = (p.x - DINNER.hand[0]) * 0.0004;
+    if (p.x >= DINNER.goal) { const k = p.k; C.push = null; up(); playCard(k); }
+  };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (C.push) C.push.drag = false; };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
 /** 出牌時阿澄的動作 */
-function showSay(name) { return ST.confrontStyle === 'video' ? `（把鏡頭轉向「${name}」）` : `（遞出「${name}」）`; }
+function showSay(name) { return ST.confrontStyle === 'video' ? `（把鏡頭轉向「${name}」）` : ST.confrontStyle === 'table' ? `（把「${name}」推到${ST.family}面前）` : `（遞出「${name}」）`; }
 /** 線索在鏡頭裡叫什麼（沒有就用線索卡名稱） */
 function camName(k) { const o = (ST.camera || []).find(c => c.clue === k); return o ? o.name : clueData(k).name; }
 const CAM = { k: 0.278, x0: 40, y0: 80 }; // 全景圖：房間 x 40–1240、y 80–620 縮小
@@ -1126,7 +1159,9 @@ function afterWrong() {
   setTimeout(() => {
     C.busy = false;
     if (C.open <= 0) { openPauseSpace(true); return; }
-    toastConf(`${ST.family}換了個說法。這句話底下，他想說的可能是什麼？`);
+    const A = ST.confront.dadAside;
+    if (A) { C.asideN = ((C.asideN || 0) + 1) % A.length; toastConf(A[C.asideN]); setTimeout(() => state.conf === C && !C.busy && toastConf(`${ST.family}換了個說法。這句話底下，她想說的可能是什麼？`), 2600); }
+    else toastConf(`${ST.family}換了個說法。這句話底下，他想說的可能是什麼？`);
   }, 1400);
 }
 function rightCard(L) {
@@ -1145,7 +1180,8 @@ function confAction(a) {
   if (a === 'listen') {
     if (C.listened) { toastConf(ST.confront.listenOnce); return; }
     C.listened = true; SFX.page(); typeInto($('#bmore'), '……' + L.more);
-    heroSays('（先不出牌，讓爸爸把話說完）', 1800);
+    heroSays(`（先不急著回話，讓${ST.family}把話說完）`, 1800);
+    if (isTable()) setTimeout(() => { if (!state.conf || curLine() !== L) return; $('#bkw').innerHTML = L.keys.map(k => `<span class="kw">${k}</span>`).join(''); if (!RM()) gs.from('#bkw .kw', { scale: 0.5, opacity: 0, stagger: 0.12, duration: 0.35, ease: 'back.out(2)' }); toastConf(ST.confront.pushTip); }, RM() ? 0 : Math.min(2600, L.more.length * 1000 / tune.text_speed + 300));
   }
   if (a === 'skill') {
     if (!state.room.hasMirror) { toastConf('還沒學會「傾聽之鏡」。點亮第一扇窗就會學會。'); return; }
@@ -1235,8 +1271,8 @@ function endStory(key) {
   const c2 = m.querySelector('canvas').getContext('2d');
   withCtx(c2, () => {
     c2.fillStyle = key === 'blank' ? '#2C3A6B' : '#1B2547'; c2.fillRect(0, 0, 760, 170);
-    if (key === 'crack') { c2.fillStyle = '#FFE7AE'; c2.fillRect(360, 20, 40, 150); glow(380, 90, 160, 0.4); drawHero(300, 160, 0.7, 1, 0, 'calm'); drawDad(460, 160, 0.7, -1, 'soft'); }
-    if (key === 'lamps') { [[200, '#FFD27A'], [560, '#FFD27A']].forEach(([x, cc]) => { c2.fillStyle = '#34457A'; c2.fillRect(x - 70, 30, 140, 140); c2.fillStyle = cc; c2.fillRect(x - 30, 60, 60, 50); glow(x, 85, 90, 0.35); }); drawHero(200, 165, 0.45, 1, 0, 'calm'); drawDad(560, 165, 0.45, -1, 'neutral'); }
+    if (key === 'crack') { c2.fillStyle = '#FFE7AE'; c2.fillRect(360, 20, 40, 150); glow(380, 90, 160, 0.4); drawHero(300, 160, 0.7, 1, 0, 'calm'); drawFam(460, 160, 0.7, -1, 'soft'); }
+    if (key === 'lamps') { [[200, '#FFD27A'], [560, '#FFD27A']].forEach(([x, cc]) => { c2.fillStyle = '#34457A'; c2.fillRect(x - 70, 30, 140, 140); c2.fillStyle = cc; c2.fillRect(x - 30, 60, 60, 50); glow(x, 85, 90, 0.35); }); drawHero(200, 165, 0.45, 1, 0, 'calm'); drawFam(560, 165, 0.45, -1, 'neutral'); }
     if (key === 'blank') { c2.fillStyle = '#F7EFD9'; c2.save(); c2.translate(380, 90); c2.rotate(-0.06); c2.fillRect(-120, -60, 240, 120); c2.fillStyle = '#C9C2B0'; for (let i = 0; i < 5; i++) c2.fillRect(-100, -40 + i * 18, 200 - i * 20, 4); c2.restore(); c2.fillStyle = '#FFFFFF'; c2.fillRect(600, 110, 30, 40); c2.fillStyle = '#F2E6CC'; c2.fillRect(603, 116, 24, 30); glow(615, 100, 50, 0.3); }
   });
   if (allow) setTimeout(() => { const el = m.querySelector('.allow'); const r = el.getBoundingClientRect(), [x, y] = toLogical(r.left + 20, r.top + r.height / 2); addMoney(ST.allowanceAmount, null, x, y); }, RM() ? 0 : 900);
@@ -1247,9 +1283,9 @@ function openReview(key) {
   const mono = state.emotions.length ? state.emotions.map(id => { const e = ST.emotions.find(x => x.id === id); return `<p>「${e.line}」<span class="sub">（${e.name}）</span></p>`; }).join('') : '<p class="sub">（這次沒有選情緒卡）</p>';
   const pages = [
     `<h2>回顧 1／4：阿澄的內心獨白</h2>${mono}`,
-    `<h2>回顧 2／4：爸爸「可能」的心聲</h2>${R.voices.map(v => `<p>${v.replace('（這是一種可能）', '')}<span class="maybe">這是一種可能</span></p>`).join('')}<p class="sub">理解不等於同意，也不等於原諒。</p>`,
+    `<h2>回顧 2／4：${ST.family}「可能」的心聲</h2>${R.voices.map(v => `<p>${v.replace('（這是一種可能）', '')}<span class="maybe">這是一種可能</span></p>`).join('')}<p class="sub">理解不等於同意，也不等於原諒。</p>`,
     `<h2>回顧 3／4：反思三問</h2><p class="sub">可以略過。寫下的字不會傳到任何地方。</p>${R.questions.map((q, i) => `<p style="margin-bottom:2px"><b>${i + 1}. ${q}</b></p><textarea id="rq${i}" placeholder="想到什麼就寫什麼"></textarea>`).join('')}`,
-    `<h2>回顧 4／4：沒寄出的信</h2><p class="sub">${R.letterPrompt}</p><textarea id="letter" style="height:120px" placeholder="爸，"></textarea>`,
+    `<h2>回顧 4／4：沒寄出的信</h2><p class="sub">${R.letterPrompt}</p><textarea id="letter" style="height:120px" placeholder="${ST.letterTo || '爸，'}"></textarea>`,
   ];
   let i = 0;
   const m = openModal(`<div style="width:720px" id="rv"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" id="rvSkip">略過</button><button class="btn warm" id="rvNext">下一頁</button></div>`, { noClose: true });
@@ -1422,7 +1458,7 @@ function openSeal() {
   const m = openModal(`<h2>傾聽之鏡</h2><p class="sub">拖動鏡子，照一照${S.name0}。</p><div id="sealBox" style="position:relative;width:520px;height:300px;margin:10px auto;background:${S.bg || '#FFFBF2'};border:2px solid #E2D3B5;border-radius:8px;overflow:hidden;touch-action:none">
     ${S.doc}
     <div id="hiddenTxt" style="position:absolute;left:${hx}px;top:${hy}px;font-size:22px;color:#3E4FA0;font-style:italic;opacity:0;z-index:3;pointer-events:none;text-shadow:0 0 8px #fff;white-space:nowrap">${S.hidden}</div>
-    <div id="mir" style="position:absolute;left:20px;top:180px;width:120px;height:120px;cursor:grab">${ICON.mirror.replace('viewBox="0 0 48 48"', 'viewBox="0 0 48 48" width="120" height="120"')}</div></div><p id="sealMsg"></p>`);
+    <div id="mir" style="position:absolute;left:20px;top:180px;width:120px;height:120px;cursor:grab">${ICON.mirror.replace('viewBox="0 0 48 48"', 'viewBox="0 0 48 48" width="120" height="120"')}</div></div><p id="sealMsg" style="max-width:520px;margin:8px auto 0"></p>`);
   const mir = m.querySelector('#mir'), box = m.querySelector('#sealBox'), ht = m.querySelector('#hiddenTxt'); let found = false;
   const cx = hx + ht.offsetWidth / 2, cy = hy + ht.offsetHeight / 2;
   mir.addEventListener('pointerdown', e => {
@@ -1591,6 +1627,7 @@ canvas.addEventListener('pointerdown', e => {
   if (scene !== 'play' || state.modalOpen || state.busy) return;
   if (state.dialog) { advanceDialog(); return; }
   if (state.mode === 'town') townClick(x, y);
+  else if (state.mode === 'confront' && isTable()) tablePointer(e, x, y);
   else if (state.mode === 'room') {
     state.room.light = { x, y };
     const s = hotAt(x, y);

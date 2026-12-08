@@ -48,8 +48,18 @@ window.CONFIG = {
   dark_alpha: { value: 0.9, min: 0.5, max: 0.98, step: 0.02 }, // 劇情 1：關燈後房間有多暗
   press_reveal: { value: 0.8, min: 0.3, max: 1, step: 0.05 },  // 劇情 1：壓痕要多清楚才算讀到這一行
   fortune_price: { value: 10, min: 0, max: 100, step: 5 },   // 小廟：抽一支籤的香油錢（元）
+  fortune_w_daikichi: { value: 14, min: 0, max: 50, step: 1 },  // 抽籤機率權重：大吉（七個權重加起來就是 100%）
+  fortune_w_chukichi: { value: 18, min: 0, max: 50, step: 1 },  // 中吉
+  fortune_w_shokichi: { value: 18, min: 0, max: 50, step: 1 },  // 小吉
+  fortune_w_kichi: { value: 20, min: 0, max: 50, step: 1 },     // 吉
+  fortune_w_suekichi: { value: 14, min: 0, max: 50, step: 1 },  // 末吉
+  fortune_w_kyo: { value: 12, min: 0, max: 50, step: 1 },       // 凶
+  fortune_w_daikyo: { value: 4, min: 0, max: 50, step: 1 },     // 大凶（很難抽到）
+  lucky_coin_per_star: { value: 5, min: 1, max: 20, step: 1 },  // 幸運地點那枚錢 = 財運星數 × 這個數
+  cat_luck_hearts: { value: 4, min: 1, max: 5, step: 1 },       // 貓咪運幾顆星以上，小城裡的貓會冒愛心
   shake_needed: { value: 1400, min: 200, max: 5000, step: 100 }, // 小廟：搖多少 px 才跳出一支籤（再搖一次時減半）
   jiao_max_fail: { value: 2, min: 0, max: 5, step: 1 },       // 小廟：最多擲幾次不是聖筊，之後一定是聖筊
   knot_turns: { value: 2, min: 1, max: 5, step: 0.5 },        // 小廟：綁籤要繞幾圈
+  voice_seconds: { value: 14, min: 4, max: 40, step: 1 },     // 劇情 4：姊姊的語音訊息從頭播到尾要幾秒
   cam_frame: { value: 96, min: 50, max: 160, step: 2 },       // 劇情 2：對質時鏡頭框的寬（全景圖上的 px）
 };

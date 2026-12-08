@@ -7,13 +7,48 @@
 
 const TEMPLE = { tube: [450, 330], knot: null };
 
-/** 今天的籤號：只看日期，同一天重新整理也一樣 */
+/** 今天的籤號：先依 config 的權重抽吉凶等級，再從那個等級的籤裡抽一支。只看日期，同一天重新整理也一樣 */
 function todayFortune() {
-  const key = dayKey(), r = dayRng(String(Number(key) * 3 + 17));
-  r(); const f = CITYD.fortunes;
-  return { key, n: f[Math.floor(r() * f.length)].n };
+  const key = dayKey(), r = dayRng(String(Number(key) * 3 + 17)); r();
+  const G = CITYD.temple.grades.filter(g => CITYD.fortunes.some(f => f.grade === g.name));
+  const total = G.reduce((a, g) => a + tune[g.w], 0);
+  let x = r() * total, g = G[G.length - 1];
+  for (const gg of G) { if (x < tune[gg.w]) { g = gg; break; } x -= tune[gg.w]; }
+  const pool = CITYD.fortunes.filter(f => f.grade === g.name);
+  return { key, n: pool[Math.floor(r() * pool.length)].n };
 }
 function fortuneBy(n) { return CITYD.fortunes.find(f => f.n === n); }
+function gradeOf(f) { return CITYD.temple.grades.find(g => g.name === f.grade) || CITYD.temple.grades[3]; }
+/** 凶、大凶的籤可以綁在籤架上 */
+function isBad(f) { return !!gradeOf(f).bad; }
+function zhNum(n) { const d = '一二三四五六七八九'; return n <= 9 ? d[n - 1] : n === 10 ? '十' : n < 20 ? '十' + d[n - 11] : String(n); }
+/** 小城裡可以當幸運地點的位置（每棟劇情樓樓下、每間店門口、長椅旁） */
+function luckySpots() {
+  const T = state.town, out = [];
+  T.buildings.forEach(b => out.push({ name: `${b.label} 那棟樓下`, gx: b.gx + 1.5, gy: 1.0 }));
+  CITYD.shops.forEach(sh => out.push({ name: `${sh.name}門口`, gx: sh.gx + 1.2, gy: 1.1 }));
+  T.props.filter(p => p.kind === 'bench').forEach(p => out.push({ name: '長椅旁', gx: p.gx + 0.6, gy: p.gy - 0.8 }));
+  return out;
+}
+/**
+ * 今天的運勢欄（家庭、戀愛、財運、貓咪；1–5 顆星）、幸運物、幸運地點。
+ * 星數 = 等級的基準星數 ±1（日期種子），所以同一個等級每天也不太一樣。
+ */
+function todayLuck() {
+  const t = prog.fortune; if (!t || t.key !== dayKey()) return null;
+  if (todayLuck.cache && todayLuck.cache.key === t.key && todayLuck.cache.n === t.n) return todayLuck.cache;
+  const C = CITYD.temple, f = fortuneBy(t.n), g = gradeOf(f), r = dayRng(String(Number(t.key) * 7 + 5)); r();
+  const rows = C.luck.map(L => {
+    const off = [-1, 0, 0, 1][Math.floor(r() * 4)], stars = Math.min(5, Math.max(1, g.stars + off));
+    const pool = L.lines ? L.lines[stars] : null;
+    return { id: L.id, name: L.name, stars, text: pool ? pool[Math.floor(r() * pool.length)] : f.home };
+  });
+  const spots = luckySpots(), place = spots[Math.floor(r() * spots.length)];
+  const money = rows.find(x => x.id === 'money'), cat = rows.find(x => x.id === 'cat');
+  todayLuck.cache = { key: t.key, n: t.n, rows, item: C.luckyItems[Math.floor(r() * C.luckyItems.length)], place,
+    coin: money.stars * tune.lucky_coin_per_star, catHappy: cat.stars >= tune.cat_luck_hearts };
+  return todayLuck.cache;
+}
 function drewToday() { return prog.fortune && prog.fortune.key === dayKey(); }
 
 /** 走進小廟：抽籤／再看今天的籤／看籤架 */
@@ -50,7 +85,7 @@ function startTemple(from) {
   const S = { step: from, tilt: 0, vt: 0, power: 0, need: tune.shake_needed, sticks: [], pop: null, pickN: 0, tries: 0, jiao: null, px: null, py: null, down: false,
     lastSfx: 0, slip: null, knotA: 0, knotLast: null, tiedNow: false, fx: [], reduce: RM() };
   for (let i = 0; i < 18; i++) S.sticks.push({ o: (i - 8.5) * 5.5, h: 70 + (i * 37 % 23), j: 0 });
-  const steps = from === 'rack' ? [C.tieStep] : C.steps.concat(fortuneBy(today.n).grade === '下' ? [C.tieStep] : []);
+  const steps = from === 'rack' ? [C.tieStep] : C.steps.concat(isBad(fortuneBy(today.n)) ? [C.tieStep] : []);
   const m = openModal(`<div style="width:900px">
     <div class="sbar">${steps.map((n, i) => `<span class="spill" data-i="${i}">${i + 1}　${n}</span>`).join('')}<span class="stip" id="tTip"></span></div>
     <div id="tStage" style="position:relative"><canvas id="tCan" width="900" height="460" style="width:900px;height:460px;display:block;border-radius:14px;touch-action:none"></canvas>
@@ -80,23 +115,27 @@ function startTemple(from) {
     let h = '';
     if (S.step === 'jiao' && S.jiao && S.jiao.res && S.jiao.res !== 'holy') h += `<button class="btn warm" id="tShake">${C.shakeAgain}</button>`;
     if (S.step === 'poem') {
-      if (f.grade === '下' && !prog.fortune.tied) h += `<button class="btn warm" id="tTie">${C.tie}</button>`;
-      h += `<button class="btn ${f.grade === '下' && !prog.fortune.tied ? 'ghost' : 'warm'}" id="tKeep">${C.keep}</button>`;
+      if (isBad(f) && !prog.fortune.tied) h += `<button class="btn warm" id="tTie">${C.tie}</button>`;
+      h += `<button class="btn ${isBad(f) && !prog.fortune.tied ? 'ghost' : 'warm'}" id="tKeep">${C.keep}</button>`;
     } else h += `<button class="btn ghost" id="tExit">${C.exit}</button>`;
     box.innerHTML = h;
     const on = (id, fn) => { const b = box.querySelector(id); if (b) b.onclick = () => { SFX.click(); fn(); }; };
     on('#tShake', () => { S.power = 0; S.need = tune.shake_needed / 2; S.pop = null; S.jiao = null; show('shake'); catLine(C.cat.shake); });
     on('#tTie', () => show('tie'));
-    on('#tKeep', () => { closeModal(m); toast(C.kept); });
-    on('#tExit', () => closeModal(m));
+    on('#tKeep', () => { closeModal(m); toast(C.kept); afterFortune(); });
+    on('#tExit', () => { closeModal(m); afterFortune(); });
   }
   function showPoem() {
     const f = fortuneBy(today.n), box = m.querySelector('#tPoem');
-    box.innerHTML = `<div class="fslip ${f.grade === '下' ? 'low' : ''}"><div class="fhead">第${'一二三四五六七八九十'[f.n - 1] || f.n}${f.n > 10 ? '' : ''}籤</div>
+    const L = todayLuck(), star = k => `<span class="fstar">${'★'.repeat(k)}<i>${'★'.repeat(5 - k)}</i></span>`;
+    box.innerHTML = `<div class="fslip ${isBad(f) ? 'low' : ''} ${f.grade === '大吉' ? 'top' : ''}"><div class="fhead">第${zhNum(f.n)}籤</div>
       <div class="fgrade">${f.grade}</div><div class="fpoem">${f.poem.map(l => `<span>${l}</span>`).join('')}</div></div>
-      <div class="fexp"><p><b>${C.plainLabel}</b>${f.plain}</p><p><b>${C.homeLabel}</b>${f.home}</p>
-      ${f.grade === '下' ? `<p class="sub">${prog.fortune.tied ? C.tieDone : C.tieAsk}</p>` : ''}</div>`;
-    if (f.n > 10) box.querySelector('.fhead').textContent = `第十${'一二'[f.n - 11]}籤`;
+      <div class="fexp"><p><b>${C.plainLabel}</b>${f.plain}</p>
+      ${f.grade === '大凶' ? `<p class="fdk">${C.daikyo}</p>` : ''}
+      ${L ? `<div class="fluck"><b>${C.luckTitle}</b>${L.rows.map(x => `<div class="frow"><em>${x.name}</em>${star(x.stars)}<span>${x.text}</span></div>`).join('')}
+        <div class="frow lucky"><em>${C.luckyItemLabel}</em><span>${L.item}</span></div>
+        <div class="frow lucky"><em>${C.luckyPlaceLabel}</em><span>${L.place.name}<small>${C.luckyCoinHint}</small></span></div></div>` : ''}
+      ${isBad(f) ? `<p class="sub">${prog.fortune.tied ? C.tieDone : C.tieAsk}</p>` : ''}</div>`;
     if (!RM()) gs.fromTo(box.querySelector('.fslip'), { y: 40, opacity: 0, rotation: -4 }, { y: 0, opacity: 1, rotation: 0, duration: 0.6, ease: 'back.out(1.6)' });
     catLine(C.cat.poem);
   }
@@ -104,8 +143,10 @@ function startTemple(from) {
   function confirmFortune() {
     if (!drewToday()) { prog.fortune = { key: today.key, n: today.n, tied: false }; }
     prog.slips = prog.slips || []; if (!prog.slips.includes(today.n)) prog.slips.push(today.n);
-    saveProg();
+    saveProg(); state.town.coins = todayCoins(); // 幸運地點的錢現在出現
   }
+  /** 離開籤紙後：貓咪運好的話，貓過來撒嬌 */
+  function afterFortune() { const L = todayLuck(); if (L && L.catHappy && state.mode === 'town') setTimeout(() => catSay(C.catLuckGood, 4), 400); }
   // ---- 搖籤筒 ----
   function shake(dx) {
     S.vt += dx * 0.004; S.power += Math.abs(dx);
@@ -153,7 +194,7 @@ function startTemple(from) {
       S.tiedNow = true; prog.fortune.tied = true; prog.tied = (prog.tied || 0) + 1; saveProg();
       SFX.learn(); catLine(C.cat.tie); tip(C.tieDone);
       for (let i = 0; i < 8; i++) S.fx.push({ x: kx + (rng() - 0.5) * 120, y: ky + (rng() - 0.5) * 80, k: -i * 0.06 });
-      setTimeout(() => { if (!m.isConnected) return; const b = m.querySelector('#tBtns'); b.innerHTML = `<button class="btn warm" id="tFin">${C.exit}</button>`; b.querySelector('#tFin').onclick = () => { closeModal(m); toast(C.tieDone); }; }, 600);
+      setTimeout(() => { if (!m.isConnected) return; const b = m.querySelector('#tBtns'); b.innerHTML = `<button class="btn warm" id="tFin">${C.exit}</button>`; b.querySelector('#tFin').onclick = () => { closeModal(m); toast(C.tieDone); afterFortune(); }; }, 600);
     }
   }
   function tieDrop() {
@@ -305,7 +346,7 @@ function drawRack(S, t) {
     } else {
       ctx.save(); ctx.translate(sl.x, sl.y); ctx.rotate(-0.2);
       ctx.fillStyle = '#FFF8EA'; ctx.fillRect(-14, -50, 28, 100); ctx.strokeStyle = '#C94A3A'; ctx.lineWidth = 2; ctx.strokeRect(-14, -50, 28, 100);
-      ctx.fillStyle = '#C94A3A'; ctx.font = `bold 14px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('下', 0, -30); ctx.restore();
+      ctx.fillStyle = '#C94A3A'; ctx.font = `bold 14px ${FONT}`; ctx.textAlign = 'center'; ctx.font = `bold 12px ${FONT}`; ctx.fillText(prog.fortune ? fortuneBy(prog.fortune.n).grade : "凶", 0, -30); ctx.restore();
     }
   }
   for (const f of S.fx) if (f.k > 0) { ctx.globalAlpha = 1 - f.k; star5(f.x, f.y - f.k * 40, 8, PAL.lamp, '#B5862D'); ctx.globalAlpha = 1; }

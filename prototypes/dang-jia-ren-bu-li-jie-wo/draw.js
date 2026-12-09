@@ -485,18 +485,19 @@ function drawTown(T, t) {
   // 人行道邊緣
   poly([iso(-2, 0), iso(46, 0), iso(46, 0.12), iso(-2, 0.12)], dc('#5A6694'));
   // 商店街的櫥窗光灑在人行道上
-  for (const s of T.shops) { const [x, y] = iso(s.gx + 1.3, 0.6); glow(x, y, 130, s.open ? 0.3 : 0.16); }
+  const gk = 1 - DAY_K * tune.day_ground_glow_fade; // 白天陽光蓋過燈光：地上的櫥窗光、窗光跟著變淡
+  for (const s of T.shops) { const [x, y] = iso(s.gx + 1.3, 0.6); glow(x, y, 130, (s.open ? 0.3 : 0.16) * gk); }
   // 窗光沿街擴散（招牌效果）
   for (const b of T.buildings) {
     const L = T.litAmt[b.id] || 0;
     if (L <= 0) continue;
     const spread = T.spread[b.id] == null ? 1 : T.spread[b.id];
     const [dx, dy] = iso(b.gx + b.w / 2, b.gy0 + b.d + 0.4);
-    glow(dx, dy, 120 * L, 0.32 * L);
+    glow(dx, dy, 120 * L, 0.32 * L * gk);
     if (spread >= 1) { // 擴散完成：12 個重疊光暈合成一條沿街的光帶，同一塊地面不再重複塗
       const y0 = b.gy0 + b.d + 1.6, cxg = b.gx + b.w / 2;
       const [ax, ay] = iso(cxg - 6 * 1.6, y0 + 1.5), [bx, by] = iso(cxg + 6 * 1.6, y0 + 1.5);
-      glowBand(ax, ay, bx, by, 110 * L, tune.glow_band_alpha * L);
+      glowBand(ax, ay, bx, by, 110 * L, tune.glow_band_alpha * L * gk);
       continue;
     }
     for (let k = 1; k <= 6; k++) {
@@ -504,7 +505,7 @@ function drawTown(T, t) {
       if (f <= 0) continue;
       for (const side of [-1, 1]) {
         const [px, py] = iso(b.gx + b.w / 2 + side * k * 1.6, b.gy0 + b.d + 1.6 + k * 0.25);
-        glow(px, py, 110 * f, 0.26 * f);
+        glow(px, py, 110 * f, 0.26 * f * gk);
       }
     }
   }
@@ -632,7 +633,7 @@ function drawShop(s, t) {
   poly(win, s.open ? '#F7DFB0' : '#B9A88A');
   clipPoly(win, () => {
     const [cx, cy] = P((w - 0.8) / 2, 34);
-    glow(cx, cy, 90, s.open ? 0.25 : 0.1, '255,190,110');
+    glow(cx, cy, 90, (s.open ? 0.25 : 0.1) * (1 - DAY_K * tune.day_ground_glow_fade), '255,190,110');
     (SHOP_WINDOW[s.window] || (() => {}))(cx, cy, t);
     if (!s.open) { ctx.fillStyle = 'rgba(40,40,70,0.35)'; ctx.fillRect(cx - 200, cy - 100, 400, 200); }
   });

@@ -1829,7 +1829,7 @@ function syncUI() {
     $('#catbox').classList.toggle('hide', !play || !(m === 'town' || m === 'room'));
     if (!play) { $('#dialog').classList.add('hide'); $('#conf').classList.add('hide'); }
     const lit = Object.keys(prog.lit).length;
-    $('#where').innerHTML = m === 'town' ? (onStreet ? `商店街 <span class="tag">寵物美容館營業中</span>` : `夜晚的小城 <span class="tag">亮著的窗 ${lit}/5</span>`) : `劇情 ${ST.no}　${ST.title}${m === 'confront' || m === 'final' ? ' <span class="tag">再談一次</span>' : ''}`;
+    $('#where').innerHTML = m === 'town' ? (onStreet ? `商店街 <span class="tag">寵物美容館營業中</span>` : `城市大廳 <span class="tag">亮著的窗 ${lit}/5</span>`) : `劇情 ${ST.no}　${ST.title}${m === 'confront' || m === 'final' ? ' <span class="tag">再談一次</span>' : ''}`;
     if (play) buildTools();
   }
   if (state.dialog) renderDialog(false);

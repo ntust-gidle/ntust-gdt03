@@ -223,7 +223,7 @@ function makeTown() {
     p: { gx: 4, gy: 2.4, dir: 1, moving: false, walk: 0 },
     cat: { gx: 3.2, gy: 2.8, dir: 1, moving: false, walk: 0 },
     target: null, pendingDoor: null, nearDoor: null,
-    litAmt: {}, spread: {}, lift: 0, stars: {}, stepCount: 0,
+    litAmt: {}, spread: {}, day: null, stars: {}, stepCount: 0,
   };
 }
 /** 房間的共用狀態；各劇情自己的欄位由 ROOM_LOGIC[SID].init 補上 */
@@ -331,8 +331,11 @@ function updateTown(dt) {
     T.litAmt[b.id] = Math.min(1, T.spread[b.id] * 2);
     if (T.spread[b.id] >= 1) onLightDone();
   }
+  // 天色：破了幾關就亮到第幾階段（0 深夜 … 5 早晨），每次往目標慢慢推；剛進小城或減少動態效果時直接到位
   let lit = 0; for (const b of T.buildings) lit += T.litAmt[b.id] || 0;
-  T.lift = lit * tune.night_lift_per_window;
+  const dayGoal = tune.day_preview >= 0 ? tune.day_preview : lit;
+  if (T.day == null || RM()) T.day = dayGoal;
+  else { const step = dt / tune.day_shift_time; T.day += Math.max(-step, Math.min(step, dayGoal - T.day)); }
   if (state.modalOpen || state.dialog || state.busy) { p.moving = false; T.cat.moving = false; return; }
   // 方向鍵：照螢幕方向走
   let sx = 0, sy = 0;

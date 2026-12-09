@@ -22,10 +22,33 @@ function poly(pts, fill, stroke, lw = 1) {
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
 }
+/** 每種顏色一張預先畫好的光暈圖（中心不透明、邊緣透明），glow 縮放貼上，不用每格重建漸層 */
+const GLOW_SPRITES = {};
+function glowSprite(col) {
+  let c = GLOW_SPRITES[col];
+  if (!c) {
+    c = GLOW_SPRITES[col] = document.createElement('canvas'); c.width = c.height = 128;
+    const g2 = c.getContext('2d'), g = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, `rgba(${col},1)`); g.addColorStop(1, `rgba(${col},0)`);
+    g2.fillStyle = g; g2.fillRect(0, 0, 128, 128);
+  }
+  return c;
+}
+/** 圓形光暈：中心 (x,y)、半徑 r、中心透明度 a、顏色 col（'r,g,b'） */
 function glow(x, y, r, a, col = '255,210,122') {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`);
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  if (!(a > 0) || !(r > 0)) return;
+  const old = ctx.globalAlpha; ctx.globalAlpha = old * Math.min(1, a);
+  ctx.drawImage(glowSprite(col), x - r, y - r, r * 2, r * 2);
+  ctx.globalAlpha = old;
+}
+/** 拉長的光帶：從 (ax,ay) 到 (bx,by)，兩端與寬度各延伸半徑 r，中心透明度 a */
+function glowBand(ax, ay, bx, by, r, a, col = '255,210,122') {
+  if (!(a > 0) || !(r > 0)) return;
+  const len = Math.hypot(bx - ax, by - ay) + r * 2;
+  ctx.save(); ctx.translate((ax + bx) / 2, (ay + by) / 2); ctx.rotate(Math.atan2(by - ay, bx - ax));
+  ctx.globalAlpha *= Math.min(1, a);
+  ctx.drawImage(glowSprite(col), -len / 2, -r, len, r * 2);
+  ctx.restore();
 }
 /** 小愛心（貓咪運好時冒出來） */
 function heart(x, y, r, fill) {
@@ -287,15 +310,15 @@ function drawBuilding(b, litAmt, flash) {
   const { gx, gy0, w, d, h } = b, gy1 = gy0 + d, gx1 = gx + w;
   const P = (u, z) => iso(gx + u, gy1, z), Q = (v, z) => iso(gx1, gy0 + v, z);
   // 左面（面向街道）、右面、屋頂
-  poly([P(0, 0), P(w, 0), P(w, h), P(0, h)], b.colL || PAL.bldL);
-  poly([Q(0, 0), Q(d, 0), Q(d, h), Q(0, h)], b.colR || PAL.bldR);
-  poly([iso(gx, gy0, h), iso(gx1, gy0, h), iso(gx1, gy1, h), iso(gx, gy1, h)], PAL.roof);
+  poly([P(0, 0), P(w, 0), P(w, h), P(0, h)], dc(b.colL || PAL.bldL));
+  poly([Q(0, 0), Q(d, 0), Q(d, h), Q(0, h)], dc(b.colR || PAL.bldR));
+  poly([iso(gx, gy0, h), iso(gx1, gy0, h), iso(gx1, gy1, h), iso(gx, gy1, h)], dc(PAL.roof));
   // 屋頂矮牆與水塔
-  ctx.strokeStyle = '#5A6CA8'; ctx.lineWidth = 2;
-  poly([iso(gx, gy0, h + 6), iso(gx1, gy0, h + 6), iso(gx1, gy1, h + 6), iso(gx, gy1, h + 6)], null, '#5A6CA8', 2);
+  ctx.strokeStyle = dc('#5A6CA8'); ctx.lineWidth = 2;
+  poly([iso(gx, gy0, h + 6), iso(gx1, gy0, h + 6), iso(gx1, gy1, h + 6), iso(gx, gy1, h + 6)], null, dc('#5A6CA8'), 2);
   if (b.tank) {
     const [tx, ty] = iso(gx + w * 0.35, gy0 + d * 0.4, h);
-    ctx.fillStyle = '#5F6E9E'; ctx.fillRect(tx - 10, ty - 26, 20, 22); ctx.fillStyle = '#6E7DB0'; ctx.beginPath(); ctx.ellipse(tx, ty - 26, 10, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = dc('#5F6E9E'); ctx.fillRect(tx - 10, ty - 26, 20, 22); ctx.fillStyle = dc('#6E7DB0'); ctx.beginPath(); ctx.ellipse(tx, ty - 26, 10, 4, 0, 0, 7); ctx.fill();
     ctx.strokeStyle = '#4A5786'; ctx.beginPath(); ctx.moveTo(tx - 8, ty - 4); ctx.lineTo(tx - 8, ty + 4); ctx.moveTo(tx + 8, ty - 4); ctx.lineTo(tx + 8, ty + 4); ctx.stroke();
   }
   // 一般窗戶（有些亮著）
@@ -304,11 +327,11 @@ function drawBuilding(b, litAmt, flash) {
     for (let c = 0; c < 3; c++) {
       if (r === b.storyRow && c === 1) continue;
       const u0 = 0.35 + c * 0.9, z0 = 70 + r * 36, lit = b.lit[(r * 3 + c) % b.lit.length];
-      poly([P(u0, z0), P(u0 + 0.5, z0), P(u0 + 0.5, z0 + 22), P(u0, z0 + 22)], lit ? '#E8B860' : PAL.winDark);
+      poly([P(u0, z0), P(u0 + 0.5, z0), P(u0 + 0.5, z0 + 22), P(u0, z0 + 22)], lit ? '#E8B860' : dc(PAL.winDark));
     }
     for (let c = 0; c < 3; c++) {
       const v0 = 0.35 + c * 0.9, z0 = 70 + r * 36, lit = b.lit[(r * 3 + c + 1) % b.lit.length];
-      poly([Q(v0, z0), Q(v0 + 0.5, z0), Q(v0 + 0.5, z0 + 22), Q(v0, z0 + 22)], lit ? '#D9A856' : '#3D4D80');
+      poly([Q(v0, z0), Q(v0 + 0.5, z0), Q(v0 + 0.5, z0 + 22), Q(v0, z0 + 22)], lit ? '#D9A856' : dc('#3D4D80'));
     }
   }
   // 故事之窗（大窗）：暗、閃爍或點亮
@@ -316,7 +339,7 @@ function drawBuilding(b, litAmt, flash) {
   const winPts = [P(u0, z0), P(u1, z0), P(u1, z1), P(u0, z1)];
   let col = '#3B4A7A';
   if (litAmt > 0) col = `rgb(${Math.round(59 + (255 - 59) * litAmt)},${Math.round(74 + (214 - 74) * litAmt)},${Math.round(122 + (130 - 122) * litAmt)})`;
-  poly(winPts, col, '#22305A', 2.5);
+  poly(winPts, col, dc('#22305A'), 2.5);
   if (litAmt > 0) {
     const [cx, cy] = P(w / 2, (z0 + z1) / 2);
     glow(cx, cy, 60 * litAmt, 0.45 * litAmt);
@@ -334,75 +357,133 @@ function drawBuilding(b, litAmt, flash) {
   }
   if (b.story) { // 窗框十字
     const m1 = P(w / 2, z0), m2 = P(w / 2, z1), h1 = P(u0, (z0 + z1) / 2), h2 = P(u1, (z0 + z1) / 2);
-    ctx.strokeStyle = '#22305A'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(m1[0], m1[1]); ctx.lineTo(m2[0], m2[1]); ctx.moveTo(h1[0], h1[1]); ctx.lineTo(h2[0], h2[1]); ctx.stroke();
+    ctx.strokeStyle = dc('#22305A'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(m1[0], m1[1]); ctx.lineTo(m2[0], m2[1]); ctx.moveTo(h1[0], h1[1]); ctx.lineTo(h2[0], h2[1]); ctx.stroke();
   }
   // 窗台花箱
-  poly([P(u0 - 0.05, z0 - 4), P(u1 + 0.05, z0 - 4), P(u1 + 0.05, z0), P(u0 - 0.05, z0)], '#22305A');
+  poly([P(u0 - 0.05, z0 - 4), P(u1 + 0.05, z0 - 4), P(u1 + 0.05, z0), P(u0 - 0.05, z0)], dc('#22305A'));
   // 門與門燈
   const du0 = w / 2 - 0.32, du1 = w / 2 + 0.32;
-  poly([P(du0, 0), P(du1, 0), P(du1, 48), P(du0, 48)], '#22305A');
-  poly([P(du0 + 0.05, 0), P(du1 - 0.05, 0), P(du1 - 0.05, 44), P(du0 + 0.05, 44)], b.story ? '#7A5536' : '#3A3550');
+  poly([P(du0, 0), P(du1, 0), P(du1, 48), P(du0, 48)], dc('#22305A'));
+  poly([P(du0 + 0.05, 0), P(du1 - 0.05, 0), P(du1 - 0.05, 44), P(du0 + 0.05, 44)], b.story ? '#7A5536' : dc('#3A3550'));
   const [lx, ly] = P(du1 + 0.12, 56);
   ctx.fillStyle = PAL.lamp; ctx.beginPath(); ctx.arc(lx, ly, 3, 0, 7); ctx.fill(); glow(lx, ly, 22, 0.35);
   // 招牌（劇情編號）
   const [sx, sy] = P(w / 2, 62);
-  ctx.fillStyle = '#F3E6CF'; ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = dc('#F3E6CF'); ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(b.label, sx, sy);
+  if (b.story && litAmt > 0) drawBuildingLife(b, litAmt);
+}
+/** 破關後每棟樓的生活感：窗內換成那個劇情的場景剪影、曬衣繩、門口盆栽（劇情 5 加春聯）。a＝點亮程度 0–1，跟著窗光一起浮現 */
+const BUILDING_LIFE = {
+  story1: { scene: 'desk', clothes: ['#E8E2D6', '#7FA3CF'] },
+  story2: { scene: 'boxes', clothes: ['#9FCB9A', '#F3E6CF'] },
+  story3: { scene: 'table', clothes: ['#E8786E', '#F3E6CF', '#7FA3CF'] },
+  story4: { scene: 'table', clothes: ['#C7756B', '#F3E6CF', '#B9A6D6', '#7FA3CF'] },
+  story5: { scene: 'table', clothes: ['#E8786E', '#F2C230'], couplet: true },
+};
+function drawBuildingLife(b, a) {
+  const L = BUILDING_LIFE[b.id]; if (!L) return;
+  const { gx, gy0, w, d } = b, gy1 = gy0 + d, gx1 = gx + w;
+  const P = (u, z, out = 0) => iso(gx + u, gy1 + out, z), Q = (v, z) => iso(gx1, gy0 + v, z);
+  ctx.save(); ctx.globalAlpha *= a;
+  // 窗內的場景剪影（畫在原本兩個人影旁邊）
+  const z0 = 70 + b.storyRow * 36 - 10, [cx, cy] = P(w / 2, z0 + 21);
+  ctx.fillStyle = 'rgba(110,70,35,0.55)';
+  if (L.scene === 'table') { ctx.fillRect(cx - 15, cy + 4, 30, 3); ctx.fillRect(cx - 12, cy + 7, 2, 8); ctx.fillRect(cx + 10, cy + 7, 2, 8); ctx.beginPath(); ctx.ellipse(cx, cy + 3, 4, 1.6, 0, 0, 7); ctx.fill(); }
+  else if (L.scene === 'desk') { ctx.fillRect(cx + 2, cy + 5, 18, 3); ctx.fillRect(cx + 17, cy + 8, 2, 7); ctx.beginPath(); ctx.moveTo(cx + 16, cy + 5); ctx.lineTo(cx + 13, cy - 4); ctx.lineTo(cx + 18, cy - 8); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(110,70,35,0.55)'; ctx.stroke(); ctx.beginPath(); ctx.arc(cx + 19, cy - 8, 3, 0, 7); ctx.fill(); }
+  else if (L.scene === 'boxes') { ctx.fillRect(cx - 20, cy + 2, 12, 12); ctx.fillRect(cx - 18, cy - 7, 9, 9); ctx.fillRect(cx + 10, cy + 5, 10, 9); }
+  // 右面牆的曬衣繩與衣服
+  const zl = 70 + 36 + 30, v0 = 0.3, v1 = d - 0.3, A0 = Q(v0, zl), A1 = Q(v1, zl);
+  ctx.strokeStyle = '#C9CFDA'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(A0[0], A0[1]); ctx.quadraticCurveTo((A0[0] + A1[0]) / 2, (A0[1] + A1[1]) / 2 + 4, A1[0], A1[1]); ctx.stroke();
+  L.clothes.forEach((c, i) => {
+    const v = v0 + (v1 - v0) * (i + 0.6) / (L.clothes.length + 0.2), sag = 3 * Math.sin(Math.PI * (v - v0) / (v1 - v0));
+    const p = Q(v, zl), q = Q(v + 0.42, zl), dy = sag;
+    poly([[p[0], p[1] + dy], [q[0], q[1] + dy], [q[0], q[1] + dy + 22], [p[0], p[1] + dy + 19]], c, 'rgba(20,28,60,0.6)', 1.2);
+  });
+  // 門口兩盆植物
+  const du0 = w / 2 - 0.32, du1 = w / 2 + 0.32;
+  [du0 - 0.28, du1 + 0.28].forEach(u => {
+    const [x, y] = P(u, 0, 0.12);
+    ctx.fillStyle = '#B5684E'; rr(x - 8, y - 14, 16, 14, 3); ctx.fill();
+    ctx.fillStyle = '#5E9A6A'; ctx.beginPath(); ctx.arc(x, y - 22, 9, 0, 7); ctx.arc(x - 7, y - 17, 6.5, 0, 7); ctx.arc(x + 7, y - 17, 6.5, 0, 7); ctx.fill();
+  });
+  // 劇情 5：門邊的春聯與橫批
+  if (L.couplet) {
+    [[du0 - 0.16, du0 - 0.04], [du1 + 0.04, du1 + 0.16]].forEach(([u0, u1]) => poly([P(u0, 6), P(u1, 6), P(u1, 44), P(u0, 44)], '#D2493C'));
+    poly([P(du0 - 0.1, 47), P(du1 + 0.1, 47), P(du1 + 0.1, 54), P(du0 - 0.1, 54)], '#D2493C');
+  }
+  ctx.restore();
 }
 
 /** 一盞等角路燈 */
 function drawLamp(gx, gy, t) {
-  const [x, y] = iso(gx, gy);
-  ctx.strokeStyle = '#1A2244'; ctx.lineWidth = 4;
+  const [x, y] = iso(gx, gy), on = LAMP_ON;
+  ctx.strokeStyle = dc('#1A2244'); ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 86); ctx.quadraticCurveTo(x, y - 96, x + 10, y - 96); ctx.stroke();
-  ctx.fillStyle = '#1A2244'; poly([[x + 4, y - 98], [x + 18, y - 98], [x + 14, y - 90], [x + 8, y - 90]], '#1A2244');
-  ctx.fillStyle = PAL.lamp; ctx.beginPath(); ctx.arc(x + 11, y - 88, 3.5, 0, 7); ctx.fill();
-  glow(x + 11, y - 88, 34, 0.4);
-  ctx.save(); ctx.globalAlpha = 0.18; ctx.fillStyle = PAL.lamp;
+  ctx.fillStyle = dc('#1A2244'); poly([[x + 4, y - 98], [x + 18, y - 98], [x + 14, y - 90], [x + 8, y - 90]], dc('#1A2244'));
+  ctx.fillStyle = on > 0.5 ? PAL.lamp : '#B9B6A8'; ctx.beginPath(); ctx.arc(x + 11, y - 88, 3.5, 0, 7); ctx.fill();
+  if (on <= 0) return;
+  glow(x + 11, y - 88, 34, 0.4 * on);
+  ctx.save(); ctx.globalAlpha = 0.18 * on; ctx.fillStyle = PAL.lamp;
   ctx.beginPath(); ctx.ellipse(x + 8, y, 40, 16, 0, 0, 7); ctx.fill(); ctx.restore();
 }
 /** 一棵等角的樹 */
 function drawTree(gx, gy, t) {
   const [x, y] = iso(gx, gy), sway = Math.sin(t * 0.8 + gx) * 2;
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y, 22, 9, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#3A2E3A'; ctx.fillRect(x - 4, y - 34, 8, 34);
-  ctx.fillStyle = '#25456A'; ctx.beginPath(); ctx.arc(x + sway, y - 50, 24, 0, 7); ctx.fill();
-  ctx.fillStyle = '#2E5580'; ctx.beginPath(); ctx.arc(x - 9 + sway, y - 58, 15, 0, 7); ctx.arc(x + 11 + sway, y - 46, 14, 0, 7); ctx.fill();
-  ctx.fillStyle = '#3B6A96'; ctx.beginPath(); ctx.arc(x - 5 + sway, y - 64, 7, 0, 7); ctx.fill();
+  ctx.fillStyle = dc('#3A2E3A'); ctx.fillRect(x - 4, y - 34, 8, 34);
+  ctx.fillStyle = dc('#25456A'); ctx.beginPath(); ctx.arc(x + sway, y - 50, 24, 0, 7); ctx.fill();
+  ctx.fillStyle = dc('#2E5580'); ctx.beginPath(); ctx.arc(x - 9 + sway, y - 58, 15, 0, 7); ctx.arc(x + 11 + sway, y - 46, 14, 0, 7); ctx.fill();
+  ctx.fillStyle = dc('#3B6A96'); ctx.beginPath(); ctx.arc(x - 5 + sway, y - 64, 7, 0, 7); ctx.fill();
 }
 /** 長椅 */
 function drawBench(gx, gy) {
   const a = iso(gx, gy, 14), b = iso(gx + 1.2, gy, 14), c = iso(gx + 1.2, gy + 0.35, 14), d = iso(gx, gy + 0.35, 14);
   poly([a, b, c, d], '#6E5238');
   poly([iso(gx, gy, 14), iso(gx + 1.2, gy, 14), iso(gx + 1.2, gy, 30), iso(gx, gy, 30)], '#7C5E42');
-  ctx.strokeStyle = '#2A2440'; ctx.lineWidth = 3;
+  ctx.strokeStyle = dc('#2A2440'); ctx.lineWidth = 3;
   [[gx + 0.1, gy + 0.3], [gx + 1.1, gy + 0.3]].forEach(([u, v]) => { const p = iso(u, v, 0), q = iso(u, v, 14); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); });
 }
 
 /** 整個小城。T 為小城狀態 */
 function drawTown(T, t) {
-  // 天空：夜色，依點亮的窗變淡
-  const lift = T.lift;
-  const top = mixCol([18, 26, 54], [70, 92, 150], lift), bot = mixCol([34, 46, 92], [120, 132, 176], lift);
-  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgb(${top})`); g.addColorStop(1, `rgb(${bot})`);
+  // 天空：照天色階段（破了幾關）從深夜漸漸到早晨
+  const S = dayState(T.day == null ? 0 : T.day), top = S.top.join(','), rm = RM();
+  LAMP_ON = S.lamp; DAY_K = S.colK; DC_CACHE.k !== DAY_K && (DC_CACHE.k = DAY_K, DC_CACHE.m = {});
+  const g = ctx.createLinearGradient(0, 0, 0, 380); g.addColorStop(0, `rgb(${top})`); g.addColorStop(0.62, `rgb(${S.mid})`); g.addColorStop(1, `rgb(${S.bot})`);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // 太陽（破曉後從左邊的遠景後面升起）
+  if (S.sun[2] > 0) { const [ux, uy, ua] = S.sun; glow(ux, uy, 170, 0.45 * ua, '255,220,160'); ctx.globalAlpha = ua; ctx.fillStyle = S.day > 4.5 ? '#FFF6DA' : '#FFD58A'; ctx.beginPath(); ctx.arc(ux, uy, 32, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  // 白天的雲
+  if (S.cloud > 0) for (let i = 0; i < 5; i++) { const cx = ((i * 330 + (rm ? 0 : t * 5)) % 1650) - 180, cy = 60 + (i % 3) * 46; ctx.fillStyle = `rgba(255,255,255,${0.75 * S.cloud})`; ctx.beginPath(); ctx.ellipse(cx, cy, 70, 16, 0, 0, 7); ctx.ellipse(cx + 34, cy - 12, 40, 16, 0, 0, 7); ctx.ellipse(cx - 30, cy - 6, 30, 12, 0, 0, 7); ctx.fill(); }
   // 星星與月亮（螢幕座標，不隨鏡頭）
   for (let i = 0; i < 70; i++) {
     const sx = (i * 197) % W, sy = (i * 113) % 300, tw = 0.5 + 0.5 * Math.sin(t * 1.3 + i);
-    ctx.fillStyle = `rgba(246,231,184,${(0.25 + 0.5 * tw) * (1 - lift)})`; ctx.fillRect(sx, sy, 2, 2);
+    if (S.stars <= 0) break;
+    ctx.fillStyle = `rgba(246,231,184,${(0.25 + 0.5 * tw) * S.stars})`; ctx.fillRect(sx, sy, 2, 2);
   }
-  ctx.fillStyle = '#F6E7B8'; ctx.beginPath(); ctx.arc(1120, 90, 30, 0, 7); ctx.fill();
-  ctx.fillStyle = `rgb(${top})`; ctx.beginPath(); ctx.arc(1134, 80, 27, 0, 7); ctx.fill();
+  if (S.moon[2] > 0) { // 彎月往右下沉、慢慢淡掉
+    const [mx, my, ma] = S.moon; ctx.globalAlpha = ma;
+    ctx.fillStyle = '#F6E7B8'; ctx.beginPath(); ctx.arc(mx, my, 30, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgb(${dayState(T.day || 0, my / 380).sky})`; ctx.beginPath(); ctx.arc(mx + 14, my - 10, 27, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
   // 遠方剪影
-  ctx.fillStyle = `rgba(20,28,60,${0.8 - lift * 0.4})`;
+  ctx.fillStyle = `rgba(${S.skyline},${S.skylineA})`;
   for (let i = 0; i < 14; i++) { const bx = i * 100 - ((camX * 0.2) % 100), bh = 60 + ((i * 37) % 70); ctx.fillRect(bx, 330 - bh, 70, bh + 200); }
   // 地面：人行道＋石板街（一路延伸到商店街）
-  for (let gy = -1; gy < 6; gy++) for (let gx = -2; gx < 46; gx++) {
-    const c = gy < 0 ? '#46527F' : ((gx + gy) % 2 ? PAL.stone : PAL.stone2);
-    poly([iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], c, 'rgba(20,28,60,0.35)', 1);
+  // 街道外側也鋪滿（人行道、再過去是草地），畫面下方才不會露出天空；只畫畫面裡看得到的格子
+  for (let gy = -1; gy < 20; gy++) for (let gx = -16; gx < 48; gx++) {
+    const a = iso(gx, gy), cxp = a[0], cyp = a[1];
+    if (cxp < -ISO.hw * 2 || cxp > W + ISO.hw * 2 || cyp < -ISO.hh * 3 || cyp > H + ISO.hh) continue;
+    const street = gy >= -1 && gy < 6 && gx >= -2 && gx < 46, edge = gy === 6 || gy === 7;
+    if (gy < 6 && !street) continue;
+    const c = street ? (gy < 0 ? dc('#46527F') : dc((gx + gy) % 2 ? PAL.stone : PAL.stone2)) : edge ? dc('#3E5566') : dc((gx * 3 + gy) % 5 ? '#2A3F4E' : '#33495A');
+    poly([a, iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], c, street || edge ? 'rgba(20,28,60,0.35)' : null, 1);
+    if (!street && !edge && (gx * 7 + gy * 13) % 9 === 0) { const [tx, ty] = iso(gx + 0.5, gy + 0.5); ctx.fillStyle = dc('#21323F'); ctx.beginPath(); ctx.arc(tx - 5, ty, 5, Math.PI, 0); ctx.arc(tx + 3, ty - 1, 6, Math.PI, 0); ctx.arc(tx + 10, ty, 4, Math.PI, 0); ctx.fill(); }
   }
+  poly([iso(-2, 6), iso(46, 6), iso(46, 6.1), iso(-2, 6.1)], dc('#5A6694')); // 街道和外側人行道之間的路緣
   // 人行道邊緣
-  poly([iso(-2, 0), iso(46, 0), iso(46, 0.12), iso(-2, 0.12)], '#5A6694');
+  poly([iso(-2, 0), iso(46, 0), iso(46, 0.12), iso(-2, 0.12)], dc('#5A6694'));
   // 商店街的櫥窗光灑在人行道上
   for (const s of T.shops) { const [x, y] = iso(s.gx + 1.3, 0.6); glow(x, y, 130, s.open ? 0.3 : 0.16); }
   // 窗光沿街擴散（招牌效果）
@@ -412,6 +493,12 @@ function drawTown(T, t) {
     const spread = T.spread[b.id] == null ? 1 : T.spread[b.id];
     const [dx, dy] = iso(b.gx + b.w / 2, b.gy0 + b.d + 0.4);
     glow(dx, dy, 120 * L, 0.32 * L);
+    if (spread >= 1) { // 擴散完成：12 個重疊光暈合成一條沿街的光帶，同一塊地面不再重複塗
+      const y0 = b.gy0 + b.d + 1.6, cxg = b.gx + b.w / 2;
+      const [ax, ay] = iso(cxg - 6 * 1.6, y0 + 1.5), [bx, by] = iso(cxg + 6 * 1.6, y0 + 1.5);
+      glowBand(ax, ay, bx, by, 110 * L, tune.glow_band_alpha * L);
+      continue;
+    }
     for (let k = 1; k <= 6; k++) {
       const f = Math.min(1, Math.max(0, spread * 7 - k));
       if (f <= 0) continue;
@@ -428,7 +515,7 @@ function drawTown(T, t) {
   for (const b of T.buildings) if (b.story) {
     const [sx, sy] = iso(b.gx + b.w + 0.2, b.gy0 + b.d, 70 + b.storyRow * 36 + 30);
     const st = T.stars[b.id] || [];
-    for (let i = 0; i < 3; i++) star5(sx + 8 + i * 18, sy - 8, 7, st[i] ? PAL.lamp : 'rgba(255,255,255,0.08)', st[i] ? '#B5862D' : 'rgba(255,255,255,0.5)');
+    for (let i = 0; i < 3; i++) star5(sx + 8 + i * 18, sy - 8, 7, st[i] ? PAL.lamp : 'rgba(255,255,255,0.08)', st[i] ? '#B5862D' : DAY_K > 0.5 ? 'rgba(74,60,52,0.55)' : 'rgba(255,255,255,0.5)');
   }
   // 還沒亮的故事之窗：門上方跳動的光標
   for (const b of T.buildings) if (b.story && !T.litAmt[b.id]) {
@@ -437,7 +524,7 @@ function drawTown(T, t) {
     poly([[mx - 10, my - 12], [mx + 10, my - 12], [mx, my + 4]], PAL.lamp, '#B5862D', 2);
   }
   // 夜色遮罩
-  ctx.fillStyle = `rgba(10,14,40,${Math.max(0, 0.32 - lift * 0.5)})`; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = `rgba(10,14,40,${S.mask})`; ctx.fillRect(0, 0, W, H);
   // 前景：依深度排序
   const items = [];
   T.props.forEach(p => items.push({ d: p.gx + p.gy, f: () => p.kind === 'lamp' ? drawLamp(p.gx, p.gy, t) : p.kind === 'tree' ? drawTree(p.gx, p.gy, t) : drawBench(p.gx, p.gy) }));
@@ -452,6 +539,11 @@ function drawTown(T, t) {
   items.push({ d: T.p.gx + T.p.gy, f: () => { const [x, y] = iso(T.p.gx, T.p.gy); drawHero(x, y, 0.5, T.p.dir, T.p.moving ? T.p.walk : 0); } });
   items.sort((a, b) => a.d - b.d).forEach(i => i.f());
   drawStreetBanner(CITY.streetStart + 0.2);
+  // 日光：天亮後整個小城蓋一層亮光（screen 讓夜晚的深藍變淺），日出時偏暖
+  if (S.light[3] > 0) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgba(${S.light.slice(0, 3).join(',')},${S.light[3]})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  // 早晨的鳥（減少動態效果時停在原地）
+  if (S.birds > 0) { ctx.strokeStyle = `rgba(60,70,100,${0.7 * S.birds})`; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) { const k = rm ? 0.3 : (t * 0.03 + i * 0.13) % 1, bx = -60 + k * (W + 120), by = 110 + i * 22 + Math.sin(t * 2 + i) * 4, fl = rm ? 4 : 4 + 3 * Math.sin(t * 9 + i * 2); ctx.beginPath(); ctx.moveTo(bx - 9, by - fl); ctx.quadraticCurveTo(bx - 4, by - 2, bx, by); ctx.quadraticCurveTo(bx + 4, by - 2, bx + 9, by - fl); ctx.stroke(); } }
   // 點擊目標
   if (T.target) {
     const [x, y] = iso(T.target[0], T.target[1]);
@@ -471,18 +563,70 @@ function drawTown(T, t) {
 function mixCol(a, b, f) { return a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(','); }
 
 // ---------------------------------------------------------------------------------------------
+// 小城的天色：每破一關天亮一階段（0 深夜、1 凌晨、2 天將亮、3 破曉、4 日出、5 早晨）
+// 顏色都是 [r,g,b]；moon / sun 是 [x, y, 透明度]（螢幕座標）；light 是日光層 [r,g,b,強度]
+const DAY_STAGES = [
+  { top: [18, 26, 54],   mid: [26, 36, 74],    bot: [34, 46, 92],    stars: 1,    moon: [1120, 90, 1],   sun: [240, 420, 0],  skyline: [20, 28, 60],   skylineA: 0.8,  mask: 0.32, light: [0, 0, 0, 0],          cloud: 0,   birds: 0 },
+  { top: [16, 24, 58],   mid: [30, 40, 84],    bot: [48, 56, 106],   stars: 0.7,  moon: [1135, 130, 1],  sun: [240, 420, 0],  skyline: [22, 30, 64],   skylineA: 0.8,  mask: 0.28, light: [0, 0, 0, 0],          cloud: 0,   birds: 0 },
+  { top: [26, 34, 80],   mid: [58, 60, 120],   bot: [118, 92, 150],  stars: 0.4,  moon: [1150, 180, 0.9], sun: [240, 400, 0], skyline: [34, 36, 78],   skylineA: 0.82, mask: 0.2,  light: [120, 110, 170, 0.06], cloud: 0,   birds: 0 },
+  { top: [56, 74, 136],  mid: [150, 120, 170], bot: [242, 168, 150], stars: 0.12, moon: [1165, 240, 0.45], sun: [240, 340, 0.35], skyline: [62, 56, 104], skylineA: 0.85, mask: 0.1, light: [255, 170, 150, 0.12], cloud: 0.15, birds: 0 },
+  { top: [104, 150, 212], mid: [200, 190, 200], bot: [252, 204, 140], stars: 0,   moon: [1180, 300, 0],  sun: [250, 250, 1],  skyline: [150, 140, 170], skylineA: 0.65,  mask: 0.03, light: [255, 186, 120, 0.2],  cloud: 0.5, birds: 0.5 },
+  { top: [110, 178, 236], mid: [170, 212, 242], bot: [214, 232, 246], stars: 0,   moon: [1180, 300, 0],  sun: [300, 120, 1],  skyline: [176, 196, 214], skylineA: 0.55, mask: 0,   light: [255, 245, 225, 0.08], cloud: 1,   birds: 1 },
+];
+/** 白天的顏色：天亮時小城本身的顏色從夜晚的深藍換成這些（鍵＝夜晚的顏色） */
+const DAY_COL = {
+  '#2C3A6B': '#D9C3A0', '#33406F': '#E2B49A', '#2E3D70': '#C7CDB0', '#3B4D86': '#C4AE8E', // 大樓左面、右面
+  '#3A4A80': '#EFD9B4', '#34457A': '#D9C8E0', '#4A5C96': '#D2BC98', '#43558F': '#BFAFC8', // 店面
+  '#4C5E98': '#A8705A', '#5A6CA8': '#8C5A48', '#44558A': '#8FA6BE', '#3D4D80': '#7F96AE', '#5F6E9E': '#B8BCC2', '#6E7DB0': '#CDD0D4', // 屋頂、窗、水塔
+  '#22305A': '#6B5444', '#1A2244': '#5E6068', '#2A2440': '#5A4A40', '#3A3550': '#7A6A5E', // 門窗框、路燈桿、長椅腳、一般門
+  '#2A3F4E': '#9CC27E', '#33495A': '#8DB872', '#3E5566': '#B9B2A2', '#21323F': '#6E9E5A', // 草地（兩色）、外側人行道、草叢
+  '#3A4775': '#CFC6B4', '#334069': '#C2B8A4', '#46527F': '#B4AC9C', '#5A6694': '#958E80', // 石板、人行道
+  '#3A2E3A': '#6E5440', '#F3E6CF': '#4A3C34', // 樹幹、大樓招牌字
+  '#25456A': '#4F8A4E', '#2E5580': '#62A05A', '#3B6A96': '#86BC6A', // 樹
+};
+let DAY_K = 0;
+const DC_CACHE = { k: 0, m: {} };
+/** 某個夜晚顏色在目前天色下的樣子（DAY_K 0＝夜晚原色、1＝DAY_COL 的白天色） */
+function dc(hex) {
+  const day = DAY_COL[hex]; if (!day || DAY_K <= 0) return hex;
+  const m = DC_CACHE.m; if (m[hex]) return m[hex];
+  const a = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16)), b = [1, 3, 5].map(i => parseInt(day.substr(i, 2), 16));
+  return (m[hex] = `rgb(${mixCol(a, b, DAY_K)})`);
+}
+/** 路燈亮的程度（drawTown 每格更新，drawLamp 讀取） */
+let LAMP_ON = 1;
+/**
+ * 某個天色程度（0–5，可以有小數）的樣子：前後兩個階段內插。
+ * yk（0–1）給了的話，另外回傳天空在那個高度的顏色 sky（彎月缺角用）。
+ */
+function dayState(day, yk) {
+  const d = Math.max(0, Math.min(DAY_STAGES.length - 1, day)), i = Math.min(DAY_STAGES.length - 2, Math.floor(d)), f = d - i, A = DAY_STAGES[i], B = DAY_STAGES[i + 1];
+  const L = (a, b) => a + (b - a) * f, LA = (a, b) => a.map((v, k) => Math.round(L(v, b[k]) * 100) / 100);
+  const o = { day: d };
+  for (const k of ['top', 'mid', 'bot', 'skyline']) o[k] = LA(A[k], B[k]).map(Math.round);
+  for (const k of ['moon', 'sun', 'light']) o[k] = LA(A[k], B[k]);
+  for (const k of ['stars', 'skylineA', 'mask', 'cloud', 'birds']) o[k] = L(A[k], B[k]);
+  o.mid = o.mid.join(','); o.bot = o.bot.join(','); o.skyline = o.skyline.join(',');
+  const lo = tune.lamp_off_from, hi = Math.max(lo + 0.01, tune.lamp_off_to);
+  o.lamp = 1 - Math.max(0, Math.min(1, (d - lo) / (hi - lo)));
+  o.colK = Math.max(0, Math.min(1, (d - tune.day_color_from) / (5 - tune.day_color_from))); // 顏色從破曉開始換
+  if (yk != null) { const top = o.top, mid = o.mid.split(',').map(Number), y = Math.max(0, Math.min(1, yk)); o.sky = (y < 0.62 ? top.map((v, k) => Math.round(v + (mid[k] - v) * y / 0.62)) : mid).join(','); }
+  return o;
+}
+
+// ---------------------------------------------------------------------------------------------
 // 商店街：店面、櫥窗、零錢、街口的布條
 function clipPoly(pts, fn) { ctx.save(); ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath(); ctx.clip(); fn(); ctx.restore(); }
 /** 一間等角店面：s 來自 CITY.shops，加上 gy0、w、d、h、顏色 */
 function drawShop(s, t) {
   const { gx, gy0, w, d, h } = s, gy1 = gy0 + d, gx1 = gx + w;
   const P = (u, z, out = 0) => iso(gx + u, gy1 + out, z), Q = (v, z) => iso(gx1, gy0 + v, z);
-  poly([P(0, 0), P(w, 0), P(w, h), P(0, h)], s.colL);
-  poly([Q(0, 0), Q(d, 0), Q(d, h), Q(0, h)], s.colR);
-  poly([iso(gx, gy0, h), iso(gx1, gy0, h), iso(gx1, gy1, h), iso(gx, gy1, h)], PAL.roof);
-  poly([iso(gx, gy0, h + 6), iso(gx1, gy0, h + 6), iso(gx1, gy1, h + 6), iso(gx, gy1, h + 6)], null, '#5A6CA8', 2);
-  [0.5, w - 1.1].forEach((u, i) => poly([P(u, 118), P(u + 0.6, 118), P(u + 0.6, 142), P(u, 142)], i === 0 ? '#E8B860' : PAL.winDark));
-  [0.6, 1.6].forEach(v => poly([Q(v, 118), Q(v + 0.6, 118), Q(v + 0.6, 142), Q(v, 142)], '#3D4D80'));
+  poly([P(0, 0), P(w, 0), P(w, h), P(0, h)], dc(s.colL));
+  poly([Q(0, 0), Q(d, 0), Q(d, h), Q(0, h)], dc(s.colR));
+  poly([iso(gx, gy0, h), iso(gx1, gy0, h), iso(gx1, gy1, h), iso(gx, gy1, h)], dc(PAL.roof));
+  poly([iso(gx, gy0, h + 6), iso(gx1, gy0, h + 6), iso(gx1, gy1, h + 6), iso(gx, gy1, h + 6)], null, dc('#5A6CA8'), 2);
+  [0.5, w - 1.1].forEach((u, i) => poly([P(u, 118), P(u + 0.6, 118), P(u + 0.6, 142), P(u, 142)], i === 0 ? '#E8B860' : dc(PAL.winDark)));
+  [0.6, 1.6].forEach(v => poly([Q(v, 118), Q(v + 0.6, 118), Q(v + 0.6, 142), Q(v, 142)], dc('#3D4D80')));
   // 一樓櫥窗：開店的亮暖光，準備中的暗一點
   const win = [P(0.25, 8), P(w - 1.05, 8), P(w - 1.05, 66), P(0.25, 66)];
   poly(win, s.open ? '#F7DFB0' : '#B9A88A');
@@ -492,10 +636,10 @@ function drawShop(s, t) {
     (SHOP_WINDOW[s.window] || (() => {}))(cx, cy, t);
     if (!s.open) { ctx.fillStyle = 'rgba(40,40,70,0.35)'; ctx.fillRect(cx - 200, cy - 100, 400, 200); }
   });
-  poly(win, null, '#22305A', 3);
+  poly(win, null, dc('#22305A'), 3);
   // 門
   const du0 = w - 0.9, du1 = w - 0.3;
-  poly([P(du0, 0), P(du1, 0), P(du1, 56), P(du0, 56)], '#22305A');
+  poly([P(du0, 0), P(du1, 0), P(du1, 56), P(du0, 56)], dc('#22305A'));
   poly([P(du0 + 0.05, 0), P(du1 - 0.05, 0), P(du1 - 0.05, 52), P(du0 + 0.05, 52)], '#7A5536');
   poly([P(du0 + 0.12, 26), P(du1 - 0.12, 26), P(du1 - 0.12, 46), P(du0 + 0.12, 46)], s.open ? '#FFD9A0' : '#6E6070');
   if (!s.open) { // 門上掛的「準備中」小牌
@@ -564,7 +708,7 @@ function drawBucket(gx, gy) {
 /** 商店街街口：兩根柱子和橫跨的布條 */
 function drawStreetBanner(gx) {
   const a = iso(gx, -0.3), b = iso(gx, 4.7), H2 = 150;
-  ctx.strokeStyle = '#1A2244'; ctx.lineWidth = 5;
+  ctx.strokeStyle = dc('#1A2244'); ctx.lineWidth = 5;
   [a, b].forEach(p => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0], p[1] - H2); ctx.stroke(); });
   const c = iso(gx, 1.0, H2 - 6), d = iso(gx, 3.4, H2 - 6);
   poly([[c[0], c[1] - 22], [d[0], d[1] - 22], [d[0], d[1] + 8], [c[0], c[1] + 8]], '#F3E6CF', '#B5862D', 2);

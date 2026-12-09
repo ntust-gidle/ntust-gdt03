@@ -15,7 +15,12 @@ window.CONFIG = {
   cat_follow_gap: { value: 0.9, min: 0.3, max: 3, step: 0.1 },   // tiles the cat keeps behind
   door_reach: { value: 1.3, min: 0.5, max: 3, step: 0.1 },       // tiles from a door to show its prompt
   window_glow_time: { value: 3.2, min: 0.5, max: 8, step: 0.1 }, // seconds the window light spreads down the street
-  night_lift_per_window: { value: 0.12, min: 0, max: 0.3, step: 0.01 }, // how much the night fades per lit window
+  glow_band_alpha: { value: 0.42, min: 0, max: 1, step: 0.01 },   // town: strength of the light band a lit window spreads along the street once the spread animation ends
+  day_shift_time: { value: 3.5, min: 0.5, max: 10, step: 0.1 },  // seconds the town sky takes to move one stage brighter after a story is cleared
+  day_preview: { value: -1, min: -1, max: 5, step: 0.25 },       // test only: -1 = follow cleared stories; 0–5 forces that sky stage (0 deep night … 5 morning)
+  day_color_from: { value: 2.6, min: 0, max: 4.9, step: 0.1 },   // sky stage where buildings, street and trees start changing from night blue to daytime colours
+  lamp_off_from: { value: 3.3, min: 0, max: 5, step: 0.1 },      // sky stage where street lamps start to fade
+  lamp_off_to: { value: 4.2, min: 0, max: 5, step: 0.1 },        // sky stage where street lamps are fully off
 
   // ---- 房間 ----
   room_walk_speed: { value: 520, min: 100, max: 1200, step: 10 }, // px per second

@@ -219,12 +219,12 @@ ROOM_LOGIC.story2 = {
   },
   interact(id, h, R, L) {
     switch (id) {
-      case 'notes': R.wallSolved ? openWallView() : openSort(); return;
+      case 'notes': R.wallSolved ? openMapView2() : openMap2(); return;
       case 'lease': R.leaseSeen = true; openDoc2('lease'); return;
       case 'letter': R.letterSeen = true; openDoc2('letter'); return;
       case 'laptop':
         if (R.folderOpen) showClue('compare');
-        else openLock();
+        else openScale2();
         return;
       case 'drawer':
         if (R.cutterTaken) { catSay(L.drawerEmpty, 2); return; }
@@ -267,6 +267,154 @@ function openDoc2(k) {
   const R = state.room;
   if (R.leaseSeen && R.letterSeen && !R.folderOpen) setTimeout(() => whenFree(() => catSay(ST.look.bothDocs, 5)), 400);
 }
+/** 劇情 2：城市地圖（SVG 560×400）。pins = { spotId: note } 已釘上的；route = 畫出五週路線 */
+function map2SVG(pins = {}, route = false) {
+  const M = ST.puzzles.map, lbl = (x, y, t, c = '#5A4A3A', sz = 15) => `<text x="${x}" y="${y}" font-size="${sz}" fill="${c}" text-anchor="middle" font-weight="bold">${t}</text>`;
+  const spot = s => {
+    const n = pins[s.id];
+    return n ? `<g><circle cx="${s.x}" cy="${s.y}" r="13" fill="${n.color}" stroke="#8C6A4A" stroke-width="2"/><circle cx="${s.x}" cy="${s.y - 10}" r="5" fill="#E8564A"/><text x="${s.x}" y="${s.y + 5}" font-size="12" text-anchor="middle" fill="#5A4A3A" font-weight="bold">${M.notes.indexOf(n) + 1}</text></g>`
+      : `<circle cx="${s.x}" cy="${s.y}" r="14" fill="rgba(255,255,255,0.55)" stroke="#B5862D" stroke-width="2" stroke-dasharray="4 3"/>`;
+  };
+  const pts = M.notes.map(n => M.spots.find(s => s.id === n.spot)).map(s => `${s.x},${s.y}`).join(' ');
+  return `<svg viewBox="0 0 560 400" width="560" height="400" style="display:block">
+    <rect width="560" height="400" rx="8" fill="#F6EFDF"/>
+    <g stroke="#E4D8BF" stroke-width="8">${[60, 120, 180, 320].map(y => `<line x1="0" y1="${y}" x2="560" y2="${y}"/>`).join('')}${[60, 160, 250, 400, 520].map(x => `<line x1="${x}" y1="0" x2="${x}" y2="400"/>`).join('')}</g>
+    <path d="M0 300 Q120 280 170 400 L0 400Z" fill="#BFD8EC"/><path d="M0 290 Q130 268 186 400" stroke="#9EC2DE" stroke-width="6" fill="none"/>${lbl(48, 370, '河堤', '#3E6A8C')}
+    <rect x="200" y="30" width="180" height="120" rx="6" fill="#CFE3C4" stroke="#8FB07E" stroke-width="3"/>${lbl(290, 95, '學校', '#3D6B33', 22)}
+    <rect x="276" y="146" width="28" height="8" fill="#F6EFDF"/>${lbl(290, 168, '後門', '#3D6B33', 12)}
+    <rect x="40" y="152" width="110" height="44" rx="4" fill="#F4D9A8" stroke="#C99A52" stroke-width="2"/>${lbl(95, 180, '菜市場', '#8A5A1E')}
+    <rect x="0" y="246" width="560" height="30" fill="#CFC6B6"/><line x1="0" y1="261" x2="560" y2="261" stroke="#FFF" stroke-width="2" stroke-dasharray="14 10"/>${lbl(120, 266, '中 正 大 道', '#6E6878', 13)}
+    <rect x="452" y="250" width="40" height="22" rx="4" fill="#4F7CB8"/>${lbl(472, 266, '捷運', '#FFF', 12)}
+    <rect x="380" y="296" width="150" height="84" rx="10" fill="#A9D39A" stroke="#7DAF6C" stroke-width="2"/>${lbl(455, 344, '公園', '#2F5E27')}
+    <rect x="430" y="60" width="80" height="20" rx="3" fill="#E7E1D4"/>${lbl(470, 75, '便利商店', '#6E6878', 11)}
+    ${route ? `<polyline id="route" points="${pts}" fill="none" stroke="#E8786E" stroke-width="4" stroke-dasharray="10 7" stroke-linecap="round"/>` : ''}
+    ${M.spots.map(spot).join('')}
+  </svg>`;
+}
+/** 劇情 2：便條卡（地圖旁的一張） */
+function map2Note(n) { return `<div class="mnote" data-n="${n.id}" style="background:${n.color}"><b>${n.week}・${n.date}</b><span class="w">${n.where}</span><span>${n.note}</span></div>`; }
+
+/** 劇情 2 機關 1：把看房便條釘回地圖。釘對會吸住，釘錯會彈回去；五張都釘好，路線依週次連起來 */
+function openMap2() {
+  const M = ST.puzzles.map, R = state.room, pins = {};
+  const m = openModal(`<h2>${M.title}</h2><p class="sub">${M.sub}</p>
+    <div class="mapwrap"><div class="mapbox" id="mbox"></div><div class="mpool" id="mpool"></div></div>
+    <div class="err" id="mMsg" style="text-align:center"></div>`, { style: 'width:960px' });
+  const box = m.querySelector('#mbox'), pool = m.querySelector('#mpool'), msg = m.querySelector('#mMsg'); let sel = null;
+  const order = M.notes.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const draw = () => {
+    box.innerHTML = map2SVG(pins) + M.spots.map(s => pins[s.id] ? '' : `<div class="mspot" data-spot="${s.id}" data-drop="1" style="left:${s.x - 22}px;top:${s.y - 22}px"></div>`).join('');
+    box.querySelectorAll('.mspot').forEach(el => el.onclick = () => { if (sel) tryPin(sel, el.dataset.spot); });
+  };
+  const tryPin = (id, spotId) => {
+    const n = M.notes.find(x => x.id === id), el = pool.querySelector(`[data-n="${id}"]`);
+    sel = null; pool.querySelectorAll('.mnote').forEach(x => x.classList.remove('sel'));
+    if (n.spot !== spotId) {
+      SFX.wrong(); msg.textContent = M.wrong.replace('{where}', n.where);
+      if (el && !RM()) gs.fromTo(el, { x: -10 }, { x: 0, duration: 0.4, ease: 'elastic.out(1,0.3)' });
+      return;
+    }
+    SFX.snap(); msg.textContent = ''; pins[spotId] = n; el && el.remove(); draw();
+    if (Object.keys(pins).length === M.notes.length) finish();
+  };
+  order.forEach(i => {
+    const n = M.notes[i], wrap = document.createElement('div'); wrap.innerHTML = map2Note(n); const el = wrap.firstChild; pool.append(el);
+    makeDraggable(el, {
+      onClick() { pool.querySelectorAll('.mnote').forEach(x => x.classList.remove('sel')); sel = sel === n.id ? null : n.id; if (sel) el.classList.add('sel'); SFX.click(); },
+      onDrop(x, y, ev) { const s = [...box.querySelectorAll('.mspot')].find(t => overEl(t, ev)); if (s) tryPin(n.id, s.dataset.spot); },
+    });
+  });
+  draw();
+  function finish() {
+    box.innerHTML = map2SVG(pins, true);
+    const line = box.querySelector('#route');
+    if (!RM()) { const len = line.getTotalLength(); line.style.strokeDasharray = `${len}`; gs.fromTo(line, { strokeDashoffset: len }, { strokeDashoffset: 0, duration: tune.route_draw_time, ease: 'power1.inOut', onComplete: () => { line.style.strokeDasharray = '10 7'; } }); }
+    SFX.chime(); msg.innerHTML = `<span style="color:#26304F">${M.done}</span>`;
+    setTimeout(() => { closeModal(m); R.wallSolved = true; giveClue(M.clue, ...M.at); }, tune.route_draw_time * 1000 + 1400);
+  }
+}
+/** 劇情 2：釘好的地圖，可以重看路線和每張便條 */
+function openMapView2() {
+  const M = ST.puzzles.map, pins = {}; M.notes.forEach(n => pins[n.spot] = n);
+  const m = openModal(`<h2>${M.viewTitle}</h2><p class="sub">${M.viewSub}</p>
+    <div class="mapwrap"><div class="mapbox">${map2SVG(pins, true)}</div><div class="mpool">${M.notes.map(map2Note).join('')}</div></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="mvCard">看線索卡</button></div>`, { style: 'width:960px' });
+  m.querySelector('#mvCard').onclick = () => { closeModal(m); showClue(M.clue); };
+}
+
+/** 劇情 2 機關 2：預算天秤。左邊月租，右邊放補助＋鈔票；平衡（而且放了補助、沒放押金）就打開資料夾 */
+function openScale2() {
+  const S = ST.puzzles.scale, R = state.room, right = []; // right：{ kind:'bill'|'subsidy', v }
+  const fmt = v => v.toLocaleString('en-US');
+  const tray = [
+    ...(R.letterSeen ? [{ kind: 'subsidy', v: S.subsidy, name: S.subsidyName }] : []),
+    ...(R.leaseSeen ? [{ kind: 'deposit', v: S.deposit, name: S.depositName }] : []),
+    ...S.bills.map(v => ({ kind: 'bill', v, name: `${fmt(v)} 元` })),
+  ];
+  const m = openModal(`<h2>${S.title}</h2><p class="sub">${S.sub}</p>
+    <div class="scalebox"><svg viewBox="0 0 700 300" width="700" height="300" id="scSvg">
+      <rect x="330" y="120" width="40" height="160" rx="6" fill="#8C6A4A"/><rect x="270" y="270" width="160" height="18" rx="6" fill="#6E5A44"/>
+      <g id="beam"><rect x="120" y="104" width="460" height="12" rx="6" fill="#B5862D"/><circle cx="350" cy="110" r="12" fill="#F2C36B" stroke="#8C6A4A" stroke-width="3"/></g>
+      <g id="panL"></g><g id="panR"></g>
+    </svg><div class="scdrop" id="scDrop" data-drop="1"></div></div>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-top:4px"><span id="scL" class="sub"></span><span id="scR" class="sub"></span></div>
+    <div class="sctray" id="scTray">${tray.map((t, i) => `<button class="scitem ${t.kind}" data-i="${i}">${t.kind === 'bill' ? '' : `<b>${t.name}</b>`}<span>${t.kind === 'bill' ? t.name : fmt(t.v) + ' 元'}</span></button>`).join('')}</div>
+    <div class="sub" style="text-align:center">點一下或拖到右邊盤子放上去；點下面的項目可以拿掉一張。</div>
+    <div class="sctray" id="scIn"></div>
+    <div class="err" id="scMsg" style="text-align:center"></div>`, { style: 'width:780px' });
+  const beam = m.querySelector('#beam'), panL = m.querySelector('#panL'), panR = m.querySelector('#panR'), msg = m.querySelector('#scMsg');
+  const tilt = { a: 0 }; let done = false;
+  const panSVG = (cx, cy, items, label) => `<line x1="${cx}" y1="${cy - 60}" x2="${cx - 60}" y2="${cy}" stroke="#8C6A4A" stroke-width="2"/><line x1="${cx}" y1="${cy - 60}" x2="${cx + 60}" y2="${cy}" stroke="#8C6A4A" stroke-width="2"/>
+    ${items}<path d="M${cx - 80} ${cy} h160 q-10 22 -80 22 q-70 0 -80 -22z" fill="#D9B77A" stroke="#8C6A4A" stroke-width="2"/>
+    <text x="${cx}" y="${cy + 46}" font-size="18" text-anchor="middle" fill="#26304F" font-weight="bold">${label}</text>`;
+  const stack = (cx, cy) => {
+    let h = '', y = cy - 6; const bills = right.filter(r => r.kind === 'bill').sort((a, b) => b.v - a.v);
+    right.filter(r => r.kind === 'subsidy').forEach(() => { h += `<rect x="${cx - 46}" y="${y - 22}" width="92" height="22" rx="3" fill="#FFFFFF" stroke="#4F7CB8" stroke-width="2"/><text x="${cx}" y="${y - 6}" font-size="12" text-anchor="middle" fill="#4F7CB8">補貼 4,000</text>`; y -= 24; });
+    bills.forEach((b, i) => { const c = b.v === 1000 ? '#7FB2D8' : b.v === 500 ? '#C9A7D8' : '#E89A8E'; h += `<rect x="${cx - 40 + (i % 2) * 4}" y="${y - 5}" width="80" height="5" rx="1.5" fill="${c}" stroke="rgba(0,0,0,0.2)"/>`; y -= 3; });
+    return h;
+  };
+  const sumR = () => right.reduce((a, r) => a + r.v, 0), cash = () => right.filter(r => r.kind === 'bill').reduce((a, r) => a + r.v, 0);
+  const place = () => {
+    const a = tilt.a * Math.PI / 180, dy = 220 * Math.sin(a), lx = 350 - 220 * Math.cos(a), rx = 350 + 220 * Math.cos(a);
+    beam.setAttribute('transform', `rotate(${tilt.a} 350 110)`);
+    panL.innerHTML = panSVG(lx, 110 - dy + 70, R.leaseSeen ? `<rect x="${lx - 50}" y="${110 - dy + 42}" width="100" height="28" rx="3" fill="#FFFBF2" stroke="#C0392B" stroke-width="2"/><text x="${lx}" y="${110 - dy + 61}" font-size="13" text-anchor="middle" fill="#C0392B">租約</text>` : '', R.leaseSeen ? `月租 ${fmt(S.rent)}` : S.rentUnknown);
+    panR.innerHTML = panSVG(rx, 110 + dy + 70, stack(rx, 110 + dy + 70), fmt(sumR()));
+  };
+  const update = () => {
+    const L = R.leaseSeen ? S.rent : 0, diff = L - sumR();
+    let target = Math.max(-1, Math.min(1, diff / Math.max(L, 1))) * -tune.scale_tilt_max;
+    if (diff && Math.abs(target) < tune.scale_tilt_min) target = Math.sign(target) * tune.scale_tilt_min; // 差一點點也要看得出來
+    if (RM()) { tilt.a = target; place(); } else gs.to(tilt, { a: target, duration: 0.5, ease: 'power2.out', onUpdate: place, overwrite: true });
+    m.querySelector('#scL').textContent = R.leaseSeen ? '' : S.rentHint;
+    m.querySelector('#scR').textContent = right.length ? `右邊鈔票共 ${fmt(cash())} 元` : '';
+    // 右盤清單：同面額合併成「1,000 元 × 8」，點一下拿掉一張
+    const groups = [...new Set(right.map(r => r.kind + ':' + r.v))];
+    m.querySelector('#scIn').innerHTML = groups.map(g => { const [k, v] = g.split(':'), n = right.filter(r => r.kind + ':' + r.v === g).length;
+      return `<button class="scitem ${k} small" data-g="${g}">${k === 'subsidy' ? S.subsidyName : fmt(+v) + ' 元'}${n > 1 ? ` × ${n}` : ''}　－</button>`; }).join('');
+    m.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { if (done) return; const i = right.findIndex(r => r.kind + ':' + r.v === b.dataset.g), r = right.splice(i, 1)[0]; if (r.kind === 'subsidy') m.querySelector('.scitem.subsidy').disabled = false; SFX.click(); msg.textContent = ''; update(); });
+    if (L && diff === 0) check();
+  };
+  const add = t => {
+    if (done) return;
+    if (t.kind === 'deposit') { SFX.wrong(); msg.textContent = S.depositWhy; return; }
+    if (t.kind === 'subsidy') { if (right.some(r => r.kind === 'subsidy')) return; m.querySelector('.scitem.subsidy').disabled = true; }
+    right.push({ kind: t.kind, v: t.v }); SFX.coin ? SFX.coin() : SFX.click(); msg.textContent = ''; update();
+  };
+  const check = () => {
+    if (!right.some(r => r.kind === 'subsidy')) { msg.textContent = R.letterSeen ? S.noSubsidy : S.noLetter; return; }
+    done = true; SFX.unlock(); state.shake = 0.2;
+    msg.innerHTML = `<span style="color:#26304F;font-size:1.25em">${S.done.replace('{n}', fmt(cash()))}</span>`;
+    m.querySelector('.scalebox').style.filter = 'drop-shadow(0 0 12px #FFD27A)';
+    setTimeout(() => { closeModal(m); LG().onUnlock(); }, 1500);
+  };
+  m.querySelectorAll('#scTray .scitem').forEach(b => {
+    const t = tray[+b.dataset.i];
+    makeDraggable(b, { onClick: () => add(t), onDrop: (x, y, ev) => { if (overEl(m.querySelector('#scDrop'), ev)) add(t); } });
+  });
+  place(); update();
+}
+
 /** 劇情 2：媽媽放進紙箱的舊相簿。翻到最後一頁，夾著一張照片，點它翻面 */
 function openAlbum2() {
   const A = ST.puzzles.album, R = state.room; let page = 0, flipped = false;

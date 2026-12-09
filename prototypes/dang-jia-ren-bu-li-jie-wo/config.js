@@ -22,6 +22,9 @@ window.CONFIG = {
   text_speed: { value: 38, min: 5, max: 200, step: 1 },           // characters per second in the dialogue box
   snap_distance: { value: 46, min: 10, max: 120, step: 2 },        // px within which a puzzle piece snaps
   lock_digits: { value: 4, min: 3, max: 6, step: 1 },              // digits on the bag lock
+  route_draw_time: { value: 1.6, min: 0.3, max: 4, step: 0.1 },   // seconds to draw the house-hunting route on the story 2 map
+  scale_tilt_max: { value: 16, min: 4, max: 30, step: 1 },        // degrees the story 2 budget scale tilts when far off balance
+  scale_tilt_min: { value: 3, min: 0, max: 10, step: 0.5 },       // smallest visible tilt while the story 2 scale is off by any amount
 
   // ---- 對質 ----
   door_start: { value: 2, min: 0, max: 5, step: 1 },         // heart-door segments open at the start

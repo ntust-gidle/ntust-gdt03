@@ -177,8 +177,12 @@ function drawLaptop(R, t) {
     ctx.globalAlpha = R.dadAlpha; drawDad(sx + sw / 2, sy + 118, 0.56, -1, R.dadFace, false); ctx.globalAlpha = 1;
   } else {
     ctx.fillStyle = '#26345C'; ctx.fillRect(sx, sy, sw, sh);
-    ctx.fillStyle = R.folderOpen ? '#FFE27A' : '#E8C27A'; rr(sx + 34, sy + 18, 40, 30, 3); ctx.fill(); ctx.fillRect(sx + 34, sy + 14, 16, 6);
-    if (!R.folderOpen) { ctx.fillStyle = '#6E6878'; rr(sx + 48, sy + 30, 12, 10, 2); ctx.fill(); ctx.strokeStyle = '#6E6878'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx + 54, sy + 30, 4, Math.PI, 0); ctx.stroke(); }
+    if (R.folderOpen) { ctx.fillStyle = '#FFE27A'; rr(sx + 34, sy + 18, 40, 30, 3); ctx.fill(); ctx.fillRect(sx + 34, sy + 14, 16, 6); }
+    else { // 還沒平衡的天秤
+      ctx.strokeStyle = '#E8C27A'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx + 54, sy + 46); ctx.lineTo(sx + 54, sy + 18);
+      ctx.moveTo(sx + 34, sy + 16); ctx.lineTo(sx + 74, sy + 26); ctx.stroke();
+      ctx.fillStyle = '#E8C27A'; ctx.beginPath(); ctx.ellipse(sx + 34, sy + 26, 9, 3, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(sx + 74, sy + 36, 9, 3, 0, 0, 7); ctx.fill();
+    }
     ctx.fillStyle = '#BFD4FF'; ctx.font = `10px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('實付金額', sx + 54, sy + 58);
   }
   ctx.restore();
@@ -204,18 +208,27 @@ ROOM_DRAW.story2 = function (R, t) {
   // 地上的仲介傳單（誤導）
   if (!R.clues.flyer2) { ctx.save(); ctx.translate(476, 580); ctx.rotate(0.1); ctx.fillStyle = '#E3F0FF'; ctx.fillRect(-34, -12, 68, 24); ctx.fillStyle = '#C0392B'; ctx.font = `bold 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('套房2萬起', 0, 0); ctx.restore(); }
 
-  // 軟木板上的看房便條（排好前歪斜錯位）
-  ctx.fillStyle = '#C79A64'; ctx.fillRect(450, 110, 260, 180); ctx.strokeStyle = '#8C6A4A'; ctx.lineWidth = 6; ctx.strokeRect(450, 110, 260, 180);
-  const notes = STORY2.puzzles.sort.items, mess = [2, 4, 0, 3, 1];
-  for (let i = 0; i < 5; i++) {
-    const k = R.wallSolved ? i : mess[i], x = 476 + i * 46, y = 160 + (R.wallSolved ? 0 : ((i * 37) % 3 - 1) * 26), rot = R.wallSolved ? 0 : ((i * 53) % 5 - 2) * 0.12;
-    ctx.save(); ctx.translate(x + 18, y + 20); ctx.rotate(rot);
-    ctx.fillStyle = notes[k].color; ctx.fillRect(-20, -22, 40, 44);
-    ctx.fillStyle = 'rgba(90,70,50,0.5)'; for (let l = 0; l < 4; l++) ctx.fillRect(-14, -10 + l * 8, 26 - l * 4, 2);
-    ctx.fillStyle = '#E8564A'; ctx.beginPath(); ctx.arc(0, -20, 3, 0, 7); ctx.fill();
-    ctx.restore();
+  // 牆上的城市地圖：沒釘好前便條歪歪地夾在邊上；釘好後是圖釘和五週路線
+  const MP = STORY2.puzzles.map, mx = v => 458 + v * 244 / 560, my = v => 118 + v * 164 / 400;
+  ctx.fillStyle = '#8C6A4A'; ctx.fillRect(450, 110, 260, 180);
+  ctx.fillStyle = '#F6EFDF'; ctx.fillRect(458, 118, 244, 164);
+  ctx.fillStyle = '#BFD8EC'; poly([[458, 241], [mx(120), my(282)], [mx(170), 282], [458, 282]], '#BFD8EC');
+  ctx.fillStyle = '#CFE3C4'; ctx.fillRect(mx(200), my(30), 180 * 244 / 560, 120 * 164 / 400);
+  ctx.fillStyle = '#F4D9A8'; ctx.fillRect(mx(40), my(152), 110 * 244 / 560, 44 * 164 / 400);
+  ctx.fillStyle = '#CFC6B6'; ctx.fillRect(458, my(246), 244, 30 * 164 / 400);
+  ctx.fillStyle = '#A9D39A'; ctx.fillRect(mx(380), my(296), 150 * 244 / 560, 84 * 164 / 400);
+  if (R.wallSolved) {
+    const pts = MP.notes.map(n => MP.spots.find(q => q.id === n.spot));
+    ctx.strokeStyle = '#E8786E'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.beginPath();
+    pts.forEach((q, i) => i ? ctx.lineTo(mx(q.x), my(q.y)) : ctx.moveTo(mx(q.x), my(q.y))); ctx.stroke(); ctx.setLineDash([]);
+    pts.forEach((q, i) => { ctx.fillStyle = MP.notes[i].color; ctx.beginPath(); ctx.arc(mx(q.x), my(q.y), 7, 0, 7); ctx.fill(); ctx.fillStyle = '#E8564A'; ctx.beginPath(); ctx.arc(mx(q.x), my(q.y) - 5, 3, 0, 7); ctx.fill(); });
+  } else {
+    for (let i = 0; i < 5; i++) { // 便條夾在地圖右側和下緣，歪斜交疊
+      const x = 640 + (i % 2) * 22, y = 132 + i * 26, rot = ((i * 53) % 5 - 2) * 0.14;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = MP.notes[(i * 2) % 5].color; ctx.fillRect(-20, -14, 40, 30);
+      ctx.fillStyle = 'rgba(90,70,50,0.5)'; for (let l = 0; l < 3; l++) ctx.fillRect(-14, -6 + l * 7, 26 - l * 5, 2); ctx.restore();
+    }
   }
-  if (R.wallSolved) { ctx.strokeStyle = 'rgba(255,210,122,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(480, 238); ctx.lineTo(690, 238); ctx.stroke(); }
 
   // 書桌、抽屜、筆電、租約
   ctx.fillStyle = PAL.woodD; ctx.fillRect(740, 432, 280, 16);

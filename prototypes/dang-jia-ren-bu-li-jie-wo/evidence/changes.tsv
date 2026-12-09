@@ -27,3 +27,4 @@ iteration 17	2026-12-09	調整：前景不再變淡（fg_fade 預設 0），人�
 iteration 18	2026-12-09	第三批：進出房間改成光圈收合（在阿澄身上收、在新場景的阿澄身上打開，減少動態效果時維持淡入淡出）；對質鏡頭隨心門慢慢推近並往家人靠、打開時退回（所有對質樣式共用，心門不跟著放大）	evidence/iteration-18-batch3-{iris,confront-push}.jpg
 iteration 19	2026-12-09	貓的對話框不再自己消失：要點一下才跳下一句／關閉；連續的話會排隊並顯示「還有 n 句」；點畫面或按 Enter 也能前進，最後一句時點畫面會關閉並照常走路	evidence/iteration-19-cat-click-to-close.jpg
 iteration 19	2026-12-09	對質對話改成點畫面／空白鍵／Enter 才進下一步：出牌後阿澄的話、家人的回應、旁白、剪紙條後的話、最後的說法都不再計時；字還在打時第一下先整句顯示；右側顯示「點畫面或按空白鍵繼續」	evidence/iteration-19-confront-click-to-continue.jpg
+iteration 20	2026-12-09	劇情 2 玩法和劇情 3 拉開：看房便條的日期排序改成「把便條釘回城市地圖」（看地標推地點，釘錯會彈回，五張釘好後畫出五週路線，牆上的軟木板改成地圖）；筆電資料夾密碼 8800 改成「預算天秤」（左月租、右放補助＋鈔票，平衡才開；押金是干擾項）；提示、貓的話、對質鏡頭名稱跟著改；config 新增 route_draw_time / scale_tilt_max / scale_tilt_min；瀏覽器實測點選與拖曳釘地圖、天秤解鎖，無 console 錯誤	evidence/iteration-20-story2-map-route.jpg evidence/iteration-20-story2-scale-balanced.jpg evidence/iteration-20-story2-room-map.jpg

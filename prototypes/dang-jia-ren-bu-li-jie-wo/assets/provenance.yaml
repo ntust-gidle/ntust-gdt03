@@ -170,3 +170,63 @@
   licence: {id: CC0-1.0}
   date: 2026-12-08
   ships: true
+- path: assets/bg/story5_room.jpg   # 劇情 5 房間（手繪背景，傍晚）
+  origin: ai
+  tool: "codex-cli 0.169.0 image_generation (ChatGPT login), prompts in design/art-bible.md; style reference: the planning document's art_ref_studio_apartment.jpg (licence unknown, reference only, not shipped); base r3_2 1536x1024 cropped to 1302x732 at offset (117,181) = 1.18x zoom, JPEG q85"
+  model: "codex agent gpt-6.2-sol; image model behind codex image_generation"
+  date: 2026-12-09
+  ships: true
+- path: assets/bg/story5_room_open.jpg   # 劇情 5 房間，衣櫃打開的差分
+  origin: ai
+  tool: "codex-cli 0.169.0 image_generation (ChatGPT login), prompts in design/art-bible.md; style reference: the planning document's art_ref_studio_apartment.jpg (licence unknown, reference only, not shipped); edit of r3_2 (only the wardrobe changed) 1536x1024 cropped to 1302x732 at offset (117,181) = 1.18x zoom, JPEG q85"
+  model: "codex agent gpt-6.2-sol; image model behind codex image_generation"
+  date: 2026-12-09
+  ships: true
+- path: assets/props/s5_piggy.png   # 劇情 5 小物件：piggy
+  origin: ai
+  tool: "codex-cli 0.169.0 image_generation (ChatGPT login), one 4x2 transparent sprite sheet in the style of story5_room; cut, alpha-cleaned and scaled to max 200 px in the browser"
+  model: "codex agent gpt-6.2-sol; image model behind codex image_generation"
+  date: 2026-12-09
+  ships: true
+- path: assets/props/s5_sketchbook.png   # 劇情 5 小物件：sketchbook
+  origin: ai
+  tool: "codex-cli 0.169.0 image_generation (ChatGPT login), one 4x2 transparent sprite sheet in the style of story5_room; cut, alpha-cleaned and scaled to max 200 px in the browser"
+  model: "codex agent gpt-6.2-sol; image model behind codex image_generation"
+  date: 2026-12-09
+  ships: true
+- path: assets/props/s5_phone.png   # 劇情 5 小物件：phone
+  origin: ai
+  tool: "codex-cli 0.169.0 image_generation (ChatGPT login), one 4x2 transparent sprite sheet in the style of story5_room; cut, alpha-cleaned and scaled to max 200 px in the browser"
+  model: "codex agent gpt-6.2-sol; image model behind codex image_generation"
+  date: 2026-12-09
+  ships: true
+- path: assets/props/s5_invite.png   # 劇情 5 小物件：invite
+  origin: ai
+  tool: "codex-cli 0.169.0 image_generation (ChatGPT login), one 4x2 transparent sprite sheet in the style of story5_room; cut, alpha-cleaned and scaled to max 200 px in the browser"
+  model: "codex agent gpt-6.2-sol; image model behind codex image_generation"
+  date: 2026-12-09
+  ships: true
+- path: assets/props/s5_crayons.png   # 劇情 5 小物件：crayons
+  origin: ai
+  tool: "codex-cli 0.169.0 image_generation (ChatGPT login), one 4x2 transparent sprite sheet in the style of story5_room; cut, alpha-cleaned and scaled to max 200 px in the browser"
+  model: "codex agent gpt-6.2-sol; image model behind codex image_generation"
+  date: 2026-12-09
+  ships: true
+- path: assets/props/s5_yarn.png   # 劇情 5 小物件：yarn
+  origin: ai
+  tool: "codex-cli 0.169.0 image_generation (ChatGPT login), one 4x2 transparent sprite sheet in the style of story5_room; cut, alpha-cleaned and scaled to max 200 px in the browser"
+  model: "codex agent gpt-6.2-sol; image model behind codex image_generation"
+  date: 2026-12-09
+  ships: true
+- path: assets/props/s5_scarf_green.png   # 劇情 5 小物件：scarf_green
+  origin: ai
+  tool: "codex-cli 0.169.0 image_generation (ChatGPT login), one 4x2 transparent sprite sheet in the style of story5_room; cut, alpha-cleaned and scaled to max 200 px in the browser"
+  model: "codex agent gpt-6.2-sol; image model behind codex image_generation"
+  date: 2026-12-09
+  ships: true
+- path: assets/props/s5_scarf_yellow.png   # 劇情 5 小物件：scarf_yellow
+  origin: ai
+  tool: "codex-cli 0.169.0 image_generation (ChatGPT login), one 4x2 transparent sprite sheet in the style of story5_room; cut, alpha-cleaned and scaled to max 200 px in the browser"
+  model: "codex agent gpt-6.2-sol; image model behind codex image_generation"
+  date: 2026-12-09
+  ships: true

@@ -49,51 +49,80 @@ function star5(x, y, r, fill, stroke) {
 /** 阿澄。x,y 是腳底中心；s 比例；dir 1 朝右 -1 朝左；walk 走路相位；face 表情 */
 /** 阿澄在不同劇情的樣子：null 制服、'bandage' 右手包紗布（劇情 1）、'casual' 便服（劇情 2）、'office' 白襯衫領帶（劇情 5） */
 let HERO_LOOK = null;
+/**
+ * 房間裡阿澄的動作（drawRoomCommon 畫之前設定，畫完清回 null）：
+ * look 頭轉向（-1..1，正值＝朝面向的那邊）、blink 眨眼（0/1）、arm 手臂擺動倍數、lag 頭髮衣角往後拖的距離（px）
+ */
+let HERO_POSE = null;
 function drawHero(x, y, s = 1, dir = 1, walk = 0, face = 'calm') {
   const shirt = HERO_LOOK === 'casual' ? '#E39B6B' : HERO_LOOK === 'office' ? '#F4F7FC' : PAL.shirt;
   ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s);
-  const sw = Math.sin(walk) * 8;
+  const P = HERO_POSE || {}, look = P.look || 0, lag = P.lag || 0, ak = P.actK || 0;
+  const sw = Math.sin(walk) * 8, sa = sw * (P.arm != null ? P.arm : 0.6);
+  // 調查動作：cr 蹲低多少、up 抬頭多少；前面那隻手（+x）伸向物件
+  const cr = P.act === 'crouch' ? 16 * ak : 0, up = P.act === 'up' ? ak : 0;
+  const reachTo = { reach: [40, -92], up: [26, -150], crouch: [36, -34] }[P.act];
+  const fhx = reachTo ? 18 + sa + (reachTo[0] - 18 - sa) * ak : 18 + sa, fhy = reachTo ? -54 + (reachTo[1] + 54) * ak : -54;
   // 影子
-  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
+  if (!NO_SHADOW) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, Math.PI * 2); ctx.fill(); }
   // 腿（深藍長褲）
   ctx.strokeStyle = PAL.navy; ctx.lineWidth = 11; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-5, -46); ctx.lineTo(-5 + sw, -6); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(6, -46); ctx.lineTo(6 - sw, -6); ctx.stroke();
+  if (cr) { // 蹲下：膝蓋往前彎
+    ctx.beginPath(); ctx.moveTo(-5, -46 + cr); ctx.lineTo(-5 + cr * 0.7, -26 + cr * 0.4); ctx.lineTo(-5, -6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -46 + cr); ctx.lineTo(6 + cr * 0.8, -26 + cr * 0.4); ctx.lineTo(6, -6); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(-5, -46); ctx.lineTo(-5 + sw, -6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -46); ctx.lineTo(6 - sw, -6); ctx.stroke();
+  }
   // 鞋
   ctx.fillStyle = '#F5F5F0';
   rr(-12 + sw, -8, 16, 8, 3); ctx.fill(); rr(-1 - sw, -8, 16, 8, 3); ctx.fill();
-  // 身體（白襯衫＋領帶色條）
+  ctx.save(); ctx.translate(0, cr); // 蹲下時上半身一起往下
+  // 身體（白襯衫＋領帶色條）；衣角跟著 lag 往後拖（上緣固定、下緣斜過去）
+  ctx.save(); ctx.translate(0, -96); ctx.transform(1, 0, lag * 0.5 / 54, 1, 0, 0); ctx.translate(0, 96);
   ctx.fillStyle = shirt; rr(-16, -96, 32, 54, 10); ctx.fill();
   ctx.strokeStyle = HERO_LOOK === 'casual' ? '#C27A4E' : '#D8DCE6'; ctx.lineWidth = 1.5; ctx.stroke();
   if (HERO_LOOK === 'casual') { ctx.strokeStyle = '#FFF1E2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6, -94); ctx.lineTo(-4, -78); ctx.moveTo(6, -94); ctx.lineTo(4, -78); ctx.stroke(); }
   else if (HERO_LOOK === 'office') { poly([[-9, -96], [0, -86], [9, -96], [6, -99], [0, -92], [-6, -99]], '#C9D3E0'); poly([[-3.5, -89], [3.5, -89], [5, -62], [0, -56], [-5, -62]], '#5A6E8C'); } // 襯衫領子與鬆開一點的領帶
   else { ctx.fillStyle = PAL.navy; ctx.fillRect(-3, -92, 6, 22); }
+  ctx.restore();
   // 手臂
   ctx.strokeStyle = shirt; ctx.lineWidth = 10;
-  ctx.beginPath(); ctx.moveTo(-14, -88); ctx.lineTo(-18 - sw * 0.6, -54); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(14, -88); ctx.lineTo(18 + sw * 0.6, -54); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-14, -88); ctx.lineTo(-18 - sa, -54); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(14, -88); ctx.lineTo(fhx, fhy); ctx.stroke();
   ctx.fillStyle = PAL.skin;
-  ctx.beginPath(); ctx.arc(-18 - sw * 0.6, -51, 5, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(18 + sw * 0.6, -51, 5, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(-18 - sa, -51, 5, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(fhx, fhy + 3, 5, 0, 7); ctx.fill();
   if (HERO_LOOK === 'bandage') { // 右手包著紗布
-    ctx.fillStyle = '#FFFFFF'; rr(12 + sw * 0.6, -60, 13, 14, 4); ctx.fill();
-    ctx.strokeStyle = '#D5D9E2'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(12 + sw * 0.6, -55); ctx.lineTo(25 + sw * 0.6, -55); ctx.moveTo(12 + sw * 0.6, -50); ctx.lineTo(25 + sw * 0.6, -50); ctx.stroke();
+    const bx = fhx - 6, by = fhy - 6;
+    ctx.fillStyle = '#FFFFFF'; rr(bx, by, 13, 14, 4); ctx.fill();
+    ctx.strokeStyle = '#D5D9E2'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bx, by + 5); ctx.lineTo(bx + 13, by + 5); ctx.moveTo(bx, by + 10); ctx.lineTo(bx + 13, by + 10); ctx.stroke();
   }
-  // 頭
-  ctx.fillStyle = PAL.skin; ctx.beginPath(); ctx.arc(0, -122, 26, 0, Math.PI * 2); ctx.fill();
-  // 短髮（瀏海）
+  // 頭：轉頭時臉往那邊偏，後腦那側露出耳朵
+  const hs = look * 1.5;
+  if (Math.abs(look) > 0.2) { ctx.fillStyle = PAL.skin; ctx.globalAlpha *= Math.min(1, (Math.abs(look) - 0.2) * 3); ctx.beginPath(); ctx.ellipse(hs - Math.sign(look) * 25, -117, 5, 7, 0, 0, 7); ctx.fill(); ctx.globalAlpha /= Math.min(1, (Math.abs(look) - 0.2) * 3); }
+  ctx.fillStyle = PAL.skin; ctx.beginPath(); ctx.arc(hs, -122, 26, 0, Math.PI * 2); ctx.fill();
+  // 短髮（瀏海）＋頭頂一撮翹毛、後腦一撮，跟著 lag 晃
+  ctx.save(); ctx.translate(hs + look * 1.2, 0);
   ctx.fillStyle = PAL.hair; ctx.beginPath();
   ctx.moveTo(-27, -120); ctx.quadraticCurveTo(-28, -152, 0, -151); ctx.quadraticCurveTo(28, -152, 27, -122);
   ctx.quadraticCurveTo(14, -136, 2, -132); ctx.quadraticCurveTo(-10, -138, -27, -120); ctx.fill();
+  if (HERO_POSE) {
+    ctx.strokeStyle = PAL.hair; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-1, -149); ctx.quadraticCurveTo(2 + lag * 0.6, -160, 9 + lag * 1.4, -162 + Math.abs(lag) * 0.3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-24, -128); ctx.quadraticCurveTo(-29 + lag * 0.3, -124, -30 + lag * 0.8, -117); ctx.lineTo(-25, -121); ctx.closePath(); ctx.fillStyle = PAL.hair; ctx.fill();
+  }
+  ctx.restore();
   // 臉
-  drawFace(0, -118, face, '#2A1E1A');
+  drawFace(look * 5 + up * 1.5, -118 - up * 4, face, '#2A1E1A', false, P.blink || 0);
+  ctx.restore();
   ctx.restore();
 }
 
 /** 爸爸。face: stern 嚴肅 / defensive 防衛 / soft 軟化 / neutral；seated 坐著 */
 function drawDad(x, y, s = 1, dir = -1, face = 'stern', seated = false, alpha = 1) {
   ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.scale(s * dir, s);
-  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 32, 7, 0, 0, Math.PI * 2); ctx.fill();
+  if (!NO_SHADOW) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 32, 7, 0, 0, Math.PI * 2); ctx.fill(); }
   const lift = seated ? 34 : 0;
   // 腿（灰褲）
   ctx.strokeStyle = '#4D4A44'; ctx.lineWidth = 13; ctx.lineCap = 'round';
@@ -147,10 +176,11 @@ function drawDad(x, y, s = 1, dir = -1, face = 'stern', seated = false, alpha = 
 }
 
 /** 表情：只靠眉毛與嘴巴。dad=true 時眼睛在眼鏡裡 */
-function drawFace(x, y, face, col, dad = false) {
+function drawFace(x, y, face, col, dad = false, blink = 0) {
   ctx.save(); ctx.translate(x, y); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
   const ey = dad ? -5 : -4;
-  ctx.beginPath(); ctx.arc(-12, ey, 2.6, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(12, ey, 2.6, 0, 7); ctx.fill();
+  if (blink > 0.5) { ctx.beginPath(); ctx.moveTo(-15, ey); ctx.lineTo(-9, ey); ctx.moveTo(9, ey); ctx.lineTo(15, ey); ctx.stroke(); } // 閉眼
+  else { ctx.beginPath(); ctx.arc(-12, ey, 2.6, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(12, ey, 2.6, 0, 7); ctx.fill(); }
   const by = dad ? -18 : -14;
   const brow = { stern: [5, -3], defensive: [7, -5], soft: [-4, 2], calm: [0, 0], sad: [-5, 3], neutral: [1, -1], down: [-3, 2] }[face] || [0, 0];
   ctx.beginPath(); ctx.moveTo(-19, by - brow[1] * 0 + (brow[0] < 0 ? 2 : -1)); ctx.lineTo(-6, by + brow[0] * 0.6); ctx.stroke();
@@ -166,13 +196,17 @@ function drawFace(x, y, face, col, dad = false) {
 }
 
 /** 橘貓。sit 坐姿；t 用來搖尾巴 */
+/** 房間裡貓正在做的小動作（drawRoomCommon 設定）：{ act: 'groom' 理毛 | 'yawn' 打哈欠 | 'thump' 尾巴拍地 | 'rub' 蹭腳, k: 0..1 進度 } */
+let CAT_POSE = null;
 function drawCat(x, y, s = 1, dir = 1, t = 0, sit = true, walk = 0) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s);
-  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 24, 5, 0, 0, Math.PI * 2); ctx.fill();
-  // 尾巴
+  if (!NO_SHADOW) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 24, 5, 0, 0, Math.PI * 2); ctx.fill(); }
+  const A = CAT_POSE || {}, ak = A.k || 0, bell = Math.sin(Math.PI * ak); // bell：動作中段最大
+  if (A.act === 'rub') { const r = Math.sin(ak * Math.PI * 4) * bell; ctx.translate(r * 3, 0); ctx.rotate(r * 0.05); } // 蹭腳：身體左右磨
+  // 尾巴（拍地時往下甩兩三下）
   ctx.strokeStyle = PAL.cat; ctx.lineWidth = 7; ctx.lineCap = 'round';
-  const wag = Math.sin(t * 2.2) * 8;
-  ctx.beginPath(); ctx.moveTo(-14, -8); ctx.quadraticCurveTo(-34, -12 + wag, -30, -36 + wag); ctx.stroke();
+  const th = A.act === 'thump' ? Math.abs(Math.sin(ak * Math.PI * 3)) : 0, wag = Math.sin(t * 2.2) * 8 * (1 - th) + (A.act === 'rub' ? -6 * bell : 0);
+  ctx.beginPath(); ctx.moveTo(-14, -8); ctx.quadraticCurveTo(-34, -12 + wag, -30 - 10 * th, -36 + wag + 32 * th); ctx.stroke();
   if (sit) {
     ctx.fillStyle = PAL.cat; ctx.beginPath(); ctx.ellipse(-2, -18, 17, 19, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#FFF3E2'; ctx.beginPath(); ctx.ellipse(5, -14, 7, 12, 0, 0, Math.PI * 2); ctx.fill();
@@ -183,8 +217,11 @@ function drawCat(x, y, s = 1, dir = 1, t = 0, sit = true, walk = 0) {
     ctx.strokeStyle = PAL.catD; ctx.lineWidth = 5;
     [[-13, k], [-6, -k], [9, -k], [15, k]].forEach(([lx, o]) => { ctx.beginPath(); ctx.moveTo(lx, -10); ctx.lineTo(lx + o, -1); ctx.stroke(); });
   }
-  // 頭
+  // 頭（打哈欠往後仰、理毛低頭舔、蹭腳抬頭）
   const hx = sit ? 4 : 20, hy = sit ? -42 : -26;
+  const tilt = A.act === 'yawn' ? -0.22 * bell : A.act === 'groom' ? (0.18 + Math.sin(ak * Math.PI * 10) * 0.06) * bell : A.act === 'rub' ? -0.3 * bell : 0;
+  if (A.act === 'groom') { const up = Math.min(1, bell * 1.6); ctx.fillStyle = PAL.cat; ctx.beginPath(); ctx.ellipse(hx + 4, hy + 22 - up * 12, 4.5, 6, -0.3, 0, 7); ctx.fill(); } // 舉起前腳
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(tilt); ctx.translate(-hx, -hy);
   ctx.fillStyle = PAL.cat; ctx.beginPath(); ctx.arc(hx, hy, 13, 0, Math.PI * 2); ctx.fill();
   poly([[hx - 12, hy - 4], [hx - 9, hy - 19], [hx - 2, hy - 10]], PAL.cat);
   poly([[hx + 12, hy - 4], [hx + 9, hy - 19], [hx + 2, hy - 10]], PAL.cat);
@@ -200,7 +237,11 @@ function drawCat(x, y, s = 1, dir = 1, t = 0, sit = true, walk = 0) {
   ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(hx + 6, hy + 5); ctx.lineTo(hx + 16, hy + 3); ctx.moveTo(hx + 6, hy + 7); ctx.lineTo(hx + 16, hy + 8);
   ctx.moveTo(hx - 6, hy + 5); ctx.lineTo(hx - 16, hy + 3); ctx.moveTo(hx - 6, hy + 7); ctx.lineTo(hx - 16, hy + 8); ctx.stroke();
+  if (A.act === 'yawn' && bell > 0.15) { ctx.fillStyle = '#7A3434'; ctx.beginPath(); ctx.ellipse(hx, hy + 8, 3.4, 5 * bell, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#E88A8A'; ctx.beginPath(); ctx.ellipse(hx, hy + 10 + 1.5 * bell, 2.2, 1.6 * bell, 0, 0, 7); ctx.fill(); }
+  if (A.act === 'groom' && Math.sin(ak * Math.PI * 10) > 0) { ctx.fillStyle = '#E88A8A'; ctx.beginPath(); ctx.ellipse(hx + 2, hy + 8, 2, 2.6, 0, 0, 7); ctx.fill(); }
   if (CAT_ACC) drawCatAcc(CAT_ACC, hx, hy, sit);
+  ctx.restore();
+  if (A.act === 'rub') { ctx.save(); ctx.globalAlpha *= bell; ctx.scale(dir, 1); ctx.fillStyle = '#E8786E'; ctx.font = `14px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('♥', hx * dir, hy - 20 - ak * 12); ctx.restore(); }
   ctx.restore();
 }
 /** 陪伴貓目前戴的配件（寵物美容館換的）；null 表示不戴。所有畫貓的地方都會帶上 */
@@ -616,6 +657,72 @@ function drawSalon(S, t) {
 // 房間：每個劇情一組可點物件（HOTSPOT_SETS）和一個畫法（ROOM_DRAW）；劇情 1、2 在 rooms-draw.js
 const ROOM = { floorY: 600, wallTop: 70, wallBot: 540 };
 const HOTSPOT_SETS = {}, ROOM_DRAW = {}, ROOM_OVERLAY = {};
+/** 手繪背景版的可點物件（config 的 room_art 開著時，setStory 改用這一組） */
+const HOTSPOT_SETS_ART = {};
+/** 手繪背景版的房間設定：bg 背景圖、scale／foot 角色大小與腳底高度（config 的鍵名）、tint 房間光色 */
+const ROOM_VIEW = {};
+/** 目前劇情的手繪背景設定；room_art 關掉或這個劇情還沒有手繪背景時是 null */
+function roomView() { return tune.room_art === 2 ? ROOM_VIEW[SID] || null : null; }
+/** 程式美術強化版的房間（room_art = 1）；這個劇情還沒做強化版時是 null */
+const ROOM_PLUS = {};
+function roomPlus() { return tune.room_art === 1 ? ROOM_PLUS[SID] || null : null; }
+/** 圖片快取：第一次呼叫開始載入，載好之前回傳 null */
+const ART_IMG = {};
+function artImg(src) {
+  let im = ART_IMG[src];
+  if (!im) { im = ART_IMG[src] = new Image(); im.src = src; }
+  return im.complete && im.naturalWidth ? im : null;
+}
+/** 角色函式裡的影子要不要畫（drawStyled 會自己畫一個冷灰藍的影子） */
+let NO_SHADOW = false;
+const STYLE_CV = [document.createElement('canvas'), document.createElement('canvas'), document.createElement('canvas')];
+/**
+ * 在手繪背景上畫一個程式角色：描邊（線稿色）、降飽和、疊房間光色、冷灰藍影子。
+ * cx,fy 是腳底中心；w,h 是角色大約的寬高（邏輯 px）；fn 在原本的座標系裡畫角色。
+ */
+function drawStyled(cx, fy, w, h, fn, tint = '255,200,150', opt = {}) {
+  const sat = opt.sat != null ? opt.sat : tune.char_saturate, tintA = opt.tintA != null ? opt.tintA : tune.char_tint, o = opt.outline != null ? opt.outline : tune.char_outline;
+  const m = ctx.getTransform(), k = Math.max(1, Math.hypot(m.a, m.b));
+  const pad = 10, x0 = cx - w / 2 - pad, y0 = fy - h - pad, cw = w + pad * 2, ch = h + pad * 2 + 12;
+  const pw = Math.ceil(cw * k), ph = Math.ceil(ch * k);
+  const [a, b] = STYLE_CV;
+  for (const c of STYLE_CV) { if (c.width !== pw) c.width = pw; if (c.height !== ph) c.height = ph; }
+  const A = a.getContext('2d'), B = b.getContext('2d');
+  A.setTransform(1, 0, 0, 1, 0, 0); A.globalCompositeOperation = 'source-over'; A.clearRect(0, 0, pw, ph);
+  const old = ctx; ctx = A; NO_SHADOW = true;
+  A.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+  try { fn(); } finally { ctx = old; NO_SHADOW = false; }
+  A.setTransform(1, 0, 0, 1, 0, 0);
+  // 原本的形狀先存到 B（之後當描邊和遮罩）
+  B.setTransform(1, 0, 0, 1, 0, 0); B.globalCompositeOperation = 'source-over'; B.clearRect(0, 0, pw, ph); B.drawImage(a, 0, 0);
+  // 降飽和
+  if (sat < 1) { A.globalCompositeOperation = 'saturation'; A.fillStyle = `rgba(128,128,128,${1 - sat})`; A.fillRect(0, 0, pw, ph); }
+  A.globalCompositeOperation = 'destination-in'; A.drawImage(b, 0, 0);
+  // 疊房間光色
+  A.globalCompositeOperation = 'source-atop'; A.fillStyle = `rgba(${tint},${tintA})`; A.fillRect(0, 0, pw, ph);
+  if (opt.light) { // 程式美術強化：暗面＋輪廓光
+    const L = opt.light, X = v => (v - x0) * k;
+    // 暗面：背對吊燈的那一側，硬邊的卡通陰影
+    const away = cx < L.lamp ? -1 : 1, hw = w * 0.3, g = A.createLinearGradient(X(cx + away * hw), 0, X(cx - away * hw), 0);
+    g.addColorStop(0, `rgba(55,48,85,${L.shade})`); g.addColorStop(0.22, `rgba(55,48,85,${L.shade})`); g.addColorStop(0.3, 'rgba(55,48,85,0)'); g.addColorStop(1, 'rgba(55,48,85,0)');
+    A.fillStyle = g; A.fillRect(0, 0, pw, ph);
+    // 輪廓光：朝窗戶那一側的邊，剪影減去往反方向移一點的剪影，只留下細細一道
+    if (L.rim > 0) {
+      const C = STYLE_CV[2].getContext('2d'), side = cx < L.win ? 1 : -1;
+      C.setTransform(1, 0, 0, 1, 0, 0); C.globalCompositeOperation = 'source-over'; C.clearRect(0, 0, pw, ph); C.drawImage(b, 0, 0);
+      C.globalCompositeOperation = 'source-in'; C.fillStyle = `rgba(185,205,255,${L.rim})`; C.fillRect(0, 0, pw, ph);
+      C.globalCompositeOperation = 'destination-out'; C.drawImage(b, -side * 2.4 * k, 0); C.globalCompositeOperation = 'source-over';
+      A.drawImage(STYLE_CV[2], 0, 0);
+    }
+  }
+  A.globalCompositeOperation = 'source-over';
+  // B 變成線稿色的剪影
+  B.globalCompositeOperation = 'source-in'; B.fillStyle = '#4A3C34'; B.fillRect(0, 0, pw, ph); B.globalCompositeOperation = 'source-over';
+  // 影子
+  ctx.fillStyle = 'rgba(70,80,110,0.22)'; ctx.beginPath(); ctx.ellipse(cx, fy, w * 0.3, w * 0.07, 0, 0, 7); ctx.fill();
+  if (o > 0) for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4; ctx.drawImage(b, 0, 0, pw, ph, x0 + Math.cos(an) * o, y0 + Math.sin(an) * o, cw, ch); }
+  ctx.drawImage(a, 0, 0, pw, ph, x0, y0, cw, ch);
+}
 /** 劇情 3（側面剖開的餐桌）的可點物件（邏輯座標的方框）。walk＝阿澄走到哪裡調查；frag＝散落的碎片；money＝藏錢 */
 HOTSPOT_SETS.story3 = [
   { id: 'door', x: 70, y: 300, w: 100, h: 240, walk: 150 },
@@ -671,15 +778,17 @@ function roomDoor(R, t) {
   ctx.fillStyle = R.doorReady ? '#B07E50' : '#A07650'; ctx.fillRect(72, 302, 96, 238);
   ctx.strokeStyle = '#7A5A3C'; ctx.lineWidth = 2; ctx.strokeRect(84, 318, 72, 90); ctx.strokeRect(84, 424, 72, 100);
   ctx.fillStyle = '#E8C27A'; ctx.beginPath(); ctx.arc(152, 430, 6, 0, 7); ctx.fill();
-  if (R.locked) {
-    const lx = 120, ly = 380 + (R.lockShake || 0);
-    const ready = R.doorReady, pulse = ready ? 0.5 + 0.5 * Math.sin(t * 4) : 0;
-    if (ready) glow(lx, ly + 10, 70, 0.4 + 0.3 * pulse);
-    ctx.strokeStyle = ready ? '#FFD27A' : '#5F5A66'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.arc(lx, ly - 4, 14, Math.PI, 0); ctx.stroke();
-    ctx.fillStyle = ready ? '#FFD27A' : '#6E6878'; rr(lx - 22, ly - 4, 44, 36, 6); ctx.fill();
-    ctx.fillStyle = ready ? '#8A5A1E' : '#3E3A46'; ctx.beginPath(); ctx.arc(lx, ly + 10, 5, 0, 7); ctx.fill(); ctx.fillRect(lx - 2, ly + 12, 4, 10);
-  }
+  if (R.locked) drawDoorLock(R, t, 120, 380);
+}
+/** 門上的鎖（鎖上時；想說的整理好了就發光）。lx,ly 是鎖的中心 */
+function drawDoorLock(R, t, lx, ly0) {
+  const ly = ly0 + (R.lockShake || 0);
+  const ready = R.doorReady, pulse = ready ? 0.5 + 0.5 * Math.sin(t * 4) : 0;
+  if (ready) glow(lx, ly + 10, 70, 0.4 + 0.3 * pulse);
+  ctx.strokeStyle = ready ? '#FFD27A' : '#5F5A66'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.arc(lx, ly - 4, 14, Math.PI, 0); ctx.stroke();
+  ctx.fillStyle = ready ? '#FFD27A' : '#6E6878'; rr(lx - 22, ly - 4, 44, 36, 6); ctx.fill();
+  ctx.fillStyle = ready ? '#8A5A1E' : '#3E3A46'; ctx.beginPath(); ctx.arc(lx, ly + 10, 5, 0, 7); ctx.fill(); ctx.fillRect(lx - 2, ly + 12, 4, 10);
 }
 /** 窗戶與窗外的城市（x,y 是窗框左上角） */
 function roomWindow(x = 220, y = 130) {
@@ -818,9 +927,48 @@ ROOM_DRAW.story3 = function (R, t) {
   if (R.dadAlpha > 0) drawDad(930, 604, 1, -1, R.dadFace, true, R.dadAlpha);
 };
 /** 所有房間共用：阿澄、貓、暗角、滑過的外框、點擊光圈 */
+/** 畫面位置：在兩次固定步長之間補插（ALPHA），高更新率螢幕上走路才不會一頓一頓 */
+function lerpX(o) { return o.px != null && typeof ALPHA === 'number' ? o.px + (o.x - o.px) * ALPHA : o.x; }
+/**
+ * 角色的動作外層：轉身時左右翻過去（face 從 -1 到 1）、走路時身體上下起伏、站著時輕輕呼吸、停下來時微微一沉。
+ * 減少動態效果時只留下走路本身。fn(s) 在 (0,0) 畫腳底在原點的角色。
+ */
+function actorPose(o, x, fy, t, s, fn, breathe = 0.012) {
+  const rm = RM(), sx = (rm || o.body == null ? o.dir : o.body) >= 0 ? 1 : -1; // 身體方向（轉身時比頭晚一點）
+  const bob = o.moving && !rm ? -Math.abs(Math.sin(o.walk)) * 2.4 * s : 0;
+  const settle = rm ? 0 : (o.settle || 0);
+  const sy = (o.moving || rm ? 1 : 1 + breathe * Math.sin(t * 2.4 + x * 0.01)) * (1 - 0.035 * settle);
+  ctx.save(); ctx.translate(x, fy + bob); ctx.scale(sx * (1 + 0.02 * settle), sy); fn(); ctx.restore();
+}
+/** 阿澄這一格的動作：頭的方向相對身體、眨眼（由時間決定，不動到遊戲亂數）、手臂、頭髮衣角 */
+function heroPose(h, t) {
+  const body = h.body == null ? h.dir : h.body, head = h.head == null ? h.dir : h.head;
+  const per = tune.blink_every, n = Math.floor(t / per), bt = t - n * per - raHash(n + 0.5) * (per - 0.3);
+  const A = state.room && state.room.heroAct;
+  return { look: head * body * (h.moving ? 1 : 0.55), blink: bt > 0 && bt < 0.13 ? 1 : 0, arm: tune.arm_swing, lag: (h.lag || 0) * body, act: A ? A.kind : null, actK: heroActAmt(A) };
+}
+/** 強化版房間的光：吊燈位置決定暗面、窗戶位置決定輪廓光 */
+function plusLight(PL) { return { lamp: PL.lamp.x, win: PL.win.x + 80, shade: tune.char_shade, rim: tune.char_rim }; }
+/** 貓每個小動作的長度（秒） */
+function catActDur(a) { return a === 'rub' ? tune.cat_rub_dur : { groom: 2.2, yawn: 1.4, thump: 1.2 }[a] || 1; }
 function drawRoomCommon(R, t) {
-  drawHero(R.hero.x, ROOM.floorY + 6 - (R.heroLift || 0), 1, R.hero.dir, R.hero.moving ? R.hero.walk : 0, R.heroFace);
-  drawCat(R.cat.x, ROOM.floorY + 10, 0.9, R.cat.dir, t, !R.cat.moving, R.cat.walk);
+  const V = roomView(), PL = roomPlus(), hx = lerpX(R.hero), cx = lerpX(R.cat), h = R.hero, c = R.cat;
+  const hero = (s, fy) => () => { HERO_POSE = heroPose(h, t); try { actorPose(h, hx, fy, t, s, () => drawHero(0, 0, s, 1, h.moving ? h.walk : 0, R.heroFace)); } finally { HERO_POSE = null; } };
+  const cat = (s, fy) => () => { CAT_POSE = c.act ? { act: c.act, k: Math.min(1, c.actT / catActDur(c.act)) } : null; try { actorPose(c, cx, fy, t, s, () => drawCat(0, 0, s, 1, t, !c.moving && c.act !== 'rub', c.walk), 0.02); } finally { CAT_POSE = null; } };
+  if (V) { // 手繪背景：角色放大，套上描邊與調色
+    const s = tune[V.scale], fy = tune[V.foot], cs = 0.9 * s;
+    drawStyled(cx, fy + 6, 100 * cs, 80 * cs, cat(cs, fy + 6), V.tint);
+    const hy = fy - (R.heroLift || 0) * s;
+    drawStyled(hx, hy, 110 * s, 175 * s, hero(s, hy), V.tint);
+  } else if (PL) { // 程式美術強化：同樣的大小，加上和家具一致的描邊
+    const o = { sat: 1, tintA: 0.05, outline: tune.plus_char_outline, light: plusLight(PL) }, hy = ROOM.floorY + 6 - (R.heroLift || 0);
+    drawStyled(cx, ROOM.floorY + 10, 100, 80, cat(0.9, ROOM.floorY + 10), '255,200,150', o);
+    drawStyled(hx, hy, 110, 175, hero(1, hy), '255,200,150', o);
+  } else {
+    hero(1, ROOM.floorY + 6 - (R.heroLift || 0))();
+    cat(0.9, ROOM.floorY + 10)();
+  }
+  if (PL && PL.fg) PL.fg(R, t, hx); // 前景遮擋物（畫在角色前面）
 
   // 房間鎖住時的暗角
   const vg = ctx.createRadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 800);
@@ -828,12 +976,14 @@ function drawRoomCommon(R, t) {
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   if (ROOM_OVERLAY[SID]) ROOM_OVERLAY[SID](R, t); // 例如劇情 1 關燈後的黑暗
   // 選取中的物件外框
-  if (R.hover) {
-    const h = HOTSPOTS.find(o => o.id === R.hover);
-    if (h && !(h.frag)) { if (h.chair) { const cx = chairX(R); h.x = cx - 35; h.walk = cx - 60; } ctx.strokeStyle = 'rgba(255,210,122,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(h.x - 4, h.y - 4, h.w + 8, h.h + 8); ctx.setLineDash([]); }
+  // 滑過的物件：外框淡入，從外面收進來一點（hoverA 在 updateRoom 裡追上目標）
+  const hid = R.hover || R.hoverShown, ha = R.hover && RM() ? 1 : (R.hoverA || 0);
+  if (hid && ha > 0.01) {
+    const h = HOTSPOTS.find(o => o.id === hid);
+    if (h && !(h.frag)) { if (h.chair) { const cx = chairX(R); h.x = cx - 35; h.walk = cx - 60; } const p = 4 + (1 - ha) * 6; ctx.strokeStyle = `rgba(255,210,122,${0.9 * ha})`; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(h.x - p, h.y - p, h.w + p * 2, h.h + p * 2); ctx.setLineDash([]); }
   }
-  // 物件彈跳的光圈
-  if (R.ping) { const p = R.ping; ctx.strokeStyle = `rgba(255,210,122,${1 - p.k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, 20 + p.k * 50, 0, 7); ctx.stroke(); }
+  // 物件彈跳的光圈（往外擴散時先快後慢）
+  if (R.ping) { const p = R.ping, e = 1 - Math.pow(1 - p.k, 3); ctx.strokeStyle = `rgba(255,210,122,${1 - p.k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, 20 + e * 50, 0, 7); ctx.stroke(); }
 }
 
 function drawChair(x, dir) {
@@ -899,6 +1049,7 @@ function drawGroupPhotoMini(x, y, s) {
 // ---------------------------------------------------------------------------------------------
 // 對質：鏡頭拉近、心門、背景隨心門變亮變暗
 function drawHeartDoor(x, y, open, max, t, pulse = 0) {
+  if (CONF_BASE) { const b = CONF_BASE; CONF_BASE = null; ctx.save(); ctx.setTransform(b); try { drawHeartDoor(x, y, open, max, t, pulse); } finally { ctx.restore(); CONF_BASE = b; } return; }
   const w = 96, h = 150, seg = h / max;
   ctx.save(); ctx.translate(x, y);
   // 門框
@@ -926,7 +1077,26 @@ function drawHeartDoor(x, y, open, max, t, pulse = 0) {
   ctx.restore();
 }
 
+/** 對質鏡頭外層的座標（心門要畫在鏡頭外，不跟著放大） */
+let CONF_BASE = null;
+/**
+ * 對質的鏡頭：心門關得越多，鏡頭越慢慢推近、往家人那邊靠；打開時再退回來一點。
+ * 沒有晃動，只是很慢的推拉。減少動態效果時直接切到目標（不推）。
+ */
+function confCam(C, t) {
+  const p = (C.max - C.open) / C.max, tz = 1 + tune.conf_push * (0.4 + 0.6 * p), tx = W / 2 + (p - 0.3) * 140, ty = 400;
+  if (!C.cam) C.cam = { z: 1, x: W / 2, y: ty, t };
+  const k = RM() ? 1 : 1 - Math.exp(-tune.conf_cam_speed * Math.max(0, Math.min(0.1, t - C.cam.t)));
+  C.cam.z += (tz - C.cam.z) * k; C.cam.x += (tx - C.cam.x) * k; C.cam.y = ty; C.cam.t = t;
+  return C.cam;
+}
 function drawConfront(C, R, t) {
+  const cam = confCam(C, t);
+  ctx.save(); CONF_BASE = ctx.getTransform();
+  ctx.translate(cam.x, cam.y); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+  try { drawConfrontScene(C, R, t); } finally { ctx.restore(); CONF_BASE = null; }
+}
+function drawConfrontScene(C, R, t) {
   if (ST.confrontStyle === 'table') { drawDinner(C, t); return; }
   if (ST.confrontStyle === 'cut') { drawLiving(C, t); return; }
   const z = C.zoom;

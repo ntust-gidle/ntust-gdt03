@@ -68,4 +68,31 @@ window.CONFIG = {
   yarn_nodes: { value: 7, min: 5, max: 10, step: 1 },         // 劇情 5：打結毛線的線結數（越多越難）
   cut_slack: { value: 1, min: 0, max: 3, step: 1 },           // 劇情 5：剪紙條時，離正確的位置差幾個字也算剪對
   cam_frame: { value: 96, min: 50, max: 160, step: 2 },       // 劇情 2：對質時鏡頭框的寬（全景圖上的 px）
+
+  // ---- 房間美術（樣板：劇情 5 的房間）----
+  room_art: { value: 1, min: 0, max: 2, step: 1 },              // 0 = 原本程式畫的房間；1 = 程式美術強化（光影、材質、描邊）；2 = AI 生成的手繪背景
+  plus_char_outline: { value: 1.5, min: 0, max: 4, step: 0.5 }, // 程式美術強化：角色描邊粗細（px）
+  dust_count: { value: 12, min: 0, max: 40, step: 1 },          // 程式美術強化：燈光裡飄的灰塵數（減少動態效果時不畫）
+  walk_accel: { value: 12, min: 2, max: 40, step: 1 },          // 房間走路：速度追上目標的快慢（每秒；越大起步越乾脆）
+  walk_decel: { value: 2600, min: 500, max: 8000, step: 100 },  // 房間走路：快到目的地時的減速度（px/s²）
+  turn_delay: { value: 0.08, min: 0, max: 0.3, step: 0.01 },    // 轉身：頭先轉，身體晚幾秒才跟上
+  arm_swing: { value: 1, min: 0, max: 2, step: 0.1 },           // 走路時手臂擺動的幅度（倍數）
+  hair_lag: { value: 5, min: 0, max: 12, step: 0.5 },           // 頭髮、衣角往後拖的最大距離（px）
+  blink_every: { value: 3.7, min: 1.5, max: 8, step: 0.1 },     // 大約每幾秒眨一次眼
+  char_shade: { value: 0.22, min: 0, max: 0.5, step: 0.01 },    // 程式美術強化：角色背光那一側的暗面深淺
+  char_rim: { value: 0.7, min: 0, max: 1, step: 0.05 },         // 程式美術強化：朝窗那一側的月光輪廓光
+  cat_idle_every: { value: 5, min: 2, max: 15, step: 0.5 },     // 貓坐著時，大約每幾秒做一個小動作（理毛、打哈欠、尾巴拍地）
+  cat_rub_after: { value: 8, min: 3, max: 30, step: 1 },        // 阿澄站著不動幾秒後，貓會走過去蹭他
+  cat_rub_dur: { value: 2.6, min: 1, max: 6, step: 0.1 },       // 貓蹭腳的時間（秒）
+  act_time: { value: 0.38, min: 0, max: 0.8, step: 0.02 },      // 走到物件前，伸手／蹲下／抬頭看的時間，做完才打開視窗（0 = 不做）
+  fg_fade: { value: 0, min: 0, max: 0.9, step: 0.05 },          // 程式美術強化：阿澄走到前景物件後面時，前景變淡多少（0 = 不變淡，人和貓會被擋住）
+  card_hold: { value: 1, min: 0.3, max: 2.5, step: 0.1 },       // 線索卡在畫面中間停留幾秒，再飛進收集冊
+  iris_time: { value: 0.5, min: 0.2, max: 1.2, step: 0.05 },    // 進出房間：光圈收合（和打開）各幾秒
+  conf_push: { value: 0.08, min: 0, max: 0.25, step: 0.01 },    // 對質：鏡頭最多再推近多少（心門關得越多推得越近）
+  conf_cam_speed: { value: 0.6, min: 0.1, max: 3, step: 0.1 },  // 對質：鏡頭追上目標的快慢（越小越慢）
+  s5_char_scale: { value: 1.9, min: 1, max: 2.5, step: 0.05 },  // 劇情 5 手繪背景上，角色放大幾倍
+  s5_foot_y: { value: 640, min: 560, max: 700, step: 2 },       // 劇情 5 手繪背景上，角色腳底的高度（px）
+  char_outline: { value: 2, min: 0, max: 5, step: 0.5 },        // 手繪背景上，角色描邊粗細（px），顏色比照背景線稿
+  char_saturate: { value: 0.8, min: 0.4, max: 1, step: 0.05 },  // 手繪背景上，角色的飽和度（1 = 原色）
+  char_tint: { value: 0.12, min: 0, max: 0.4, step: 0.01 },     // 手繪背景上，角色疊上房間光色的濃度
 };

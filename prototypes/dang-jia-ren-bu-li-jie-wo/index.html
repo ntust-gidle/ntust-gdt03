@@ -49,6 +49,7 @@
   #cat svg { width: 80px; height: 80px; }
   #catsay { max-width: 300px; background: var(--paper); border: 2px solid var(--line); border-radius: 16px 16px 4px 16px; padding: 8px 12px; font-size: calc(16px * var(--fs)); line-height: 1.45; margin-bottom: 4px; pointer-events: auto; cursor: pointer; }
   #catsay small { display: block; color: var(--ink2); font-size: calc(13px * var(--fs)); margin-top: 4px; }
+  #catsay .cmore { display: block; text-align: right; color: var(--ink2); font-size: calc(12px * var(--fs)); margin-top: 4px; opacity: 0.75; }
   /* 對話框 */
   #dialog { position: absolute; left: 150px; right: 150px; bottom: 12px; min-height: 112px; background: rgba(255,251,242,.97); border: 3px solid var(--line); border-radius: 18px; padding: 16px 26px 18px; pointer-events: auto; cursor: pointer; box-shadow: 0 8px 0 rgba(20,24,50,.25); }
   #dname { position: absolute; top: -20px; left: 20px; background: var(--night); color: #FFE7AE; padding: 3px 16px; border-radius: 12px; font-size: calc(16px * var(--fs)); }
@@ -160,6 +161,7 @@
   #camFrame { position: absolute; border: 3px solid #FF5A4A; border-radius: 4px; box-shadow: 0 0 0 999px rgba(0,0,0,.4); pointer-events: none; }
   .campv { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #FFFBF2; font-size: calc(14px * var(--fs)); }
   #camPv { border: 5px solid #3A3F4E; border-radius: 6px; background: #000; }
+  #cnext { position: absolute; right: 36px; bottom: 214px; background: rgba(255,251,242,.95); border: 2px solid var(--line); border-radius: 14px; padding: 4px 14px; font-size: calc(15px * var(--fs)); color: var(--ink2); pointer-events: none; }
   #ctip { position: absolute; left: 50%; bottom: 214px; transform: translateX(-50%); max-width: 640px; background: rgba(255,251,242,.97); border: 2px solid var(--warm); border-radius: 16px; padding: 6px 18px; font-size: calc(17px * var(--fs)); white-space: nowrap; }
   #toast { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); background: rgba(255,251,242,.97); border: 2px solid var(--warm); border-radius: 18px; padding: 8px 20px; font-size: calc(18px * var(--fs)); }
   #fade { position: absolute; inset: 0; background: #0A0E26; opacity: 0; pointer-events: none; }
@@ -323,6 +325,7 @@
   <div id="inv" class="hide"></div>
   <div id="catbox" class="hide"><div id="catsay" class="hide"></div><button id="cat" aria-label="陪伴貓：提示"></button></div>
   <div id="conf" class="hide"></div>
+  <div id="cnext" class="hide">點畫面或按空白鍵繼續 ▾</div>
   <div id="dialog" class="hide"><div id="dname"></div><div id="dtext"></div><div id="dnext"></div></div>
   <div id="modal"></div>
   <div id="toast" class="hide"></div>
@@ -480,6 +483,7 @@ const scenes = {
 };
 </script>
 <script src="draw.js"></script>
+<script src="room-art.js"></script>
 <script src="rooms-draw.js"></script>
 <script src="game.js"></script>
 <script src="temple.js"></script>

@@ -10,7 +10,7 @@ const STORIES = { story1: window.STORY1, story2: window.STORY2, story3: window.S
 let ST = STORIES.story3, SID = 'story3';
 /** 目前劇情的房間邏輯（rooms.js 的 ROOM_LOGIC） */
 function LG() { return ROOM_LOGIC[SID]; }
-function setStory(id) { SID = id; ST = STORIES[id]; HOTSPOTS = HOTSPOT_SETS[id]; HERO_LOOK = ST.heroLook || null; }
+function setStory(id) { SID = id; ST = STORIES[id]; HOTSPOTS = (tune.room_art === 2 && HOTSPOT_SETS_ART[id]) || HOTSPOT_SETS[id]; HERO_LOOK = ST.heroLook || null; }
 const $ = s => document.querySelector(s);
 const gs = window.gsap || { // GSAP 不在時的退路：直接跳到結果
   to(t, v) { [].concat(t).forEach(o => applyVars(o, v)); v.onComplete && v.onComplete(); return { kill() {} }; },
@@ -288,6 +288,7 @@ function gameUpdate(dt) {
   if (state.mode === 'town') updateTown(dt);
   else if (['room', 'intro', 'emotion'].includes(state.mode)) updateRoom(dt);
   if (state.mode === 'room' && !state.modalOpen && !state.dialog) roomKeys();
+  if ((state.mode === 'confront' || state.mode === 'final') && !state.modalOpen && (pressed('Space') || pressed('Enter'))) confContinue();
   if (state.modalOpen && pressed('Escape')) closeTopModal();
 }
 function gameDraw() {
@@ -384,11 +385,26 @@ function tryDoor(b) {
 
 // ---------------------------------------------------------------------------------------------
 // 進入劇情
-function fadeThen(fn, dur = 0.5) {
+/**
+ * 換場景。iris = { from: [x, y], to: () => [x, y] } 時用光圈：在 from 收合，換好場景後從 to 打開；
+ * 減少動態效果時（或沒給 iris）用原本的淡入淡出。
+ */
+function fadeThen(fn, dur = 0.5, iris = null) {
   state.busy = true;
   const f = $('#fade');
-  gs.to(f, { opacity: 1, duration: D(dur), onComplete: () => { fn(); gs.to(f, { opacity: 0, duration: D(dur), onComplete: () => { state.busy = false; } }); } });
+  if (!iris || RM()) { gs.to(f, { opacity: 1, duration: D(dur), onComplete: () => { fn(); gs.to(f, { opacity: 0, duration: D(dur), onComplete: () => { state.busy = false; } }); } }); return; }
+  const maxR = Math.hypot(W, H), o = { r: maxR }; let at = iris.from;
+  const paint = () => { const m = `radial-gradient(circle at ${at[0]}px ${at[1]}px, transparent ${o.r}px, #000 ${o.r + 26}px)`; f.style.webkitMaskImage = m; f.style.maskImage = m; };
+  paint(); f.style.opacity = 1;
+  gs.to(o, { r: -30, duration: tune.iris_time, ease: 'power2.in', onUpdate: paint, onComplete: () => {
+    fn();
+    gs.to(o, { r: maxR, duration: tune.iris_time, delay: 0.15, ease: 'power2.out', onStart: () => { if (iris.to) at = iris.to(); paint(); }, onUpdate: paint,
+      onComplete: () => { f.style.opacity = 0; f.style.webkitMaskImage = ''; f.style.maskImage = ''; state.busy = false; } });
+  } });
 }
+/** 光圈的中心：房間裡是阿澄的上半身，小城是小人的位置 */
+function irisRoom() { const R = state.room; return R && R.hero && state.mode !== 'confront' && state.mode !== 'final' ? [R.hero.x, ROOM.floorY - 95] : [W / 2, H / 2]; }
+function irisTown() { const T = state.town; if (!T) return [W / 2, H / 2]; const [x, y] = iso(T.p.gx, T.p.gy); return [x, y - 30]; }
 function enterStory(id = SID) {
   fadeThen(() => {
     hideCat(); setStory(id); clearSel(); clearSkill();
@@ -401,7 +417,7 @@ function enterStory(id = SID) {
       setMusic('quiet');
       setTimeout(() => say(ST.intro, afterIntro), 500);
     }
-  });
+  }, 0.5, { from: irisTown(), to: irisRoom });
 }
 function afterIntro() { // 等開場的線索卡飛完，才打開情緒卡，避免互相擋住
   state.mode = 'emotion';
@@ -487,21 +503,55 @@ function startRoom() {
 function updateRoom(dt) {
   const R = state.room, h = R.hero;
   if (R.ping) { R.ping.k += dt * 1.6; if (R.ping.k >= 1) R.ping = null; }
+  const c = R.cat, rm = RM(), ease = Math.min(1, dt * tune.walk_accel), max = tune.room_walk_speed;
+  h.px = h.x; c.px = c.x; // 畫面補插用的上一步位置
+  // 阿澄：起步加速、快到時減速（減少動態效果時直接用目標速度）
   const dx = h.tx - h.x;
-  if (Math.abs(dx) > 2) {
-    const sp = tune.room_walk_speed * dt; h.x += Math.sign(dx) * Math.min(sp, Math.abs(dx)); h.dir = Math.sign(dx); h.moving = true; h.walk += dt * 12;
-    if (Math.floor(h.walk / Math.PI) !== Math.floor((h.walk - dt * 12) / Math.PI)) SFX.step(Math.floor(h.walk));
-  } else if (h.moving) { h.moving = false; if (R.pending) { const p = R.pending; R.pending = null; interact(p.id, p.item); } }
-  // 貓
-  const c = R.cat, goal = h.x - 90 * h.dir, cd = goal - c.x;
-  if (Math.abs(cd) > 30) { c.x += Math.sign(cd) * Math.min(tune.room_walk_speed * 0.9 * dt, Math.abs(cd)); c.moving = true; c.walk += dt * 12; c.dir = Math.sign(cd); }
-  else { c.moving = false; c.dir = h.x > c.x ? 1 : -1; }
+  if (Math.abs(dx) > 2 || Math.abs(h.v || 0) > 40) {
+    const want = Math.sign(dx) * Math.min(max, Math.sqrt(2 * tune.walk_decel * Math.abs(dx)));
+    h.v = rm ? want : (h.v || 0) + (want - (h.v || 0)) * ease;
+    let nx = h.x + h.v * dt; if ((h.tx - nx) * dx < 0) { nx = h.tx; h.v = 0; } // 不衝過頭
+    h.x = nx; if (Math.abs(h.v) > 1) h.dir = Math.sign(h.v); h.moving = true;
+    const wk = dt * 12 * Math.min(1, 0.3 + Math.abs(h.v) / max); h.walk += wk;
+    if (Math.floor(h.walk / Math.PI) !== Math.floor((h.walk - wk) / Math.PI)) SFX.step(Math.floor(h.walk));
+    if (Math.abs(h.tx - h.x) <= 2 && Math.abs(h.v) < 40) { h.x = h.tx; h.v = 0; }
+  } else if (h.moving) { h.moving = false; h.v = 0; h.settle = 1; if (R.pending) { const p = R.pending; R.pending = null; reachThen(p.id, p.item); } }
+  updateHeroAct(dt);
+  // 阿澄站著不動一陣子，貓會走過去蹭他（減少動態效果時不做）
+  h.idle = h.moving ? 0 : (h.idle || 0) + dt; if (h.moving) R.catRubbed = false;
+  const rub = !rm && !R.catRubbed && h.idle > tune.cat_rub_after;
+  // 貓：跟在阿澄後面，速度也是慢慢追上
+  const goal = h.x - (rub ? 30 : 90) * h.dir, cd = goal - c.x, th = rub ? 6 : 30;
+  const cw = Math.abs(cd) > th ? Math.sign(cd) * Math.min(max * (rub ? 0.4 : 0.9), Math.sqrt(2 * tune.walk_decel * Math.max(0, Math.abs(cd) - th * 0.6))) : 0;
+  c.v = rm ? cw : (c.v || 0) + (cw - (c.v || 0)) * ease; c.x += c.v * dt;
+  if (Math.abs(c.v) > 20) { c.moving = true; c.walk += dt * 12 * Math.min(1, 0.3 + Math.abs(c.v) / max); c.dir = Math.sign(c.v); c.act = null; c.idle = 0; }
+  else {
+    if (c.moving) c.settle = 1; c.moving = false; c.dir = h.x > c.x ? 1 : -1; c.idle = (c.idle || 0) + dt;
+    // 貓的小動作：蹭腳，或坐著時偶爾理毛、打哈欠、尾巴拍地
+    if (rub && Math.abs(cd) <= 12 && c.act !== 'rub') { c.act = 'rub'; c.actT = 0; }
+    else if (!c.act && !rm && c.idle - (c.lastAct || 0) > tune.cat_idle_every) { c.nAct = (c.nAct || 0) + 1; c.act = ['groom', 'yawn', 'thump'][Math.floor(raHash(c.nAct * 3.1) * 3)]; c.actT = 0; }
+    if (c.act) { c.actT += dt; if (c.actT >= catActDur(c.act)) { if (c.act === 'rub') R.catRubbed = true; c.act = null; c.lastAct = c.idle; } }
+  }
+  if (rm) c.act = null;
+  // 轉身：頭先轉（很快追上），身體晚 turn_delay 秒才換方向；頭髮衣角用彈簧往後拖、停下時彈回一點
+  for (const o of [h, c]) {
+    if (o.body == null) o.body = o.dir;
+    if (o.dir !== o.body) { o.turnT = (o.turnT || 0) + dt; if (rm || o.turnT >= tune.turn_delay) { o.body = o.dir; o.turnT = 0; } } else o.turnT = 0;
+    o.head = o.head == null ? o.dir : o.head + (o.dir - o.head) * Math.min(1, dt * 30);
+    const tgt = -(o.v || 0) / max * tune.hair_lag;
+    o.lagV = (o.lagV || 0) + ((tgt - (o.lag || 0)) * 180 - (o.lagV || 0) * 14) * dt; o.lag = rm ? 0 : (o.lag || 0) + o.lagV * dt;
+    o.settle = Math.max(0, (o.settle || 0) - dt * 6);
+  }
+  if (R.hover) R.hoverShown = R.hover;
+  R.hoverA = (R.hoverA || 0) + ((R.hover ? 1 : 0) - (R.hoverA || 0)) * Math.min(1, dt * 14);
 }
 function roomKeys() {
   const h = state.room.hero;
-  if (down.has('ArrowRight') || down.has('KeyD')) { h.tx = Math.min(1180, h.x + 30); state.room.pending = null; }
-  if (down.has('ArrowLeft') || down.has('KeyA')) { h.tx = Math.max(120, h.x - 30); state.room.pending = null; }
+  if (down.has('ArrowRight') || down.has('KeyD')) { h.tx = Math.min(1180, h.x + 60); state.room.pending = null; }
+  if (down.has('ArrowLeft') || down.has('KeyA')) { h.tx = Math.max(120, h.x - 60); state.room.pending = null; }
+  if ((pressed('Enter') || pressed('Space')) && catShowing() && CAT_Q.length) { catNext(); return; } // 貓還有話：先跳下一句
   if (pressed('Enter') || pressed('Space')) { // 調查最近的物件
+    if (catShowing()) hideCat();
     let best = null, bd = 1e9;
     for (const s of HOTSPOTS) { if (!hotVisible(s)) continue; const d = Math.abs(s.walk - h.x); if (d < bd) { bd = d; best = s; } }
     if (best && bd < 140) goTo(best.id);
@@ -526,7 +576,7 @@ function goTo(id, item) {
   syncChairHot();
   const s = HOTSPOTS.find(o => o.id === id), R = state.room;
   R.hero.tx = s.walk; R.pending = { id, item };
-  if (Math.abs(R.hero.x - s.walk) <= 2) { R.pending = null; interact(id, item); }
+  if (Math.abs(R.hero.x - s.walk) <= 2) { R.pending = null; reachThen(id, item); }
 }
 function roomClick(x, y) {
   const R = state.room, s = hotAt(x, y);
@@ -534,6 +584,30 @@ function roomClick(x, y) {
   if (y > 520 && y < 680) { R.hero.tx = Math.min(Math.max(x, 120), 1180); R.pending = null; }
 }
 function pingAt(x, y) { state.room.ping = { x, y, k: 0 }; }
+/**
+ * 走到物件前先做一個動作，做完才調查（打開視窗）：高的抬頭指、中間的伸手、低的蹲下。
+ * 減少動態效果或 act_time = 0 時直接調查。
+ */
+function reachThen(id, item) {
+  const R = state.room, h = HOTSPOTS.find(o => o.id === id);
+  if (!h || RM() || tune.act_time <= 0) { interact(id, item); return; }
+  const cy = h.y + h.h / 2, cx = h.x + h.w / 2;
+  if (Math.abs(cx - R.hero.x) > 10) R.hero.dir = Math.sign(cx - R.hero.x);
+  R.heroAct = { kind: cy < 300 ? 'up' : cy > 470 ? 'crouch' : 'reach', t: 0, id, item, fired: false };
+}
+/** 動作進度；到點時調查，之後手收回來。玩家在動作中點別的地方就取消 */
+function updateHeroAct(dt) {
+  const R = state.room, A = R.heroAct, h = R.hero; if (!A) return;
+  if (!A.fired && Math.abs(h.tx - h.x) > 2) { R.heroAct = null; return; }
+  A.t += dt;
+  if (!A.fired && A.t >= tune.act_time) { A.fired = true; interact(A.id, A.item); }
+  if (A.t >= tune.act_time + 0.25) R.heroAct = null;
+}
+/** 這一格動作的幅度 0..1（伸出去時先快後慢，調查後 0.25 秒收回） */
+function heroActAmt(A) {
+  if (!A) return 0; const T = tune.act_time;
+  return A.t < T ? 1 - Math.pow(1 - Math.min(1, A.t / (T * 0.75)), 3) : Math.max(0, 1 - (A.t - T) / 0.25);
+}
 /** 調查房間物件：共用的部分（門、封印點、藏錢、碎片）在這裡，其他交給各劇情的 ROOM_LOGIC */
 function interact(id, item) {
   const R = state.room, L = ST.look, G = LG();
@@ -668,7 +742,7 @@ function openModal(html, opts = {}) {
   $('#modal').append(back); state.modalOpen++;
   const m = back.firstElementChild;
   if (!opts.noClose) back.querySelector('.x').addEventListener('click', () => { SFX.click(); closeModal(back); });
-  gs.fromTo(m, { scale: RM() ? 1 : 0.85, opacity: 0 }, { scale: 1, opacity: 1, duration: D(0.35), ease: 'back.out(1.6)' });
+  gs.fromTo(m, { scale: RM() ? 1 : 0.96, y: RM() ? 0 : 10, opacity: 0 }, { scale: 1, y: 0, opacity: 1, duration: D(0.28), ease: 'power3.out' }); // 克制：小幅放大、不回彈
   back.addEventListener('pointerdown', e => e.stopPropagation());
   return back;
 }
@@ -686,11 +760,27 @@ function askConfirm(title, body, yes, fn) {
 /** 等所有視窗關掉才執行（提示、飛卡不壓在視窗上） */
 function whenFree(fn) { if (state.modalOpen) setTimeout(() => whenFree(fn), 150); else fn(); }
 function toast(msg, t = 2.6) { if (state.modalOpen) { whenFree(() => toast(msg, t)); return; } const el = $('#toast'); el.innerHTML = msg; el.classList.remove('hide'); state.toastT = t; gs.fromTo(el, { y: -10, opacity: 0 }, { y: 0, opacity: 1, duration: D(0.3) }); }
-function catSay(msg, t = 4) {
-  const box = $('#catsay'); box.innerHTML = msg; box.classList.remove('hide'); state.catT = t + msg.length * 0.02;
-  gs.fromTo(box, { scale: RM() ? 1 : 0.9 }, { scale: 1, duration: D(0.25), transformOrigin: '100% 100%' });
+/**
+ * 貓的對話框：不會自己消失，要點一下才會跳下一句或關掉。
+ * 正在顯示時又有新的話，就排在後面（第二個參數是舊的顯示秒數，現在不用了）。
+ */
+const CAT_Q = [];
+function catSay(msg) {
+  const box = $('#catsay');
+  if (catShowing() && box.dataset.msg !== msg) { if (!CAT_Q.includes(msg)) CAT_Q.push(msg); catMore(); return; }
+  showCatMsg(msg);
 }
-function hideCat() { $('#catsay').classList.add('hide'); state.catT = 0; }
+function catShowing() { return !$('#catsay').classList.contains('hide'); }
+function showCatMsg(msg) {
+  const box = $('#catsay'); box.dataset.msg = msg; box.innerHTML = msg + '<span class="cmore"></span>'; catMore();
+  box.classList.remove('hide'); state.catT = 0;
+  gs.fromTo(box, { scale: RM() ? 1 : 0.94, opacity: 0 }, { scale: 1, opacity: 1, duration: D(0.22), ease: 'power2.out', transformOrigin: '100% 100%' });
+}
+/** 對話框底下的提示：還有幾句、點一下做什麼 */
+function catMore() { const el = $('#catsay .cmore'); if (el) el.textContent = CAT_Q.length ? `還有 ${CAT_Q.length} 句・點一下繼續 ▾` : '點一下關閉 ▾'; }
+/** 跳下一句；沒有了就關掉 */
+function catNext() { if (CAT_Q.length) { SFX.click(); showCatMsg(CAT_Q.shift()); } else hideCat(); }
+function hideCat() { CAT_Q.length = 0; $('#catsay').classList.add('hide'); state.catT = 0; }
 
 // ---------------------------------------------------------------------------------------------
 // 線索卡：翻面後飛進收集冊
@@ -706,6 +796,9 @@ function giveClue(id, x, y) {
 }
 function flyClue(id, x, y) {
   SFX.card();
+  // 收集冊的數字先停在舊的，卡片落進去才加一
+  const nEl = document.querySelector('[data-tool="book"] .n'), nNew = nEl ? +nEl.textContent : 0; if (nEl) nEl.textContent = Math.max(0, nNew - 1);
+  const land = () => { if (nEl && nEl.isConnected) nEl.textContent = nNew; bumpTool('book', true); };
   const wrap = document.createElement('div'); wrap.style.cssText = `position:absolute;left:${W / 2 - 110}px;top:${H / 2 - 150}px;width:220px;perspective:800px;pointer-events:none;z-index:40`;
   wrap.innerHTML = `<div style="transform-style:preserve-3d">${cardHTML(id)}</div>`;
   const card = wrap.querySelector('.card'); card.style.width = '220px'; card.style.minHeight = '280px';
@@ -713,11 +806,16 @@ function flyClue(id, x, y) {
   $('#fx').append(wrap);
   const target = toolPos('book');
   const tl = gs.timeline();
-  if (RM()) { tl.to(wrap, { opacity: 1, duration: 0.01 }).to(wrap, { opacity: 0, duration: 0.15, delay: 1.4, onComplete: () => wrap.remove() }); }
+  if (RM()) { tl.to(wrap, { opacity: 1, duration: 0.01 }).to(wrap, { opacity: 0, duration: 0.15, delay: 1.4, onComplete: () => { wrap.remove(); land(); } }); }
   else {
+    // 從物件的位置翻過來、放大到中間（不回彈），停一下，再沿著弧線飛進收集冊
     gs.set(wrap, { x: x - W / 2, y: y - H / 2, scale: 0.2, rotationY: 180, opacity: 0 });
-    tl.to(wrap, { x: 0, y: 0, scale: 1, rotationY: 0, opacity: 1, duration: 0.7, ease: 'back.out(1.4)' })
-      .to(wrap, { x: target[0] - W / 2, y: target[1] - H / 2, scale: 0.12, opacity: 0.4, rotation: 20, duration: 0.6, delay: 1.3, ease: 'power2.in', onComplete: () => { wrap.remove(); bumpTool('book'); } });
+    const tx = target[0] - W / 2, ty = target[1] - H / 2;
+    tl.to(wrap, { x: 0, y: 0, scale: 1, rotationY: 0, opacity: 1, duration: 0.6, ease: 'power3.out' })
+      .to(wrap, { x: tx, duration: 0.65, delay: tune.card_hold, ease: 'power1.in' }, '>')
+      .to(wrap, { y: ty, duration: 0.65, ease: 'power3.in' }, '<') // x、y 用不同的緩動 → 走弧線
+      .to(wrap, { scale: 0.1, rotation: 8, duration: 0.65, ease: 'power2.in' }, '<')
+      .to(wrap, { opacity: 0, duration: 0.12, onComplete: () => { wrap.remove(); land(); } }, '>-0.12');
   }
   toast(`得到線索卡：<b>${clueData(id).name}</b>`);
 }
@@ -731,7 +829,18 @@ function flyIcon(svg, x, y, toSel) {
   gs.to(el, { x: tx - x, y: ty - y, scale: 0.6, duration: 0.7, ease: 'power2.inOut', onComplete: () => el.remove() });
 }
 function toolPos(id) { const t = document.querySelector(`[data-tool="${id}"]`); if (!t) return [1100, 28]; const r = t.getBoundingClientRect(); return toLogical(r.left + r.width / 2, r.top + r.height / 2); }
-function bumpTool(id) { const t = document.querySelector(`[data-tool="${id}"]`); if (t && !RM()) gs.fromTo(t, { scale: 1.25 }, { scale: 1, duration: 0.4, ease: 'back.out(3)' }); }
+/** 工具列按鈕收到東西：輕輕一縮放；plus = 旁邊冒一個「+1」往上淡出（減少動態效果時只變色一下） */
+function bumpTool(id, plus) {
+  const t = document.querySelector(`[data-tool="${id}"]`); if (!t) return;
+  if (!RM()) gs.fromTo(t, { scale: 1.12 }, { scale: 1, duration: 0.35, ease: 'power2.out' });
+  else gs.fromTo(t, { backgroundColor: '#FFE7AE' }, { backgroundColor: '', duration: 0.6, clearProps: 'backgroundColor' });
+  if (plus) {
+    const r = t.getBoundingClientRect(), [px, py] = toLogical(r.left + r.width / 2, r.top + r.height), el = document.createElement('div');
+    el.textContent = '+1'; el.style.cssText = `position:absolute;left:${px - 14}px;top:${py + 2}px;width:28px;text-align:center;font-weight:bold;color:#F2C36B;pointer-events:none;z-index:41;text-shadow:0 1px 2px rgba(0,0,0,0.5)`;
+    $('#fx').append(el);
+    gs.fromTo(el, { y: 0, opacity: 1 }, { y: RM() ? 0 : 14, opacity: 0, duration: 0.9, delay: 0.25, ease: 'power1.out', onComplete: () => el.remove() });
+  }
+}
 
 // ---------------------------------------------------------------------------------------------
 // 機關：密碼鎖（文字與密碼在 storyN.js 的 puzzles.lock；打開後交給 ROOM_LOGIC.onUnlock）
@@ -1048,8 +1157,8 @@ function renderHand() {
   }));
   $('#bubble').onclick = () => { if (C.sel) { const k = C.sel; C.sel = null; playCard(k); } };
 }
-function toastConf(t) { // 對質的提示固定在手牌上方正中，不和爸爸、阿澄的泡泡重疊
-  const el = $('#ctip'); if (!el) return; el.innerHTML = t; el.classList.remove('hide'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('hide'), 3200);
+function toastConf(t, stay = false) { // 對質的提示固定在手牌上方正中，不和爸爸、阿澄的泡泡重疊；stay = 不自動消失（家人的旁白）
+  const el = $('#ctip'); if (!el) return; el.innerHTML = t; el.classList.remove('hide'); clearTimeout(el._t); if (!stay) el._t = setTimeout(() => el.classList.add('hide'), 3200);
   gs.fromTo(el, { y: 6, opacity: 0 }, { y: 0, opacity: 1, duration: D(0.25) });
 }
 function showDadLine(textOverride) {
@@ -1065,15 +1174,28 @@ function showDadLine(textOverride) {
   if (!RM()) gs.fromTo('#bubble', { scale: 0.9, opacity: 0.4 }, { scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(2)' });
 }
 function typeInto(el, s) {
-  el.textContent = '';
+  el.textContent = ''; el._full = s; clearInterval(el._iv); el._iv = null;
   if (RM()) { el.textContent = s; return; }
-  let i = 0; clearInterval(el._iv);
-  el._iv = setInterval(() => { i++; el.textContent = s.slice(0, i); if (i % 2) sfxTone(300 + (i % 5) * 20, 0.03, 'triangle', 0.04); if (i >= s.length) clearInterval(el._iv); }, 1000 / tune.text_speed);
+  let i = 0;
+  el._iv = setInterval(() => { i++; el.textContent = s.slice(0, i); if (i % 2) sfxTone(300 + (i % 5) * 20, 0.03, 'triangle', 0.04); if (i >= s.length) { clearInterval(el._iv); el._iv = null; } }, 1000 / tune.text_speed);
 }
-function heroSays(s, dur = 2600) {
+/** 阿澄說話：對話框會留著，等玩家點一下才進下一步（第二個參數是舊的顯示秒數，現在不用了） */
+function heroSays(s) {
   const el = $('#herosay'); el.classList.remove('hide'); typeInto(el, s);
   if (!RM()) gs.fromTo(el, { x: -20, opacity: 0 }, { x: 0, opacity: 1, duration: 0.3 });
-  setTimeout(() => el.classList.add('hide'), dur);
+}
+/**
+ * 對質的「點一下繼續」：一段話說完，等玩家點畫面、按空白鍵或 Enter，才做下一步 fn。
+ * 等待中不能出牌（C.busy）。
+ */
+function confWait(fn) { const C = state.conf; if (!C) return; C.busy = true; C.wait = fn; $('#cnext').classList.remove('hide'); const tip = $('#ctip'); if (tip) { clearTimeout(tip._t); tip.classList.add('hide'); } } // 新的一段對話：收起上一輪的提示
+/** 往下一步：字還在打就先整句顯示；否則收起阿澄的對話框，做下一步。有在等才回傳 true */
+function confContinue() {
+  const C = state.conf; if (!C || !C.wait) return false;
+  const typing = ['#herosay', '#btext', '#bmore'].map(s => $(s)).find(el => el && el._iv);
+  if (typing) { clearInterval(typing._iv); typing._iv = null; typing.textContent = typing._full; return true; }
+  const fn = C.wait; C.wait = null; $('#cnext').classList.add('hide'); $('#herosay').classList.add('hide'); SFX.click(); fn();
+  return true;
 }
 function setDoor(delta) {
   const C = state.conf; C.open = Math.max(0, Math.min(C.max, C.open + delta));
@@ -1098,16 +1220,18 @@ function playCard(k) {
   else if (k === ST.misleadId) {
     C.busy = true; C.dadFace = 'defensive'; setDoor(-1); state.shake = 0.3;
     heroSays(showSay(camName(k)));
-    setTimeout(() => { typeInto($('#btext'), S.mislead); $('#bmore').textContent = S.misleadUnder; afterWrong(); }, 900);
-    setTimeout(() => heroSays(S.misleadSelf, 3000), 2600); // 阿澄自己發現想太多，不判對錯
+    confWait(() => {
+      typeInto($('#btext'), S.mislead); $('#bmore').textContent = S.misleadUnder;
+      confWait(() => { heroSays(S.misleadSelf); confWait(afterWrong); }); // 阿澄自己發現想太多，不判對錯
+    });
   }
   else wrongCard(k, L);
 }
 function wrongCard(k, L, label) {
   const C = state.conf; C.busy = true; C.dadFace = 'defensive'; setDoor(-1); SFX.wrong();
   if (!RM()) gs.fromTo('#bubble', { x: -10 }, { x: 0, duration: 0.5, ease: 'elastic.out(1,0.3)' });
-  heroSays(showSay(label || camName(k)), 1500);
-  setTimeout(() => { typeInto($('#btext'), L.wrong); afterWrong(); }, 900);
+  heroSays(showSay(label || camName(k)));
+  confWait(() => { typeInto($('#btext'), L.wrong); confWait(afterWrong); });
 }
 // ---- 劇情 2：轉動鏡頭給爸爸看（取代一般句子的出牌）----
 /** 這一句是不是用鏡頭回應（視訊對質、而且不是關鍵句） */
@@ -1155,10 +1279,9 @@ function cutStrip(L, spans) {
     if (!RM()) gs.from('#bkw .kw', { scale: 0.5, opacity: 0, stagger: 0.12, duration: 0.35, ease: 'back.out(2)' });
     toastConf(S.cardTip);
   };
-  heroSays(S.hurtSay.replace('{hurt}', hurt.replace(/[，,]$/, '')), 3400);
-  if (RM()) { finish(); return; }
-  fall.forEach((sp, i) => { gs.to(sp, { y: 90 + (i % 3) * 14, rotation: (i % 2 ? 1 : -1) * (20 + i * 3), opacity: 0, duration: 0.8, delay: i * 0.015, ease: 'power2.in' }); });
-  setTimeout(finish, 1000);
+  heroSays(S.hurtSay.replace('{hurt}', hurt.replace(/[，,]$/, '')));
+  if (!RM()) fall.forEach((sp, i) => { gs.to(sp, { y: 90 + (i % 3) * 14, rotation: (i % 2 ? 1 : -1) * (20 + i * 3), opacity: 0, duration: 0.8, delay: i * 0.015, ease: 'power2.in' }); });
+  confWait(() => { C.busy = false; finish(); }); // 點一下才露出留下來的那半句
 }
 /** 把一張卡放到阿澄這邊的桌面上（要先聽完媽媽的話） */
 function putOnTable(k) {
@@ -1236,33 +1359,32 @@ function renderCam() {
   draw();
 }
 function afterWrong() {
-  const C = state.conf;
-  setTimeout(() => {
-    C.busy = false;
-    if (C.open <= 0) { openPauseSpace(true); return; }
-    const A = ST.confront.dadAside;
-    if (A) { C.asideN = ((C.asideN || 0) + 1) % A.length; toastConf(A[C.asideN]); setTimeout(() => state.conf === C && !C.busy && toastConf(ST.confront.reword ? ST.family + ST.confront.reword : `${ST.family}換了個說法。這句話底下，她想說的可能是什麼？`), 2600); }
-    else toastConf(`${ST.family}換了個說法。這句話底下，他想說的可能是什麼？`);
-  }, 1400);
+  const C = state.conf; if (!C) return;
+  if (C.open <= 0) { C.busy = false; openPauseSpace(true); return; }
+  const A = ST.confront.dadAside, reword = () => { C.busy = false; toastConf(A && ST.confront.reword ? ST.family + ST.confront.reword : `${ST.family}換了個說法。這句話底下，${A ? '她' : '他'}想說的可能是什麼？`, true); };
+  if (A) { C.asideN = ((C.asideN || 0) + 1) % A.length; confWait(reword); toastConf(A[C.asideN], true); } // 家人的旁白也要點了才過
+  else reword();
 }
 function rightCard(L) {
   const C = state.conf; C.busy = true; setDoor(+1); C.heroFace = 'calm';
   events.push({ type: 'door', open: C.open });
-  heroSays(L.hero, 3200);
-  setTimeout(() => { C.dadFace = 'soft'; typeInto($('#btext'), L.soft); $('#bkw').innerHTML = ''; $('#bslots').innerHTML = ''; }, 2600);
-  setTimeout(() => {
-    C.busy = false; C.dadFace = 'neutral';
-    if (L.key) { finalReveal(); return; }
-    C.i++; showDadLine();
-  }, 5200);
+  heroSays(L.hero);
+  confWait(() => {
+    C.dadFace = 'soft'; typeInto($('#btext'), L.soft); $('#bkw').innerHTML = ''; $('#bslots').innerHTML = '';
+    confWait(() => {
+      C.busy = false; C.dadFace = 'neutral';
+      if (L.key) { finalReveal(); return; }
+      C.i++; showDadLine();
+    });
+  });
 }
 function confAction(a) {
   const C = state.conf, L = curLine(); if (C.busy) return;
   if (a === 'listen') {
     if (C.listened) { toastConf(ST.confront.listenOnce); return; }
     C.listened = true; SFX.page(); typeInto($('#bmore'), '……' + L.more);
-    heroSays(`（先不急著回話，讓${ST.family}把話說完）`, 1800);
-    if (isTable()) setTimeout(() => { if (!state.conf || curLine() !== L) return; $('#bkw').innerHTML = L.keys.map(k => `<span class="kw">${k}</span>`).join(''); if (!RM()) gs.from('#bkw .kw', { scale: 0.5, opacity: 0, stagger: 0.12, duration: 0.35, ease: 'back.out(2)' }); toastConf(ST.confront.pushTip); }, RM() ? 0 : Math.min(2600, L.more.length * 1000 / tune.text_speed + 300));
+    heroSays(`（先不急著回話，讓${ST.family}把話說完）`);
+    if (isTable()) confWait(() => { C.busy = false; if (!state.conf || curLine() !== L) return; $('#bkw').innerHTML = L.keys.map(k => `<span class="kw">${k}</span>`).join(''); if (!RM()) gs.from('#bkw .kw', { scale: 0.5, opacity: 0, stagger: 0.12, duration: 0.35, ease: 'back.out(2)' }); toastConf(ST.confront.pushTip); });
   }
   if (a === 'skill') {
     if (!state.room.hasMirror) { toastConf('還沒學會「傾聽之鏡」。點亮第一扇窗就會學會。'); return; }
@@ -1285,8 +1407,8 @@ function finalReveal() {
   m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
     if (b.dataset.locked) { SFX.wrong(); shakeEl(b); return; }
     const f = fin.find(x => x.id === b.dataset.f); closeModal(m);
-    heroSays(f.say, 2400);
-    setTimeout(() => ST.swap ? openSwap(f.ending) : openDadView(f.ending), 2400);
+    heroSays(f.say);
+    confWait(() => ST.swap ? openSwap(f.ending) : openDadView(f.ending));
   });
 }
 
@@ -1382,14 +1504,14 @@ function openReview(key) {
 }
 function returnToTown() {
   fadeThen(() => {
-    state.mode = 'town'; state.conf = null; $('#conf').classList.add('hide'); setMusic('town');
+    state.mode = 'town'; state.conf = null; $('#conf').classList.add('hide'); $('#cnext').classList.add('hide'); setMusic('town');
     const T = state.town, b = T.buildings.find(x => x.id === SID);
     T.p.gx = b.gx + b.w / 2; T.p.gy = 1.4; T.cat.gx = T.p.gx - 0.8; T.cat.gy = 1.8; state.camInit = false;
     refreshTown();
     if (state.firstLight) { T.spread[SID] = 0; T.litAmt[SID] = 0; setTimeout(() => SFX.chime(), 300); }
     else catSay('窗還亮著。可以再進去看看其他結局。', 4);
     buildTools(); buildSkills();
-  }, 0.7);
+  }, 0.7, { from: irisRoom(), to: irisTown });
 }
 function onLightDone() {
   if (!state.firstLight) return;
@@ -1578,7 +1700,9 @@ function hintFor(obj) {
   return `${s}<small>提示 ${tier}/3・不扣分</small>`;
 }
 $('#cat').innerHTML = ICON.cat;
-$('#catsay').addEventListener('pointerdown', e => { e.stopPropagation(); hideCat(); });
+$('#catsay').addEventListener('pointerdown', e => { e.stopPropagation(); catNext(); });
+// 對質介面上（對話框、手牌）點一下也算「繼續」；按鈕（先聽完、暫停……）照常
+$('#conf').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; if (confContinue()) { e.stopPropagation(); e.preventDefault(); } }, true);
 $('#cat').addEventListener('pointerdown', e => {
   e.stopPropagation(); SFX.bounce();
   if (!RM()) gs.fromTo('#cat', { y: -8 }, { y: 0, duration: 0.4, ease: 'bounce.out' });
@@ -1715,6 +1839,9 @@ canvas.addEventListener('pointerdown', e => {
   if (scene === 'title') { state.titleClick = true; return; }
   if (scene !== 'play' || state.modalOpen || state.busy) return;
   if (state.dialog) { advanceDialog(); return; }
+  if ((state.mode === 'confront' || state.mode === 'final') && confContinue()) return; // 對質：點一下繼續
+  // 貓還有話沒說完：點畫面先跳下一句；最後一句就關掉，這一下照常走路／調查
+  if ((state.mode === 'town' || state.mode === 'room') && catShowing()) { if (CAT_Q.length) { catNext(); return; } hideCat(); }
   if (state.mode === 'town') townClick(x, y);
   else if (state.mode === 'confront' && isTable()) tablePointer(e, x, y);
   else if (state.mode === 'room') {

@@ -18,3 +18,12 @@ iteration 13b	按鈕與互動音效改用 15 個 Kenney CC0 音效（介面、RP
 iteration 13c	小城配樂改用較放鬆的 Another August（和結局同一首），移除原本較急促的圓舞曲 town.mp3	errors: none (語法檢查)	no screenshot (audio change)
 iteration 13d	小城配樂改用 Town 3（Pro Sensory，古典吉他，CC0），響度統一 -20 LUFS；結局維持 Another August	errors: none	no screenshot (audio change)
 iteration 13e	小城打開任何功能視窗（美容店、小廟、收集冊、信箱等）時背景音樂淡出，關閉後淡回；設定視窗例外；config 新增 music_duck	errors: none (瀏覽器實測美容店、小廟淡出到 0、關閉後回到 0.15、設定維持)	no screenshot (audio change)
+iteration 14	劇情 5 房間改用 codex 生成的手繪背景樣板（傍晚、放大 1.18 倍裁切）：衣櫃打開差分、8 個去背小物件；角色放大 1.9 倍並用 drawStyled 加描邊、降飽和、疊光色；春聯移到門上；config 新增 room_art（0 回到原本程式畫的房間）等 6 項	errors: none (瀏覽器實測無 console 錯誤；點撲滿走過去並取得硬幣、衣櫃打開／圍巾／開場爸媽／room_art=0 切回原版皆正常)	evidence/iteration-14-story5-art-before.jpg evidence/iteration-14-story5-art-after.jpg evidence/iteration-14-story5-art-after_open.jpg
+iteration 15	2026-12-09	劇情 5 房間：程式美術強化版（room_art 三段：0 原版／1 強化／2 AI）、走路加減速、畫面補插、轉身翻面、呼吸與停步、窗簾／中國結／時鐘／灰塵等環境動態、滑過外框淡入；減少動態效果時停住	evidence/iteration-15-story5-compare-{0-original,1-plus,2-ai}.jpg
+iteration 15	2026-12-09	修正：劇情 5 小時候的畫描完後再點，改成顯示上色的畫＋顏色順序（媽媽紅→澄澄綠→房子藍→太陽橘），原本只跳出一般線索卡、順序消失	evidence/iteration-15-story5-drawing-review.png
+iteration 16	2026-12-09	第一批動畫：轉身改成頭先轉、身體晚 0.08 秒（取消翻面）；眨眼、手臂擺動、頭髮衣角彈簧跟隨；強化版角色暗面＋月光輪廓光；貓理毛／打哈欠／尾巴拍地、阿澄站 8 秒後貓來蹭腳；減少動態效果時全部停住	evidence/iteration-16-batch1-poses.jpg
+iteration 17	2026-12-09	第二批：前景遮擋（衣櫃前龜背芋、床前洗衣籃，阿澄走到後面變淡）；走到物件前先抬頭指／伸手／蹲下 0.38 秒再開視窗；線索卡改克制進場、弧線飛進收集冊、落下才加一並冒「+1」	evidence/iteration-17-batch2-{actions,room-card}.jpg
+iteration 17	2026-12-09	調整：前景不再變淡（fg_fade 預設 0），人和貓走過會被擋住	-
+iteration 18	2026-12-09	第三批：進出房間改成光圈收合（在阿澄身上收、在新場景的阿澄身上打開，減少動態效果時維持淡入淡出）；對質鏡頭隨心門慢慢推近並往家人靠、打開時退回（所有對質樣式共用，心門不跟著放大）	evidence/iteration-18-batch3-{iris,confront-push}.jpg
+iteration 19	2026-12-09	貓的對話框不再自己消失：要點一下才跳下一句／關閉；連續的話會排隊並顯示「還有 n 句」；點畫面或按 Enter 也能前進，最後一句時點畫面會關閉並照常走路	evidence/iteration-19-cat-click-to-close.jpg
+iteration 19	2026-12-09	對質對話改成點畫面／空白鍵／Enter 才進下一步：出牌後阿澄的話、家人的回應、旁白、剪紙條後的話、最後的說法都不再計時；字還在打時第一下先整句顯示；右側顯示「點畫面或按空白鍵繼續」	evidence/iteration-19-confront-click-to-continue.jpg

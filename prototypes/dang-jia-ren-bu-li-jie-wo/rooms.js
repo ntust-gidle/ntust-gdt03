@@ -458,7 +458,7 @@ ROOM_LOGIC.story5 = {
   interact(id, h, R, L) {
     switch (id) {
       case 'couplet': catSay(L.couplet, 3); gainTile5('過年'); return;
-      case 'drawing': R.traceDone ? showClue('drawing') : openTrace5(); return;
+      case 'drawing': R.traceDone ? showTrace5() : openTrace5(); return;
       case 'wardrobe':
         if (!R.wardrobeOpen) openWardrobe5();
         else if (!R.yarnDone) openYarn5();
@@ -542,6 +542,28 @@ function openTrace5() {
     });
     requestAnimationFrame(frame);
   })();
+}
+
+/** 劇情 5 ①之後：再看一次描好的畫（上了色、標著名字），下面列出畫的順序與顏色，衣櫃的鎖要用 */
+function showTrace5() {
+  const P = ST.puzzles.trace, CW = 520, CH = 300, BOX = { x: 40, y: 18, w: 440, h: 264 };
+  const cols = {}; P.shapes.forEach(sh => { cols[sh.id] = sh.color; });
+  const chips = P.shapes.map((sh, i) => `<span style="display:inline-flex;align-items:center;gap:6px;margin:0 6px"><b style="color:#7A6656">${i + 1}</b><span style="width:16px;height:16px;border-radius:50%;background:${sh.color};display:inline-block;border:1.5px solid #4A3C34"></span>${sh.name}・${sh.colorName}</span>`).join('<span style="color:#B3A28F">→</span>');
+  const m = openModal(`<h2>${clueData('drawing').name}</h2><canvas id="trView" width="${CW}" height="${CH}" style="width:${CW}px;height:${CH}px;display:block;margin:8px auto;border-radius:10px"></canvas>
+    <p style="text-align:center;margin:10px 0 4px">${P.backNote}</p><p style="text-align:center;font-size:17px;margin:8px 0">${chips}</p>
+    <p class="sub" style="text-align:center;font-family:'Kaiti TC','BiauKai',serif;color:#8C3B2E">${P.backMom}</p>`, { style: 'width:620px' });
+  const c2 = m.querySelector('#trView').getContext('2d');
+  withCtx(c2, () => {
+    c2.fillStyle = '#B38655'; c2.fillRect(0, 0, CW, CH); c2.fillStyle = '#FFFBF2'; c2.fillRect(BOX.x - 14, BOX.y - 8, BOX.w + 28, BOX.h + 16);
+    drawHomePic(BOX.x, BOX.y, BOX.w, BOX.h, cols, 3.5);
+    for (const sh of P.shapes) {
+      // 名字放在圖案的外框上方；上面沒空間就放下方
+      const ps = DRAW5[sh.id].flat(), hd = DRAW5.heads[sh.id]; if (hd) ps.push([hd[0], hd[1] - hd[2] * BOX.w / BOX.h]);
+      const xs = ps.map(p => p[0]), ys = ps.map(p => p[1]), x = BOX.x + (Math.min(...xs) + Math.max(...xs)) / 2 * BOX.w;
+      const top = BOX.y + Math.min(...ys) * BOX.h, y = top - 10 > BOX.y + 14 ? top - 10 : BOX.y + Math.max(...ys) * BOX.h + 22;
+      c2.fillStyle = sh.color; c2.font = `bold 17px ${FONT}`; c2.textAlign = 'center'; c2.fillText(sh.name, x, y);
+    }
+  });
 }
 
 /** 劇情 5 ②：衣櫃的四色轉盤鎖。點轉盤換顏色；錯了只會晃一下 */

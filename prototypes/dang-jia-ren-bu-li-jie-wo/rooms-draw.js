@@ -242,7 +242,7 @@ ROOM_DRAW.story2 = function (R, t) {
 /** 媽媽。x,y 是腳底中心；seated 坐著（被餐桌擋住下半身時也可以用） */
 function drawMom(x, y, s = 1, dir = -1, face = 'stern', seated = false, alpha = 1) {
   ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.scale(s * dir, s);
-  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 30, 7, 0, 0, Math.PI * 2); ctx.fill();
+  if (!NO_SHADOW) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 30, 7, 0, 0, Math.PI * 2); ctx.fill(); }
   // 腿（深色長褲）與拖鞋
   ctx.strokeStyle = '#4A4E66'; ctx.lineWidth = 12; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-6, -52); ctx.lineTo(-7, -6); ctx.stroke();
@@ -444,7 +444,85 @@ function drawScarf(x, y, w, col, rot = 0) {
   ctx.restore();
 }
 
+// 劇情 5 的手繪背景版（config 的 room_art = 1）。背景與衣櫃差分、小物件都是 codex 生成（assets/provenance.yaml）
+ROOM_VIEW.story5 = { bg: 'assets/bg/story5_room.jpg', bgOpen: 'assets/bg/story5_room_open.jpg', scale: 's5_char_scale', foot: 's5_foot_y', tint: '255,196,140' };
+HOTSPOT_SETS_ART.story5 = [
+  { id: 'door', x: 18, y: 103, w: 90, h: 417, walk: 120 },
+  { id: 'couplet', x: 20, y: 140, w: 28, h: 200, walk: 120 },
+  { id: 'wardrobe', x: 138, y: 128, w: 196, h: 365, walk: 240 },
+  { id: 'drawing', x: 455, y: 173, w: 105, h: 135, walk: 505 },
+  { id: 'desk', x: 434, y: 318, w: 44, h: 44, walk: 460 },
+  { id: 'invite', x: 556, y: 338, w: 54, h: 28, walk: 590 },
+  { id: 'window', x: 720, y: 75, w: 220, h: 255, walk: 830 },
+  { id: 'bed', x: 660, y: 360, w: 460, h: 135, walk: 880 },
+  { id: 'phone', x: 872, y: 362, w: 44, h: 36, walk: 900 },
+  { id: 'piggy', x: 1138, y: 198, w: 54, h: 46, walk: 1150 },
+  { id: 'sketchbook', x: 1214, y: 194, w: 46, h: 52, walk: 1180 },
+];
+/** 把一張小物件圖畫在 x,y,w,h（還沒載好就不畫） */
+function prop5(name, x, y, w, h, rot = 0) {
+  const im = artImg(`assets/props/s5_${name}.png`); if (!im) return;
+  if (!rot) { ctx.drawImage(im, x, y, w, h); return; }
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(rot); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+}
+/** 劇情 5 手繪背景版的房間：背景圖＋會變的東西（鎖、蠟筆畫、小物件、發光）＋開場的爸媽 */
+function drawStory5Art(R, t) {
+  const V = ROOM_VIEW.story5, im = artImg(R.wardrobeOpen ? V.bgOpen : V.bg) || artImg(V.bg);
+  if (im) ctx.drawImage(im, 0, 0, W, H); else { ctx.fillStyle = '#E9DCC8'; ctx.fillRect(0, 0, W, H); }
+  // 門上的「福」和門邊的春聯（字由程式寫，背景圖裡不放字）
+  ctx.save(); ctx.translate(74, 222); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#C9483E'; ctx.fillRect(-16, -16, 32, 32); ctx.strokeStyle = 'rgba(74,60,52,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(-16, -16, 32, 32); ctx.restore();
+  ctx.fillStyle = '#EBC24A'; ctx.font = `bold 19px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('福', 74, 223);
+  // 春聯貼在房門鉸鏈那一側（牆上那條縫打開衣櫃時會被櫃門擋住）
+  ctx.fillStyle = '#C9483E'; ctx.fillRect(24, 144, 20, 190); ctx.strokeStyle = 'rgba(74,60,52,0.6)'; ctx.strokeRect(24, 144, 20, 190);
+  ctx.fillStyle = '#2A211C'; ctx.font = `bold 15px ${FONT}`; '家和萬事興'.split('').forEach((ch, i) => ctx.fillText(ch, 34, 164 + i * 36));
+  if (!R.tiles || !R.tiles.includes('過年')) glow(34, 240, 40, 0.1 + 0.08 * Math.sin(t * 3));
+  if (R.locked) drawDoorLock(R, t, 74, 300);
+
+  // 衣櫃：關著時畫四色轉盤鎖；打開後背景換成差分圖，下層放毛線或織好的圍巾
+  if (R.wardrobeOpen) {
+    if (!R.yarnDone) { prop5('yarn', 196, 404, 66, 76); glow(229, 445, 60, 0.12 + 0.08 * Math.sin(t * 3)); }
+    else { prop5('scarf_green', 158, 420, 76, 60); prop5('scarf_yellow', 236, 418, 68, 64); }
+  } else {
+    ctx.fillStyle = '#5F5A66'; rr(206, 342, 56, 30, 6); ctx.fill(); ctx.strokeStyle = '#4A3C34'; ctx.lineWidth = 1.5; ctx.stroke();
+    ['#E8564A', '#5FA05A', '#4F7CB8', '#F0A35C'].forEach((c, i) => { ctx.fillStyle = R.traceDone ? c : '#9A9384'; ctx.beginPath(); ctx.arc(215 + i * 12.5, 357, 4.6, 0, 7); ctx.fill(); });
+    glow(234, 357, 40, 0.1 + 0.07 * Math.sin(t * 3));
+  }
+
+  // 牆上那張「我的家」：紙由程式鋪一層，蠟筆線條描在上面
+  ctx.fillStyle = R.traceDone ? 'rgba(255,251,242,0.9)' : 'rgba(241,235,221,0.85)'; ctx.fillRect(463, 181, 89, 119);
+  drawHomePic(468, 204, 79, 74, R.traceDone ? { mom: '#E8564A', me: '#5FA05A', house: '#4F7CB8', sun: '#F0A35C' } : {}, 1.8);
+  if (!R.traceDone) glow(507, 240, 80, 0.1 + 0.07 * Math.sin(t * 2.6));
+
+  // 書桌：蠟筆盒、表姊的喜帖（喜帖上的「囍」由程式寫）
+  prop5('crayons', 440, 322, 32, 39);
+  if (!R.clues.invite) {
+    prop5('invite', 560, 344, 46, 18, -0.05);
+    ctx.save(); ctx.translate(583, 353); ctx.rotate(-0.05); ctx.fillStyle = '#EBC24A'; ctx.font = `bold 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('囍', 0, 0); ctx.restore();
+  }
+
+  // 書架頂上：撲滿、素描本（封印點）
+  prop5('piggy', 1140, 205, 46, 37);
+  if (R.hasMirror && !R.sealOpen) glow(1236, 220, 90, 0.5 + 0.3 * (0.5 + 0.5 * Math.sin(t * 2.4)), '120,150,255');
+  prop5('sketchbook', 1220, 200, 31, 43);
+  if (R.sealOpen) { ctx.fillStyle = '#FFE27A'; ctx.fillRect(1240, 230, 8, 8); }
+  sealGlow(R, t, 1214, 194, 46, 52);
+
+  // 床：枕頭下的紅包、手機
+  if (!R.moneyGot.s5_pillow) { ctx.fillStyle = '#C9483E'; ctx.fillRect(1000, 384, 18, 8); ctx.strokeStyle = 'rgba(74,60,52,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(1000, 384, 18, 8); }
+  prop5('phone', 880, 366, 26, 28, -0.5);
+  if (!(R.clues.photo && R.clues.scarf && R.clues.unsent)) { ctx.fillStyle = '#E8564A'; ctx.beginPath(); ctx.arc(904, 366, 4, 0, 7); ctx.fill(); glow(893, 380, 30, 0.15 + 0.1 * Math.sin(t * 4)); }
+
+  // 開場：爸媽站在房門口
+  if (R.dadAlpha > 0) {
+    const sc = tune[V.scale], fy = tune[V.foot];
+    drawStyled(170, fy + 8, 120 * sc, 185 * sc, () => drawDad(170, fy + 8, sc, 1, R.dadFace, false, R.dadAlpha), V.tint);
+    drawStyled(290, fy + 10, 120 * sc, 185 * sc, () => drawMom(290, fy + 10, sc, 1, R.dadFace, false, R.dadAlpha), V.tint);
+  }
+}
+
 ROOM_DRAW.story5 = function (R, t) {
+  if (roomPlus()) { roomPlus().draw(R, t); return; }
+  if (roomView()) { drawStory5Art(R, t); return; }
   roomShell({ wall: '#E6EEF0', stripe: 'rgba(120,150,160,0.08)', wainscot: '#C9D6D2', rail: '#A9BDB8' });
   roomLamp(700, true); roomDoor(R, t); roomWindow(880, 110);
   // 門上的「福」和門邊的春聯
@@ -515,7 +593,7 @@ ROOM_DRAW.story5 = function (R, t) {
 /** 男朋友（不寫名字）：短髮、圓框眼鏡，芥末黃毛衣 */
 function drawQing(x, y, s = 1, dir = 1, face = 'calm') {
   ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s);
-  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, 7); ctx.fill();
+  if (!NO_SHADOW) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, 7); ctx.fill(); }
   ctx.strokeStyle = '#3E4A5E'; ctx.lineWidth = 11; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-5, -46); ctx.lineTo(-5, -6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(6, -46); ctx.lineTo(6, -6); ctx.stroke();
   ctx.fillStyle = '#8C5E36'; rr(-12, -8, 16, 8, 3); ctx.fill(); rr(-1, -8, 16, 8, 3); ctx.fill();

@@ -36,6 +36,7 @@ function gauzeBit(x, y, R, t, rot = 0) {
 }
 
 ROOM_DRAW.story1 = function (R, t) {
+  if (roomPlus()) { roomPlus().draw(R, t); return; }
   roomShell({ wall: '#DCE4EE', stripe: 'rgba(120,140,180,0.10)', wainscot: '#C9D3E0', rail: '#AFBBCB' });
   roomLamp(720, !R.dark); roomDoor(R, t); roomWindow(260, 110);
   // 窗簾
@@ -190,6 +191,7 @@ function drawLaptop(R, t) {
 }
 
 ROOM_DRAW.story2 = function (R, t) {
+  if (roomPlus()) { roomPlus().draw(R, t); return; }
   roomShell({ wall: '#F1EADF', stripe: 'rgba(190,170,140,0.08)', wainscot: '#E6DCCB', rail: '#CDBFA6', floor: '#C9A87E' });
   // 吸頂燈
   ctx.fillStyle = '#FFF6DE'; ctx.beginPath(); ctx.ellipse(700, 76, 60, 12, 0, 0, Math.PI); ctx.fill(); glow(700, 120, 240, 0.18);
@@ -308,6 +310,7 @@ HOTSPOT_SETS.story4 = [
 ];
 
 ROOM_DRAW.story4 = function (R, t) {
+  if (roomPlus()) { roomPlus().draw(R, t); return; }
   roomShell({ wall: '#EFE3D0', stripe: 'rgba(170,130,90,0.08)', wainscot: '#D9C6A8', rail: '#BFA27E' });
   roomLamp(720, true); roomDoor(R, t); roomWindow(520, 110);
   ctx.fillStyle = '#E8B04A'; poly([[508, 100], [540, 100], [532, 270], [504, 270]], '#E8B04A'); poly([[660, 100], [692, 100], [696, 270], [668, 270]], '#E8B04A');

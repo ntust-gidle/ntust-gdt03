@@ -816,6 +816,7 @@ function floorCoin(x, y, t) {
 }
 
 ROOM_DRAW.story3 = function (R, t) {
+  if (roomPlus()) { roomPlus().draw(R, t); return; }
   roomShell(); roomLamp(700, R.lampOn); roomDoor(R, t); roomWindow(220, 130);
   ctx.fillStyle = '#C46A5A'; rr(236, 270, 22, 28, 4); ctx.fill(); ctx.fillStyle = '#5E8C4E'; ctx.beginPath(); ctx.arc(247, 264, 10, 0, 7); ctx.fill();
 

@@ -2,21 +2,35 @@
 // Question: 「探索 → 變強 → 對質」一整圈玩起來是不是真的在「玩」，而不是在看故事？
 // Date: 2026-12-08
 // 商店街盡頭的小廟：搖籤筒 → 擲筊（要聖筊才算）→ 看籤詩 →（下籤可以）綁在籤架上。
-// 一天一支（日期當種子，同一天抽到的都一樣），要花香油錢。文字在 city.js 的 temple / fortunes，數值在 config.js。
-// 進度：prog.fortune = { key, n, tied }（今天的籤）、prog.slips（抽到過的籤號）、prog.tied（籤架上綁了幾支）
+// 每次抽都是真的隨機（不看日期、不看遊戲種子，重設遊戲後也不會重複），每次要花香油錢。文字在 city.js 的 temple / fortunes，數值在 config.js。
+// 進度：prog.fortune = { n, tied, seed }（最近一支籤；seed 決定運勢欄）、prog.slips（抽到過的籤號）、prog.tied（籤架上綁了幾支）
 
 const TEMPLE = { tube: [450, 330], knot: null };
 
-/** 今天的籤號：先依 config 的權重抽吉凶等級，再從那個等級的籤裡抽一支。只看日期，同一天重新整理也一樣 */
-function todayFortune() {
-  const key = dayKey(), r = dayRng(String(Number(key) * 3 + 17)); r();
+/**
+ * 小廟專用的亂數：用瀏覽器的 crypto（沒有就退回 Math.random），刻意不用 rng()。
+ * rng() 每次開遊戲都從 CONFIG.seed 開始，重設遊戲後抽籤和擲筊會一模一樣；抽籤要的是每次都不一樣。
+ */
+function templeRand() {
+  if (window.crypto && crypto.getRandomValues) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; }
+  return Math.random();
+}
+/** 搖出一支籤：先依 config 的權重抽吉凶等級，再從那個等級的籤裡平均抽一支 */
+function drawFortuneN() {
   const G = CITYD.temple.grades.filter(g => CITYD.fortunes.some(f => f.grade === g.name));
   const total = G.reduce((a, g) => a + tune[g.w], 0);
-  let x = r() * total, g = G[G.length - 1];
+  let x = templeRand() * total, g = G[G.length - 1];
   for (const gg of G) { if (x < tune[gg.w]) { g = gg; break; } x -= tune[gg.w]; }
   const pool = CITYD.fortunes.filter(f => f.grade === g.name);
-  return { key, n: pool[Math.floor(r() * pool.length)].n };
+  return pool[Math.floor(templeRand() * pool.length)].n;
 }
+/** 擲筊：聖筊 jiao_p_holy、笑筊 jiao_p_laugh、其餘陰筊；沒有保底 */
+function tossJiao() {
+  const r = templeRand();
+  return r < tune.jiao_p_holy ? 'holy' : r < tune.jiao_p_holy + tune.jiao_p_laugh ? 'laugh' : 'no';
+}
+/** 舊存檔的 prog.fortune 只有 key（日期），沒有 seed：用日期補上 */
+function fortuneSeed(t) { return t.seed != null ? t.seed : Number(t.key) || 1; }
 function fortuneBy(n) { return CITYD.fortunes.find(f => f.n === n); }
 function gradeOf(f) { return CITYD.temple.grades.find(g => g.name === f.grade) || CITYD.temple.grades[3]; }
 /** 凶、大凶的籤可以綁在籤架上 */
@@ -27,17 +41,18 @@ function luckySpots() {
   const T = state.town, out = [];
   T.buildings.forEach(b => out.push({ name: `${b.label} 那棟樓下`, gx: b.gx + 1.5, gy: 1.0 }));
   CITYD.shops.forEach(sh => out.push({ name: `${sh.name}門口`, gx: sh.gx + 1.2, gy: 1.1 }));
-  T.props.filter(p => p.kind === 'bench').forEach(p => out.push({ name: '長椅旁', gx: p.gx + 0.6, gy: p.gy - 0.8 }));
+  T.props.filter(p => p.kind === 'bench' && p.gy < 5).forEach(p => out.push({ name: '長椅旁', gx: p.gx + 0.6, gy: p.gy - 0.8 }));
   return out;
 }
 /**
- * 今天的運勢欄（家庭、戀愛、財運、貓咪；1–5 顆星）、幸運物、幸運地點。
- * 星數 = 等級的基準星數 ±1（日期種子），所以同一個等級每天也不太一樣。
+ * 最近一支籤的運勢欄（家庭、戀愛、財運、貓咪；1–5 顆星）、幸運物、幸運地點。
+ * 星數 = 等級的基準星數 ±1，用抽籤時存下的 seed 算，所以每次抽都不一樣，但同一支籤重看不會變。
  */
 function todayLuck() {
-  const t = prog.fortune; if (!t || t.key !== dayKey()) return null;
-  if (todayLuck.cache && todayLuck.cache.key === t.key && todayLuck.cache.n === t.n) return todayLuck.cache;
-  const C = CITYD.temple, f = fortuneBy(t.n), g = gradeOf(f), r = dayRng(String(Number(t.key) * 7 + 5)); r();
+  const t = prog.fortune; if (!t || !fortuneBy(t.n)) return null;
+  const seed = fortuneSeed(t);
+  if (todayLuck.cache && todayLuck.cache.seed === seed && todayLuck.cache.n === t.n) return todayLuck.cache;
+  const C = CITYD.temple, f = fortuneBy(t.n), g = gradeOf(f), r = dayRng(String(seed)); r();
   const rows = C.luck.map(L => {
     const off = [-1, 0, 0, 1][Math.floor(r() * 4)], stars = Math.min(5, Math.max(1, g.stars + off));
     const pool = L.lines ? L.lines[stars] : null;
@@ -45,11 +60,12 @@ function todayLuck() {
   });
   const spots = luckySpots(), place = spots[Math.floor(r() * spots.length)];
   const money = rows.find(x => x.id === 'money'), cat = rows.find(x => x.id === 'cat');
-  todayLuck.cache = { key: t.key, n: t.n, rows, item: C.luckyItems[Math.floor(r() * C.luckyItems.length)], place,
+  todayLuck.cache = { seed, n: t.n, rows, item: C.luckyItems[Math.floor(r() * C.luckyItems.length)], place,
     coin: money.stars * tune.lucky_coin_per_star, catHappy: cat.stars >= tune.cat_luck_hearts };
   return todayLuck.cache;
 }
-function drewToday() { return prog.fortune && prog.fortune.key === dayKey(); }
+/** 抽過籤了沒（不分哪一天） */
+function drewToday() { return !!(prog.fortune && fortuneBy(prog.fortune.n)); }
 
 /** 走進小廟：抽籤／再看今天的籤／看籤架 */
 function openTemple() {
@@ -57,7 +73,7 @@ function openTemple() {
   const slips = (prog.slips || []).length, total = CITYD.fortunes.length;
   const m = openModal(`<div style="width:660px;display:flex;gap:20px;align-items:center"><div style="width:120px;flex:none">${templeIcon()}</div><div>
     <h2>${C.title}</h2><p>${done ? C.today.replace('{n}', f.n).replace('{grade}', f.grade) : C.greet}</p>
-    <div class="row">${done ? `<button class="btn warm" id="tAgain">${C.again}</button>` : `<button class="btn warm" id="tDraw">${C.drawLabel}（香油錢 ${tune.fortune_price} 元）</button>`}
+    <div class="row"><button class="btn warm" id="tDraw">${C.drawLabel}（香油錢 ${tune.fortune_price} 元）</button>${done ? `<button class="btn ghost" id="tAgain">${C.again}</button>` : ''}
     <button class="btn ghost" id="tRack">${C.rackLabel}</button><button class="btn ghost" id="tLeave">${C.leave}</button></div>
     <p class="sub" id="tMsg">錢包：${prog.money} 元　·　${C.count.replace('{n}', slips).replace('{total}', total)}</p></div></div>`);
   const draw = m.querySelector('#tDraw');
@@ -77,15 +93,16 @@ function templeIcon() {
 }
 
 /**
- * 抽籤的畫面。from：'shake' 從頭抽、'poem' 再看今天的籤、'rack' 只看籤架。
- * 失敗的擲筊不會卡住：最多 jiao_max_fail 次之後一定是聖筊。
+ * 抽籤的畫面。from：'shake' 從頭抽、'poem' 再看剛才的籤、'rack' 只看籤架。
+ * 每次搖出的籤都是隨機的；擲到聖筊，這支才算數，否則再搖一次（換一支新的籤）。沒有保底。
  */
 function startTemple(from) {
-  const C = CITYD.temple, today = drewToday() ? prog.fortune : todayFortune();
+  const C = CITYD.temple;
+  let today = from === 'shake' ? null : prog.fortune; // 搖籤時還沒確定；擲到聖筊才定下來
   const S = { step: from, tilt: 0, vt: 0, power: 0, need: tune.shake_needed, sticks: [], pop: null, pickN: 0, tries: 0, jiao: null, px: null, py: null, down: false,
     lastSfx: 0, slip: null, knotA: 0, knotLast: null, tiedNow: false, fx: [], reduce: RM() };
   for (let i = 0; i < 18; i++) S.sticks.push({ o: (i - 8.5) * 5.5, h: 70 + (i * 37 % 23), j: 0 });
-  const steps = from === 'rack' ? [C.tieStep] : C.steps.concat(isBad(fortuneBy(today.n)) ? [C.tieStep] : []);
+  const steps = from === 'rack' ? [C.tieStep] : C.steps.concat(today && isBad(fortuneBy(today.n)) ? [C.tieStep] : []);
   const m = openModal(`<div style="width:900px">
     <div class="sbar">${steps.map((n, i) => `<span class="spill" data-i="${i}">${i + 1}　${n}</span>`).join('')}<span class="stip" id="tTip"></span></div>
     <div id="tStage" style="position:relative"><canvas id="tCan" width="900" height="460" style="width:900px;height:460px;display:block;border-radius:14px;touch-action:none"></canvas>
@@ -111,7 +128,7 @@ function startTemple(from) {
     if (step === 'tie') { S.slip = { x: 200, y: 360, on: false }; S.knotA = 0; }
   }
   function setBtns() {
-    const box = m.querySelector('#tBtns'), f = fortuneBy(today.n);
+    const box = m.querySelector('#tBtns'), f = today && fortuneBy(today.n);
     let h = '';
     if (S.step === 'jiao' && S.jiao && S.jiao.res && S.jiao.res !== 'holy') h += `<button class="btn warm" id="tShake">${C.shakeAgain}</button>`;
     if (S.step === 'poem') {
@@ -139,10 +156,11 @@ function startTemple(from) {
     if (!RM()) gs.fromTo(box.querySelector('.fslip'), { y: 40, opacity: 0, rotation: -4 }, { y: 0, opacity: 1, rotation: 0, duration: 0.6, ease: 'back.out(1.6)' });
     catLine(C.cat.poem);
   }
-  /** 這支籤確定了：記進度 */
+  /** 擲到聖筊，這支籤確定了：記進度（seed 給運勢欄用），凶的籤在步驟列補上「綁籤」 */
   function confirmFortune() {
-    if (!drewToday()) { prog.fortune = { key: today.key, n: today.n, tied: false }; }
+    today = prog.fortune = { n: S.pickN, tied: false, seed: Math.floor(templeRand() * 2147483647) + 1 };
     prog.slips = prog.slips || []; if (!prog.slips.includes(today.n)) prog.slips.push(today.n);
+    if (isBad(fortuneBy(today.n)) && !m.querySelector('.spill[data-i="3"]')) m.querySelector('#tTip').insertAdjacentHTML('beforebegin', `<span class="spill" data-i="3">4　${C.tieStep}</span>`);
     saveProg(); state.town.coins = todayCoins(); // 幸運地點的錢現在出現
   }
   /** 離開籤紙後：貓咪運好的話，貓過來撒嬌 */
@@ -156,10 +174,8 @@ function startTemple(from) {
     if (S.power >= S.need && !S.pop) popStick();
   }
   function popStick() {
-    // 前幾次不是聖筊時跳出別支籤；確定那次一定是今天的籤
-    const willHoly = S.tries >= tune.jiao_max_fail;
-    S.pickN = willHoly ? today.n : CITYD.fortunes[Math.floor(rng() * CITYD.fortunes.length)].n;
-    S.willHoly = willHoly || S.pickN === today.n;
+    // 每次搖出來的都是新的一支（照吉凶權重）；要擲到聖筊才算數
+    S.pickN = drawFortuneN();
     S.pop = { k: 0 }; SFX.snap(); catLine(C.cat.pop);
     gs.to(S.pop, { k: 1, duration: D(0.9), ease: 'power2.out', onComplete: () => show('picked') });
   }
@@ -168,8 +184,7 @@ function startTemple(from) {
     if (S.jiao && !S.jiao.res) return;
     S.tries++;
     let res;
-    if (S.willHoly) res = 'holy';
-    else { const r = rng(); res = r < 0.5 ? 'laugh' : 'no'; }
+    res = tossJiao();
     S.jiao = { k: 0, res: null, final: res };
     noise(0.08, 0.2, 1200);
     gs.to(S.jiao, { k: 1, duration: D(1.1), ease: 'none', onComplete: () => {

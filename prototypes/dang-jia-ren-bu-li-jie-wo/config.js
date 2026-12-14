@@ -16,6 +16,12 @@ window.CONFIG = {
   door_reach: { value: 1.3, min: 0.5, max: 3, step: 0.1 },       // tiles from a door to show its prompt
   window_glow_time: { value: 3.2, min: 0.5, max: 8, step: 0.1 }, // seconds the window light spreads down the street
   glow_band_alpha: { value: 0.42, min: 0, max: 1, step: 0.01 },   // town: strength of the light band a lit window spreads along the street once the spread animation ends
+  park_unlock_lit: { value: 1, min: 0, max: 5, step: 1 },      // riverside park opens after this many stories are cleared (0 = open from the start)
+  park_item_reveal: { value: 2.6, min: 0.5, max: 8, step: 0.1 }, // grid distance at which a hidden park item starts to twinkle
+  park_item_reach: { value: 0.8, min: 0.2, max: 2, step: 0.05 },  // grid distance at which the player picks a park item up
+  park_cam_y: { value: 340, min: 200, max: 560, step: 10 },      // in the park the camera keeps the player this many px from the top, so the river shows below
+  npc_reach: { value: 1.3, min: 0.4, max: 3, step: 0.1 },         // grid distance at which a park neighbour can be talked to
+  npc_jog_stop: { value: 1.8, min: 0, max: 5, step: 0.1 },        // the jogger pauses when the player is this close, so he can be caught
   day_shift_time: { value: 3.5, min: 0.5, max: 10, step: 0.1 },  // seconds the town sky takes to move one stage brighter after a story is cleared
   day_preview: { value: -1, min: -1, max: 5, step: 0.25 },       // test only: -1 = follow cleared stories; 0–5 forces that sky stage (0 deep night … 5 morning)
   day_color_from: { value: 2.6, min: 0, max: 4.9, step: 0.1 },   // sky stage where buildings, street and trees start changing from night blue to daytime colours
@@ -58,6 +64,27 @@ window.CONFIG = {
   light_radius: { value: 125, min: 60, max: 260, step: 5 },   // 劇情 1：手機手電筒照亮的半徑（px）
   dark_alpha: { value: 0.9, min: 0.5, max: 0.98, step: 0.02 }, // 劇情 1：關燈後房間有多暗
   press_reveal: { value: 0.8, min: 0.3, max: 1, step: 0.05 },  // 劇情 1：壓痕要多清楚才算讀到這一行
+  money_max: { value: 9999, min: 100, max: 99999, step: 1 },    // 錢包最多裝多少元，滿了就不再加
+  slot_bet: { value: 10, min: 1, max: 100, step: 1 },          // 電玩店拉霸機：拉一次的錢（元）
+  slot_prize_seven: { value: 777, min: 0, max: 5000, step: 1 },  // 三格一樣的獎金（元）：777 大獎
+  slot_prize_rt_min: { value: 20, min: 0, max: 5000, step: 1 },  // 三個彩色 T：獎金在 min～max 之間隨機（元）
+  slot_prize_rt_max: { value: 499, min: 0, max: 5000, step: 1 },
+  slot_prize_heart: { value: 300, min: 0, max: 5000, step: 1 },
+  slot_prize_cat: { value: 200, min: 0, max: 5000, step: 1 },
+  slot_prize_n: { value: 150, min: 0, max: 5000, step: 1 },
+  slot_prize_t: { value: 100, min: 0, max: 5000, step: 1 },
+  slot_prize_u: { value: 50, min: 0, max: 5000, step: 1 },
+  slot_prize_s: { value: 30, min: 0, max: 5000, step: 1 },
+  slot_w_seven: { value: 0.5, min: 0, max: 1000, step: 0.1 },   // 每 1000 次大約中幾次（回收率 = Σ 次數×獎金 ÷ 1000 ÷ 下注，預設 90%）
+  slot_w_rt: { value: 1, min: 0, max: 1000, step: 0.1 },
+  slot_w_heart: { value: 1.4, min: 0, max: 1000, step: 0.1 },
+  slot_w_cat: { value: 2, min: 0, max: 1000, step: 0.1 },
+  slot_w_n: { value: 4, min: 0, max: 1000, step: 0.1 },
+  slot_w_t: { value: 10, min: 0, max: 1000, step: 0.1 },
+  slot_w_u: { value: 32, min: 0, max: 1000, step: 0.1 },
+  slot_w_s: { value: 144.4, min: 0, max: 1000, step: 0.1 },
+  slot_spin_speed: { value: 16, min: 4, max: 40, step: 1 },     // 轉輪轉速（每秒幾格）
+  slot_auto_stop: { value: 4, min: 1, max: 15, step: 0.5 },     // 沒按停止鈕的話，幾秒後自己一輪一輪停
   fortune_price: { value: 10, min: 0, max: 100, step: 5 },   // 小廟：抽一支籤的香油錢（元）
   fortune_w_daikichi: { value: 14, min: 0, max: 50, step: 1 },  // 抽籤機率權重：大吉（七個權重加起來就是 100%）
   fortune_w_chukichi: { value: 18, min: 0, max: 50, step: 1 },  // 中吉
@@ -69,7 +96,8 @@ window.CONFIG = {
   lucky_coin_per_star: { value: 5, min: 1, max: 20, step: 1 },  // 幸運地點那枚錢 = 財運星數 × 這個數
   cat_luck_hearts: { value: 4, min: 1, max: 5, step: 1 },       // 貓咪運幾顆星以上，小城裡的貓會冒愛心
   shake_needed: { value: 1400, min: 200, max: 5000, step: 100 }, // 小廟：搖多少 px 才跳出一支籤（再搖一次時減半）
-  jiao_max_fail: { value: 2, min: 0, max: 5, step: 1 },       // 小廟：最多擲幾次不是聖筊，之後一定是聖筊
+  jiao_p_holy: { value: 0.5, min: 0, max: 1, step: 0.05 },    // 小廟：擲筊是聖筊（一平一凸）的機率，照真的筊杯約 50%
+  jiao_p_laugh: { value: 0.25, min: 0, max: 1, step: 0.05 },  // 笑筊（兩平）的機率；剩下的是陰筊（兩凸）。沒有保底
   knot_turns: { value: 2, min: 1, max: 5, step: 0.5 },        // 小廟：綁籤要繞幾圈
   voice_seconds: { value: 14, min: 4, max: 40, step: 1 },     // 劇情 4：姊姊的語音訊息從頭播到尾要幾秒
   trace_radius: { value: 26, min: 10, max: 60, step: 2 },    // 劇情 5：描畫時，離線多近算描到（px）

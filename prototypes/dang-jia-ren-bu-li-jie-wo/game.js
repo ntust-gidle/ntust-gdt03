@@ -26,7 +26,8 @@ function defProg() {
   return { lit: {}, endings: [], hidden: [], skills: [], letters: [], noHint: false, roomDone: false, settings: { fs: 1, sound: true, reduce: null, music: 50, sfx: 50 }, // music / sfx：0–100，50 是預設音量
     money: 0, got: [], owned: [], catAcc: null, coinDay: null, fortune: null, slips: [], tied: 0, // 小廟：今天的籤、抽過的籤號、綁了幾支
     // 金錢：錢包、拿過的藏錢點、買過的配件、貓戴的配件、今天撿過的零錢
-    endingsBy: {}, doneBy: {}, noHintBy: {} }; // 每個劇情各自的結局紀錄、房間是否解完、是否沒用提示
+    endingsBy: {}, doneBy: {}, noHintBy: {}, // 每個劇情各自的結局紀錄、房間是否解完、是否沒用提示
+    parkItems: [], npcTalk: {}, parkSeen: false }; // 河堤公園：撿到的小東西、和每位路人聊過幾次、看過開放提示了沒 // 每個劇情各自的結局紀錄、房間是否解完、是否沒用提示
 }
 let prog = defProg();
 /** 舊存檔只有劇情 3：endings / roomDone / noHint 搬進 story3 */
@@ -217,12 +218,13 @@ function makeTown() {
       { kind: 'lamp', gx: 3.2, gy: 4.6 }, { kind: 'lamp', gx: 8.2, gy: 4.6 }, { kind: 'lamp', gx: 13.2, gy: 4.6 }, { kind: 'lamp', gx: 18.2, gy: 4.6 },
       { kind: 'tree', gx: 5.6, gy: 5.3 }, { kind: 'tree', gx: 10.8, gy: 5.4 }, { kind: 'tree', gx: 15.8, gy: 5.3 }, { kind: 'tree', gx: 21, gy: 5.3 }, { kind: 'tree', gx: 0.6, gy: 5.2 },
       { kind: 'bench', gx: 6.2, gy: 4.2 }, { kind: 'bench', gx: 16.4, gy: 4.2 },
-    ],
+    ].concat(CITYD.park.props),
     shops: CITYD.shops.map((s, i) => Object.assign({ shop: true, gy0: -4, w: 3.4, d: 3, h: [160, 150, 170][i % 3], colL: i % 2 ? '#34457A' : '#3A4A80', colR: i % 2 ? '#43558F' : '#4A5C96' }, s)),
     coins: todayCoins(),
     p: { gx: 4, gy: 2.4, dir: 1, moving: false, walk: 0 },
     cat: { gx: 3.2, gy: 2.8, dir: 1, moving: false, walk: 0 },
-    target: null, pendingDoor: null, nearDoor: null,
+    target: null, path: [], pendingDoor: null, pendingNpc: null, nearDoor: null, nearNpc: null, gateCd: 0,
+    npcs: CITYD.park.npcs.map(n => Object.assign({ clock: 0, x: n.gx, y: n.gy, moving: false, walk: 0 }, n)),
     litAmt: {}, spread: {}, day: null, stars: {}, stepCount: 0,
   };
 }
@@ -256,7 +258,7 @@ function todayCoins() {
   const r = dayRng(key), spots = CITYD.coinSpots.map((p, i) => ({ i, p, k: r() })).sort((a, b) => a.k - b.k).slice(0, tune.coins_per_day);
   const out = spots.map(s => ({ id: s.i, gx: s.p[0], gy: s.p[1], got: prog.coinDay.got.includes(s.i) }));
   const L = typeof todayLuck === 'function' && state && state.town ? todayLuck() : null; // 抽過籤：幸運地點多一枚錢（財運星數 × lucky_coin_per_star）
-  if (L) out.push({ id: 'L', gx: L.place.gx, gy: L.place.gy, got: prog.coinDay.got.includes('L'), lucky: true, value: L.coin });
+  if (L) { const id = 'L' + L.seed; out.push({ id, gx: L.place.gx, gy: L.place.gy, got: prog.coinDay.got.includes(id), lucky: true, value: L.coin }); } // 每支籤各自一枚，重抽會換新的幸運地點
   return out;
 }
 function newState() {
@@ -305,7 +307,9 @@ function gameDraw() {
 // 小城
 function townCamera() {
   const p = state.town.p, sx = (p.gx - p.gy) * ISO.hw, sy = (p.gx + p.gy) * ISO.hh;
-  const tx = Math.min(Math.max(sx - W / 2, -300), CITYD.streetEnd * ISO.hw + 196 - W), ty = Math.min(Math.max(sy - 430, -360), Math.max(-60, sy - 520)); // 商店街往右下延伸，鏡頭跟著往下
+  const tx = Math.min(Math.max(sx - W / 2, -300), CITYD.streetEnd * ISO.hw + 196 - W);
+  let ty = Math.min(Math.max(sy - 430, -360), Math.max(-60, sy - 520)); // 商店街往右下延伸，鏡頭跟著往下
+  const k = Math.min(1, Math.max(0, (p.gy - 4.2) / 5)); if (k > 0) ty += (sy - tune.park_cam_y - ty) * k; // 走進路口往公園：鏡頭慢慢改成看玩家下方（河、橋）
   camX += (tx - camX) * 0.12; camY += (ty - camY) * 0.12;
   if (!state.camInit) { camX = tx; camY = ty; state.camInit = true; }
 }
@@ -323,6 +327,58 @@ function pickCoins() {
     if (c.lucky) SFX.chime();
   }
 }
+// ---- 能走的範圍：主街、路口小路、河堤公園（之後的新區照這個方式加一塊） ----
+/** 河堤公園開放了沒（破了 park_unlock_lit 關以上） */
+function parkOpen() { return Object.keys(prog.lit).length >= tune.park_unlock_lit; }
+/** 目前能走的區塊（長方形，依路線順序：主街 → 小路 → 公園） */
+function townAreas() {
+  const P = CITYD.park, open = parkOpen();
+  const out = [{ id: 'street', x0: -1.2, x1: CITYD.streetEnd, y0: -0.75, y1: 4.2 },
+    { id: 'branch', x0: P.branch[0], x1: P.branch[1], y0: 4.0, y1: open ? P.area.y0 + 0.4 : P.gateGy - 0.4 }];
+  if (open) out.push(Object.assign({ id: 'park' }, P.area));
+  return out;
+}
+function inArea(a, x, y) { return x >= a.x0 - 1e-6 && x <= a.x1 + 1e-6 && y >= a.y0 - 1e-6 && y <= a.y1 + 1e-6; }
+/** 把一個點拉回能走的範圍（離哪一塊最近就貼到哪一塊的邊上） */
+function clampWalk(x, y) {
+  let best = null, bd = Infinity;
+  for (const a of townAreas()) {
+    const cx = Math.min(Math.max(x, a.x0), a.x1), cy = Math.min(Math.max(y, a.y0), a.y1), d = Math.hypot(cx - x, cy - y);
+    if (d < bd) { bd = d; best = [cx, cy]; }
+  }
+  return best;
+}
+function areaIndex(x, y) { const A = townAreas(); for (let i = 0; i < A.length; i++) if (inArea(A[i], x, y)) return i; return 0; }
+/** 走到 (x, y)：跨區時先經過路口，不會直直穿過草地 */
+function walkTo(x, y) {
+  const T = state.town, [tx, ty] = clampWalk(x, y), P = CITYD.park, mid = (P.branch[0] + P.branch[1]) / 2;
+  const portal = k => k === 0 ? [mid, 4.1] : [mid, P.area.y0 + 0.2]; // 主街↔小路、小路↔公園
+  let i = areaIndex(T.p.gx, T.p.gy); const j = areaIndex(tx, ty), path = [];
+  while (i < j) { path.push(portal(i)); i++; }
+  while (i > j) { i--; path.push(portal(i)); }
+  path.push([tx, ty]);
+  T.target = path.shift(); T.path = path;
+}
+/** 路人現在站的位置（慢跑的大哥沿著步道來回跑） */
+function npcPos(n) { if (!n.roam) return [n.gx, n.gy]; const k = 0.5 - 0.5 * Math.cos(n.clock * n.roam.speed); return [n.roam.x0 + (n.roam.x1 - n.roam.x0) * k, n.gy]; }
+/** 和路人聊天：每次換下一組台詞 */
+function talkNpc(n) {
+  const c = prog.npcTalk[n.id] || 0, set = n.lines[c % n.lines.length];
+  prog.npcTalk[n.id] = c + 1; saveProg();
+  const [x] = npcPos(n); n.dir = x > state.town.p.gx ? -1 : 1; state.town.p.dir = -n.dir;
+  SFX.click(); say(set.map(text => ({ who: n.name, text })));
+}
+/** 走到藏起來的小東西旁邊就撿起來 */
+function pickParkItems() {
+  const p = state.town.p;
+  for (const it of CITYD.park.items) {
+    if (prog.parkItems.includes(it.id) || Math.hypot(p.gx - it.gx, p.gy - it.gy) > tune.park_item_reach) continue;
+    prog.parkItems.push(it.id); saveProg();
+    const [x, y] = iso(it.gx, it.gy, 10);
+    SFX.chime(); flyIcon(ICON.book, x, y, '[data-tool="book"]'); setTimeout(() => bumpTool('book', true), RM() ? 0 : 700);
+    toast(CITYD.park.itemFound.replace('{name}', it.name));
+  }
+}
 function updateTown(dt) {
   const T = state.town, p = T.p;
   // 亮燈動畫
@@ -336,13 +392,24 @@ function updateTown(dt) {
   const dayGoal = tune.day_preview >= 0 ? tune.day_preview : lit;
   if (T.day == null || RM()) T.day = dayGoal;
   else { const step = dt / tune.day_shift_time; T.day += Math.max(-step, Math.min(step, dayGoal - T.day)); }
+  // 路人：慢跑的大哥在跑，玩家靠近或聊天時停下來（減少動態效果時站著不動）
+  for (const n of T.npcs) if (n.roam) {
+    const [x] = npcPos(n), near = Math.hypot(p.gx - x, p.gy - n.gy) < tune.npc_jog_stop;
+    n.moving = !RM() && !state.dialog && !near;
+    if (n.moving) { const before = x; n.clock += dt; const [after] = npcPos(n); n.dir = after >= before ? 1 : -1; n.walk += dt * 12; }
+  }
+  if (T.gateCd > 0) T.gateCd -= dt;
+  // 第一次開放：等窗光擴散完、沒有對話時，貓咪提醒一次
+  if (parkOpen() && !prog.parkSeen && !state.modalOpen && !state.dialog && !state.busy && T.buildings.every(b => T.spread[b.id] == null || T.spread[b.id] >= 1)) {
+    prog.parkSeen = true; saveProg(); catSay(CITYD.park.opened, 7);
+  }
   if (state.modalOpen || state.dialog || state.busy) { p.moving = false; T.cat.moving = false; return; }
   // 方向鍵：照螢幕方向走
   let sx = 0, sy = 0;
   if (down.has('ArrowRight') || down.has('KeyD')) sx += 1; if (down.has('ArrowLeft') || down.has('KeyA')) sx -= 1;
   if (down.has('ArrowDown') || down.has('KeyS')) sy += 1; if (down.has('ArrowUp') || down.has('KeyW')) sy -= 1;
   let vx = 0, vy = 0;
-  if (sx || sy) { T.target = null; T.pendingDoor = null; vx = (sx / ISO.hw + sy / ISO.hh * 0.5) / 2 * ISO.hw; vy = (sy / ISO.hh * 0.5 - sx / ISO.hw) / 2 * ISO.hw; }
+  if (sx || sy) { T.target = null; T.path = []; T.pendingDoor = null; T.pendingNpc = null; vx = (sx / ISO.hw + sy / ISO.hh * 0.5) / 2 * ISO.hw; vy = (sy / ISO.hh * 0.5 - sx / ISO.hw) / 2 * ISO.hw; }
   else if (T.target) { vx = T.target[0] - p.gx; vy = T.target[1] - p.gy; }
   const len = Math.hypot(vx, vy);
   if (len > 0.05) {
@@ -352,10 +419,21 @@ function updateTown(dt) {
     T.stepCount++; if (T.stepCount % 16 === 0) SFX.step(T.stepCount / 16);
   } else {
     p.moving = false;
-    if (T.target) { T.target = null; if (T.pendingDoor) { const b = T.pendingDoor; T.pendingDoor = null; tryDoor(b); } }
+    if (T.target) {
+      if (T.path.length) T.target = T.path.shift();
+      else {
+        T.target = null;
+        if (T.pendingDoor) { const b = T.pendingDoor; T.pendingDoor = null; tryDoor(b); }
+        if (T.pendingNpc) { const n = T.pendingNpc; T.pendingNpc = null; talkNpc(n); }
+      }
+    }
   }
-  p.gx = Math.min(Math.max(p.gx, -1.2), CITYD.streetEnd); p.gy = Math.min(Math.max(p.gy, -0.75), 4.2);
-  pickCoins();
+  [p.gx, p.gy] = clampWalk(p.gx, p.gy);
+  pickCoins(); pickParkItems();
+  // 撞到施工圍欄或封住的橋：告示牌說明（同一處不會一直跳）
+  const P = CITYD.park, A = townAreas(), br = A[1];
+  if (inArea(br, p.gx, p.gy) && p.gy >= br.y1 - 0.05 && !parkOpen()) { if (T.gateCd <= 0) { toast(P.gateLocked, 3.4); SFX.wrong(); } T.gateCd = 3; }
+  else if (A[2] && p.gy >= A[2].y1 - 0.05 && p.gx > P.bridge.gx - 0.3 && p.gx < P.bridge.gx + P.bridge.w + 0.3) { if (T.gateCd <= 0) { toast(P.bridgeClosed, 3.4); SFX.wrong(); } T.gateCd = 3; }
   // 貓跟在後面
   const c = T.cat, dx = p.gx - c.gx, dy = p.gy - c.gy, d = Math.hypot(dx, dy);
   if (d > tune.cat_follow_gap) { const sp = tune.town_walk_speed * 0.95 * dt; c.gx += dx / d * Math.min(sp, d - tune.cat_follow_gap); c.gy += dy / d * Math.min(sp, d - tune.cat_follow_gap); c.moving = true; c.walk += dt * 12; c.dir = (dx - dy) > 0 ? 1 : -1; }
@@ -363,7 +441,10 @@ function updateTown(dt) {
   // 靠近門
   T.nearDoor = null;
   for (const b of townDoors()) { const [dgx, dgy] = doorPoint(b); if (Math.hypot(p.gx - dgx, p.gy - dgy) < tune.door_reach) T.nearDoor = b; }
+  T.nearNpc = null;
+  if (!T.nearDoor) for (const n of T.npcs) { const [x, y] = npcPos(n); if (Math.hypot(p.gx - x, p.gy - y) < tune.npc_reach) T.nearNpc = n; }
   if (T.nearDoor && (pressed('Enter') || pressed('Space'))) tryDoor(T.nearDoor);
+  else if (T.nearNpc && (pressed('Enter') || pressed('Space'))) talkNpc(T.nearNpc);
 }
 function townClick(x, y) {
   const T = state.town;
@@ -371,17 +452,27 @@ function townClick(x, y) {
   for (const b of townDoors()) {
     const [dgx, dgy] = doorPoint(b), [dx, dy] = iso(dgx, dgy + 0.5);
     if (Math.abs(x - dx) < 40 && y > dy - 110 && y < dy + 20) {
-      T.target = [dgx, dgy]; T.pendingDoor = b; SFX.click();
-      if (Math.hypot(T.p.gx - dgx, T.p.gy - dgy) < 0.2) { T.target = null; T.pendingDoor = null; tryDoor(b); }
+      walkTo(dgx, dgy); T.pendingDoor = b; T.pendingNpc = null; SFX.click();
+      if (Math.hypot(T.p.gx - dgx, T.p.gy - dgy) < 0.2) { T.target = null; T.path = []; T.pendingDoor = null; tryDoor(b); }
       return;
     }
   }
+  // 點到路人：走到旁邊再聊
+  for (const n of T.npcs) {
+    if (!parkOpen()) break;
+    const [ngx, ngy] = npcPos(n), [nx, ny] = iso(ngx, ngy);
+    if (Math.abs(x - nx) < 24 && y > ny - 72 && y < ny + 8) {
+      SFX.click(); T.pendingDoor = null;
+      if (Math.hypot(T.p.gx - ngx, T.p.gy - ngy) < tune.npc_reach) { T.target = null; T.path = []; T.pendingNpc = null; talkNpc(n); return; }
+      walkTo(ngx - 0.7 * n.dir, ngy + 0.3); T.pendingNpc = n; return;
+    }
+  }
   const [gx, gy] = screenToGrid(x, y);
-  T.target = [Math.min(Math.max(gx, -1.2), CITYD.streetEnd), Math.min(Math.max(gy, -0.75), 4.2)]; T.pendingDoor = null;
+  walkTo(gx, gy); T.pendingDoor = null; T.pendingNpc = null;
 }
 function tryDoor(b) {
   if (b.kind === 'temple') { SFX.open(); openTemple(); return; }
-  if (b.shop) { if (b.open) { SFX.open(); openSalon(); } else { toast(CITYD.closedLine.replace('{name}', b.name)); SFX.wrong(); } return; }
+  if (b.shop) { if (b.open) { SFX.open(); (b.id === 'arcade' ? openArcade : openSalon)(); } else { toast(CITYD.closedLine.replace('{name}', b.name)); SFX.wrong(); } return; }
   if (!b.story) { toast(`${b.label}的窗之後開放。`); SFX.wrong(); return; }
   SFX.open(); enterStory(b.id);
 }
@@ -1320,7 +1411,7 @@ function makePano(R) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const R2 = Object.assign({}, R, { dadAlpha: 0, clues: Object.assign({}, R.clues, { [ST.misleadId]: false }) });
   withCtx(cv.getContext('2d'), () => ROOM_DRAW[SID](R2, state.t));
-  state.conf.pano = cv; state.conf.cam = { x: 160, y: 75 };
+  state.conf.pano = cv; state.conf.camFrame = { x: 160, y: 75 };
 }
 /** 鏡頭框目前拍到的東西（框裡離中心最近的一個） */
 function camTarget() {
@@ -1328,8 +1419,8 @@ function camTarget() {
   let best = null, bd = 1e9;
   for (const o of ST.camera) {
     const sx = (o.x - CAM.x0) * CAM.k, sy = (o.y - CAM.y0) * CAM.k;
-    if (Math.abs(sx - C.cam.x) > fw / 2 || Math.abs(sy - C.cam.y) > fh / 2) continue;
-    const d = Math.hypot(sx - C.cam.x, sy - C.cam.y); if (d < bd) { bd = d; best = o; }
+    if (Math.abs(sx - C.camFrame.x) > fw / 2 || Math.abs(sy - C.camFrame.y) > fh / 2) continue;
+    const d = Math.hypot(sx - C.camFrame.x, sy - C.camFrame.y); if (d < bd) { bd = d; best = o; }
   }
   return best;
 }
@@ -1340,14 +1431,14 @@ function renderCam() {
   $('#camPano').getContext('2d').drawImage(C.pano, CAM.x0, CAM.y0, 1200, 540, 0, 0, SW, SH);
   const strip = $('#camStrip'), fw = tune.cam_frame, fh = fw * 0.75;
   const draw = () => {
-    C.cam.x = Math.min(Math.max(C.cam.x, fw / 2), SW - fw / 2); C.cam.y = Math.min(Math.max(C.cam.y, fh / 2), SH - fh / 2);
+    C.camFrame.x = Math.min(Math.max(C.camFrame.x, fw / 2), SW - fw / 2); C.camFrame.y = Math.min(Math.max(C.camFrame.y, fh / 2), SH - fh / 2);
     const f = $('#camFrame'); if (!f) return;
-    f.style.cssText = `left:${C.cam.x - fw / 2}px;top:${C.cam.y - fh / 2}px;width:${fw}px;height:${fh}px`;
-    const pv = $('#camPv').getContext('2d'), rx = CAM.x0 + (C.cam.x - fw / 2) / CAM.k, ry = CAM.y0 + (C.cam.y - fh / 2) / CAM.k;
+    f.style.cssText = `left:${C.camFrame.x - fw / 2}px;top:${C.camFrame.y - fh / 2}px;width:${fw}px;height:${fh}px`;
+    const pv = $('#camPv').getContext('2d'), rx = CAM.x0 + (C.camFrame.x - fw / 2) / CAM.k, ry = CAM.y0 + (C.camFrame.y - fh / 2) / CAM.k;
     pv.drawImage(C.pano, rx, ry, fw / CAM.k, fh / CAM.k, 0, 0, 192, 144);
     const o = camTarget(); $('#camLab').textContent = o ? `鏡頭裡：${o.name}` : '鏡頭裡：（沒拍到什麼）';
   };
-  const at = e => { const r = strip.getBoundingClientRect(); C.cam.x = (e.clientX - r.left) / VIEW.s; C.cam.y = (e.clientY - r.top) / VIEW.s; draw(); };
+  const at = e => { const r = strip.getBoundingClientRect(); C.camFrame.x = (e.clientX - r.left) / VIEW.s; C.camFrame.y = (e.clientY - r.top) / VIEW.s; draw(); };
   strip.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation(); at(e); SFX.click();
     const mv = ev => at(ev), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
@@ -1758,13 +1849,24 @@ function openBook(cur) {
   })).join('') || '<p class="sub">還沒有線索卡。進到在閃的窗裡找找看。</p>';
   const mem = Object.keys(STORIES).filter(id => prog.hidden.includes(STORIES[id].seal.id)).map(id => { const S = STORIES[id].seal; return `<p>・${S.name}：${S.text}<span class="maybe">可能</span></p>`; }).join('');
   const total = Object.keys(STORIES).length;
-  const m = openModal(`<h2>收集冊</h2><p class="sub">點卡片看內容。</p><div style="max-height:400px;overflow:auto">${rows}</div>
-    <h2 style="font-size:20px;margin-top:14px">回憶冊</h2>${mem || '<p class="sub">還沒有隱藏回憶。學會能力後，回房間找找發光的封印點。</p>'}<p class="sub">（${prog.hidden.length}/${total}）</p>`, { style: 'width:860px' });
+  const m = openModal(`<h2>收集冊</h2><p class="sub">點卡片看內容。</p><div style="max-height:min(560px,62vh);overflow:auto">${rows}
+    <h2 style="font-size:20px;margin-top:14px">回憶冊</h2>${mem || '<p class="sub">還沒有隱藏回憶。學會能力後，回房間找找發光的封印點。</p>'}<p class="sub">（${prog.hidden.length}/${total}）</p>${parkBookHTML()}</div>`, { style: 'width:860px' });
   m.querySelectorAll('.card[data-card]').forEach(c => c.addEventListener('click', () => withStory(c.parentNode.dataset.story, () => showClue(c.dataset.card))));
 }
+/** 收集冊裡「河堤公園的小東西」那一段（公園開放後才出現） */
+function parkBookHTML() {
+  const P = CITYD.park; if (!parkOpen() && !prog.parkItems.length) return '';
+  const got = P.items.filter(it => prog.parkItems.includes(it.id));
+  const list = P.items.map(it => prog.parkItems.includes(it.id) ? `<p>・<b>${it.name}</b>：${it.text}</p>` : '<p class="sub">・？？？</p>').join('');
+  return `<h2 style="font-size:20px;margin-top:14px">${P.bookTitle}</h2>${got.length ? '' : `<p class="sub">${P.bookEmpty}</p>`}${list}<p class="sub">（${got.length}/${P.items.length}）</p>`;
+}
 /** 錢包加減（n 可以是負的）。x,y 有給時，硬幣從那裡飛進錢包 */
+/** 加減零用錢，最少 0、最多 tune.money_max；回傳實際加減了多少 */
 function addMoney(n, msg, x, y) {
-  prog.money = Math.max(0, prog.money + n); saveProg();
+  const before = prog.money;
+  prog.money = Math.max(0, Math.min(Math.max(tune.money_max, before), before + n)); saveProg();
+  const got = prog.money - before;
+  if (n > 0 && got < n) toast(CITYD.walletFull.replace('{max}', tune.money_max));
   events.push({ type: 'money', n, total: prog.money });
   const w = $('#wmoney'); if (w) w.textContent = prog.money;
   if (n > 0) {
@@ -1773,6 +1875,7 @@ function addMoney(n, msg, x, y) {
     setTimeout(() => bumpTool('wallet'), RM() ? 0 : 700);
     if (msg) toast(`${ICON.coin.replace('viewBox="0 0 32 32"', 'viewBox="0 0 32 32" width="20" height="20" style="vertical-align:-4px"')} ${msg}`);
   } else bumpTool('wallet');
+  return got;
 }
 function escapeHTML(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function openSettings() {
@@ -1819,8 +1922,8 @@ let lastUIKey = '';
 function syncUI() {
   const play = scene === 'play' || scene === 'pause';
   const m = state.mode;
-  const onStreet = m === 'town' && state.town.p.gx > CITYD.streetStart;
-  const key = [play, m, state.dialog ? 1 : 0, Object.keys(prog.lit).length, onStreet ? 1 : 0, SID].join('|');
+  const inPark = m === 'town' && state.town.p.gy > CITYD.park.gateGy + 0.5, onStreet = m === 'town' && !inPark && state.town.p.gx > CITYD.streetStart;
+  const key = [play, m, state.dialog ? 1 : 0, Object.keys(prog.lit).length, onStreet ? 1 : inPark ? 2 : 0, SID, prog.parkItems.length].join('|');
   if (key !== lastUIKey) {
     lastUIKey = key;
     $('#hud').classList.toggle('hide', !play);
@@ -1829,7 +1932,7 @@ function syncUI() {
     $('#catbox').classList.toggle('hide', !play || !(m === 'town' || m === 'room'));
     if (!play) { $('#dialog').classList.add('hide'); $('#conf').classList.add('hide'); }
     const lit = Object.keys(prog.lit).length;
-    $('#where').innerHTML = m === 'town' ? (onStreet ? `商店街 <span class="tag">寵物美容館營業中</span>` : `城市大廳 <span class="tag">亮著的窗 ${lit}/5</span>`) : `劇情 ${ST.no}　${ST.title}${m === 'confront' || m === 'final' ? ' <span class="tag">再談一次</span>' : ''}`;
+    $('#where').innerHTML = m === 'town' ? (inPark ? `${CITYD.park.name} <span class="tag">${CITYD.park.whereTag.replace('{n}', prog.parkItems.length).replace('{max}', CITYD.park.items.length)}</span>` : onStreet ? `商店街 <span class="tag">美容館・電玩店營業中</span>` : `城市大廳 <span class="tag">亮著的窗 ${lit}/5</span>`) : `劇情 ${ST.no}　${ST.title}${m === 'confront' || m === 'final' ? ' <span class="tag">再談一次</span>' : ''}`;
     if (play) buildTools();
   }
   if (state.dialog) renderDialog(false);

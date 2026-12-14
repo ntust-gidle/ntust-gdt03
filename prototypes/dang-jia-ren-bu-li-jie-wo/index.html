@@ -305,6 +305,9 @@
   .sprog { height: 10px; background: #EFE6D2; border-radius: 5px; margin: 10px 0 4px; overflow: hidden; }
   .sprog div { height: 100%; width: 0; background: var(--warm); transition: width .15s; }
   .saccs { display: flex; gap: 10px; margin: 10px 0 2px; }
+  .modal.slot-full { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; max-width: none; max-height: none; width: 1280px; height: 720px; }
+  .slot-full canvas { display: block; width: 1280px; height: 720px; touch-action: none; }
+  .slot-full .slot-exit { position: absolute; left: 18px; top: 14px; }
   .acc { pointer-events: auto; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 6px; font: inherit; color: var(--ink); cursor: pointer; }
   .acc canvas { width: 96px; height: 80px; border-radius: 8px; }
   .acc b { font-size: calc(15px * var(--fs)); } .acc span { font-size: calc(13px * var(--fs)); color: var(--ink2); }
@@ -422,6 +425,9 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => down.delete(e.code));
 addEventListener('pointerdown', () => startAudio());
+// 滑鼠／觸控點完按鈕就移開焦點：不然之後按 Enter「下一句」會再按一次那顆按鈕（例如劇情 2 的「給爸爸看」）。
+// e.detail 為 0 是鍵盤觸發的點擊，用 Tab 操作的玩家不受影響
+addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail > 0) b.blur(); });
 addEventListener('blur', () => down.clear());
 
 // ---- Audio: started on first input, mute on M --------------------------------------------
@@ -507,6 +513,7 @@ const scenes = {
 <script src="rooms-draw.js"></script>
 <script src="game.js"></script>
 <script src="temple.js"></script>
+<script src="arcade.js"></script>
 <script src="rooms.js"></script>
 <script>
 'use strict';

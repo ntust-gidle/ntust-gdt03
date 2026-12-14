@@ -6,14 +6,84 @@
 window.CITY = {
   // ---- 商店街（大廳往右延伸）----
   streetStart: 23,         // 從這個格子開始算商店街（顯示「商店街」）
-  streetEnd: 42.5,         // 能走到的最右邊（小廟在商店街盡頭）
+  streetEnd: 47.2,         // 能走到的最右邊（小廟在商店街盡頭）
   shops: [
     { id: 'salon', name: '寵物美容館', gx: 24.6, open: true, awning: '#F0997B', window: 'salon' },
     { id: 'flower', name: '花店', gx: 29.3, open: false, awning: '#ED93B1', window: 'flower' },
     { id: 'cake', name: '甜點店', gx: 34.0, open: false, awning: '#FAC775', window: 'cake' },
-    { id: 'temple', kind: 'temple', name: '小廟', gx: 38.7, open: true },
+    { id: 'arcade', name: '電玩店', gx: 38.7, open: true, awning: '#AFA9EC', window: 'arcade' },
+    { id: 'temple', kind: 'temple', name: '小廟', gx: 43.4, open: true },
   ],
   closedLine: '{name}還在準備中，之後開放。',
+  walletFull: '錢包滿了（最多 {max} 元），裝不下更多零錢。',
+
+  // ---- 河堤公園（主街中段的路口往草地那側走，第一個擴增區）----
+  // 之後要加新區：照這個格式在 reserved 挑一個位置寫一份資料。座標都是小城格子（gx 沿主街往右下，gy 往左下離開主街）
+  park: {
+    name: '河堤公園',
+    branch: [21.9, 23.7],          // 路口小路的寬度（gx 範圍），在劇情 5 大樓和寵物美容館之間
+    gateGy: 6.6,                   // 還沒開放時的施工圍欄位置
+    area: { x0: 13, x1: 31, y0: 9.2, y1: 16.6 }, // 公園能走的範圍（最下面一排是河堤步道）
+    river: [17, 19],               // 河的格子（gy 從 17 到 19）
+    bridge: { gx: 26.5, w: 2 },    // 往對岸的橋（還沒開放）
+    sign: { gx: 24.2, gy: 7.6 },
+    signText: '河堤公園',
+    gateSign: '暫停通行',
+    bridgeSign: '整修中',
+    gateLocked: '小路在整修，告示牌寫著「暫停通行」。<small>完成一個劇情後再來看看。</small>',
+    opened: '喵！路口那條小路通了，往河邊走走看？<small>劇情 5 和寵物美容館中間的路口。</small>',
+    bridgeClosed: '橋在整修，告示牌寫著：「對岸整理中，敬請期待」。',
+    talkHint: '聊聊（Enter）',
+    whereTag: '撿到的小東西 {n}/{max}',   // 在公園時左上角的小標籤
+    // 公園裡的樹、長椅、路燈、棋桌（kind 和主街一樣）
+    props: [
+      { kind: 'tree', gx: 14.4, gy: 10.2 }, { kind: 'tree', gx: 19.2, gy: 9.8 }, { kind: 'tree', gx: 29.8, gy: 10.3 }, { kind: 'tree', gx: 13.7, gy: 13.4 },
+      { kind: 'tree', gx: 16.2, gy: 14.7 }, { kind: 'tree', gx: 25.4, gy: 14.9 }, { kind: 'tree', gx: 30.3, gy: 14.2 },
+      { kind: 'bench', gx: 17.4, gy: 11.0 }, { kind: 'bench', gx: 23.9, gy: 13.3 }, { kind: 'bench', gx: 19.8, gy: 15.6 },
+      { kind: 'lamp', gx: 21.2, gy: 8.6 }, { kind: 'lamp', gx: 15.2, gy: 11.7 }, { kind: 'lamp', gx: 29.3, gy: 11.7 }, { kind: 'lamp', gx: 17.6, gy: 16.0 }, { kind: 'lamp', gx: 25.6, gy: 16.0 },
+      { kind: 'chess', gx: 26.2, gy: 10.4 },
+    ],
+    // 街坊路人：每次聊天換下一組台詞（輪完再從頭）。台詞是 Claude 擬的初稿，組員可以直接改這裡
+    npcs: [
+      { id: 'grandma', name: '散步的阿嬤', gx: 18.6, gy: 12.6, dir: 1,
+        look: { skin: '#F1D2B6', hair: '#C9C4BC', style: 'bun', top: '#9C7DB8', bottom: '#5A5368' },
+        lines: [
+          ['早上河邊比較涼，我每天都來走兩圈。', '你也住這附近喔？有空多出來走走，人會比較開。'],
+          ['我孫子跟你差不多大，現在都不太跟我講話了。', '不過他上次幫我把手機的字放大，我記到現在。'],
+          ['那座橋在修，聽說修好就能走到對岸。', '對岸以前有一片菜園，不知道還在不在。'],
+        ] },
+      { id: 'jogger', name: '慢跑的大哥', gx: 16, gy: 12.2, dir: 1, roam: { x0: 15.6, x1: 29.4, speed: 0.35 },
+        look: { skin: '#E2B48E', hair: '#2E2A2A', style: 'cap', cap: '#E2574C', top: '#5FA8D3', bottom: '#33384A' },
+        lines: [
+          ['呼……呼……再一圈！', '你要不要一起跑？不要喔？好啦，下次。'],
+          ['我以前很討厭跑步，是我爸硬拉我出來的。', '現在換我每天拉他出門，他都說腳痠。'],
+          ['跑步的時候什麼都不用想，很舒服。', '想不通的事，跑完再想，常常就通了。'],
+        ] },
+      { id: 'grandpa', name: '下棋的阿公', gx: 27.1, gy: 10.9, dir: -1,
+        look: { skin: '#EBC39F', hair: '#E4E0D8', style: 'bald', glasses: true, top: '#6F8F6A', bottom: '#4A4238' },
+        lines: [
+          ['將軍！……你不要跟他說我剛剛偷看喔。', '下棋跟講話一樣，急不得。'],
+          ['年輕人，會下象棋嗎？不會沒關係，看就好。', '看久了，就知道對面的人在想什麼。'],
+          ['我跟我兒子很久沒下了。', '他小時候每次輸都哭，我還故意讓他。現在想想，應該多讓幾盤。'],
+        ] },
+    ],
+    // 藏起來的小東西：走近才會閃，撿到收進收集冊
+    items: [
+      { id: 'boat', icon: 'boat', name: '摺紙船', gx: 21.3, gy: 16.3, text: '停在岸邊的紙船。好像有人想把說不出口的話放進河裡，讓它自己漂走。' },
+      { id: 'ticket', icon: 'ticket', name: '舊公車票', gx: 18.0, gy: 11.6, text: '長椅下的學生公車票，背面用鉛筆寫著：「今天爸爸來接我。」' },
+      { id: 'button', icon: 'button', name: '深藍色鈕扣', gx: 25.6, gy: 10.9, text: '棋桌旁的鈕扣，大概是某件外套上的。主人應該找了很久。' },
+      { id: 'kite', icon: 'kite', name: '纏住的風箏線', gx: 30.0, gy: 13.8, text: '纏得亂七八糟的風箏線。要解開得很有耐心，跟某些話一樣。' },
+    ],
+    itemFound: '撿到「{name}」，收進收集冊了。',
+    bookTitle: '河堤公園的小東西',
+    bookEmpty: '公園裡的長椅下、樹叢邊，好像藏著什麼。',
+  },
+  // 預留的擴增位置（草圖上的虛線框）：目前只是記號，不會畫出來
+  reserved: [
+    { id: 'west', where: '主街左段往草地那側的路口（gx 約 8）' },
+    { id: 'streetEnd', where: '小廟後面，主街繼續往右下' },
+    { id: 'farBank', where: '過橋的對岸（gy 19 以後）' },
+  ],
 
   // ---- 路上的零錢：每天從這些位置抽幾個（同一天位置固定，隔天換）----
   coinSpots: [
@@ -66,14 +136,39 @@ window.CITY = {
   ],
 
   // ---- 小廟：抽籤（每天一次）。籤詩都是原創，主題是家裡的事；解釋只說「可能」----
+  arcade: {
+    title: '轉角電玩店',
+    hintIdle: '拉下左邊的拉桿開始（Space）',
+    hintSpin: '按下面的紅色按鈕，一輪一輪停下來（Space）',
+    notEnough: '還差 {n} 元才能拉。路上和劇情房間裡找找看零錢吧。',
+    win: '三個{name}！拿到 {n} 元。',
+    mystery: '三個彩色 T！隨機獎金開出 {n} 元。',
+    jackpot: '777！大獎 {n} 元！老闆從櫃檯探出頭來看。',
+    full: '中了 {n} 元，可是錢包滿了，只裝得下 {got} 元。',
+    lose: ['差一點。', '這次沒中。', '燈泡閃了一下，又暗了。', '再來一次？'],
+    wallet: '錢包 {n} 元',
+    bet: '拉一次 {n} 元',
+    leave: '離開',
+    symbols: [ // 獎金表的排列順序（使用者指定：7 愛心 貓 N T U S，彩色 T 放最後）；id 要對到 config 的 slot_prize_{id}／slot_w_{id}
+      { id: 'seven', name: '7' },
+      { id: 'heart', name: '愛心' },
+      { id: 'cat', name: '貓咪' },
+      { id: 'n', name: 'N' },
+      { id: 't', name: 'T' },
+      { id: 'u', name: 'U' },
+      { id: 's', name: 'S' },
+      { id: 'rt', name: '彩色 T', range: true }, // 獎金隨機，見 config slot_prize_rt_min／max
+    ],
+  },
+
   temple: {
     title: '巷口的小廟',
-    greet: '香火不大，籤筒倒是很舊。一天可以抽一支籤。',
+    greet: '香火不大，籤筒倒是很舊。想問什麼，就抽一支籤吧。',
     drawLabel: '抽一支籤',
     rackLabel: '看籤架',
     leave: '先不用',
-    again: '再看一次今天的籤',
-    today: '今天已經抽過了：第 {n} 籤（{grade}）。明天再來。',
+    again: '再看一次剛才的籤',
+    today: '上一次抽到第 {n} 籤（{grade}）。想再問一次，也可以重新抽。',
     notEnough: '香油錢還差 {n} 元。路上和劇情房間裡找找看零錢吧。',
     count: '已經抽到 {n} / {total} 種籤。',
     steps: ['搖籤筒', '擲筊', '看籤詩'],
@@ -114,7 +209,7 @@ window.CITY = {
     luckyItemLabel: '幸運物',
     luckyPlaceLabel: '幸運地點',
     luckyCoin: '幸運地點撿到 {n} 元！',
-    luckyCoinHint: '今天的幸運地點有一枚發光的錢，財運越好越多。',
+    luckyCoinHint: '這支籤的幸運地點有一枚發光的錢，財運越好越多。',
     daikyo: '大凶比大吉還難抽到。今天的你，很稀有。',
     catLuckGood: '喵～（貓今天特別黏你，一直用頭蹭你的腳）',
     // 運勢欄：每項依星數（1–5）各有幾句，同一天固定

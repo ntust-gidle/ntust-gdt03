@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>冒煙測試｜當家人不理解我</title>
+<style>
+  body { font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; margin: 20px; background: #f6f1e7; color: #3a2e22; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: #7a6a58; margin: 0 0 14px; font-size: 14px; }
+  #summary { font-size: 18px; font-weight: bold; margin: 10px 0; }
+  .pass { color: #2f7d32; } .fail { color: #c0392b; } .run { color: #a66b00; }
+  .wrap { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .view { width: 640px; height: 360px; overflow: hidden; border: 2px solid #c9b79c; border-radius: 8px; background: #000; flex: none; }
+  .view iframe { width: 1280px; height: 720px; border: 0; transform: scale(0.5); transform-origin: 0 0; }
+  table { border-collapse: collapse; font-size: 14px; background: #fff; min-width: 520px; }
+  th, td { border: 1px solid #e0d4c0; padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: #efe4d2; }
+  button { font-size: 15px; padding: 6px 14px; border-radius: 6px; border: 1px solid #b08a55; background: #ffe7b8; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  code { background: #efe4d2; padding: 0 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>冒煙測試</h1>
+<p class="sub">
+  自動把五個劇情各跑一遍：進房間 → 推理板（含干擾卡）→ 對質（先出一張錯卡，再出對的卡）→ 選最後的話 → 結局點亮窗戶，最後再測全破演出，全程監看主控台錯誤。<br>
+  只跑某個劇情：網址加 <code>?only=story2</code>。你原本的存檔會先備份，跑完自動還原。
+</p>
+<p><button id="go">重新跑一次</button></p>
+<div id="summary" class="run">準備中…</div>
+<div class="wrap">
+  <div class="view"><iframe id="game" title="遊戲畫面"></iframe></div>
+  <table><thead><tr><th>劇情</th><th>檢查項目</th><th>結果</th><th>說明</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+
+<script>
+'use strict';
+const SAVE_KEY = 'djr_proto_v1';
+const STORY_IDS = ['story1', 'story2', 'story3', 'story4', 'story5'];
+const only = new URLSearchParams(location.search).get('only');
+const ids = only ? only.split(',') : STORY_IDS;
+const frame = document.getElementById('game');
+const rowsEl = document.getElementById('rows'), sumEl = document.getElementById('summary'), goBtn = document.getElementById('go');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let results = [], w, doc, errs;
+
+// 遊戲的全域變數（const／function）不一定掛在 window 上，用 eval 在遊戲裡讀寫
+const G = src => w.eval(src);
+
+async function until(fn, what, ms = 10000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    try { const v = fn(); if (v) return v; } catch (e) { /* 還沒準備好 */ }
+    await sleep(50);
+  }
+  throw new Error('等太久：' + what);
+}
+
+function record(story, name, ok, detail = '') {
+  results.push({ story, name, ok, detail });
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${story}</td><td>${name}</td><td class="${ok ? 'pass' : 'fail'}">${ok ? '✅ 通過' : '❌ 失敗'}</td><td>${detail}</td>`;
+  rowsEl.append(tr);
+}
+
+// 模擬一次點擊（遊戲的卡片用 pointerdown／pointerup，不是 click）
+function tap(el) {
+  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  el.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1 }));
+  w.dispatchEvent(new w.PointerEvent('pointerup', { bubbles: true, clientX: x, clientY: y, pointerId: 1 }));
+}
+const $ = s => doc.querySelector(s);
+const $$ = s => [...doc.querySelectorAll(s)];
+const cardEl = (root, k) => $$(root + ' .card').find(c => c.dataset.card === k);
+
+// 開一個全新存檔的遊戲（直接進小城）
+async function loadGame() {
+  await new Promise(res => { frame.onload = res; frame.src = `../index.html?fresh=1&scene=play&t=${Date.now()}`; });
+  w = frame.contentWindow; doc = w.document; errs = [];
+  w.addEventListener('error', e => errs.push(e.message || String(e)));
+  w.addEventListener('unhandledrejection', e => errs.push('Promise：' + (e.reason && e.reason.message || e.reason)));
+  const ce = w.console.error.bind(w.console);
+  w.console.error = (...a) => { errs.push(a.map(String).join(' ')); ce(...a); };
+  await until(() => w.game && G('state.mode') === 'town', '遊戲載入到小城');
+  G('prog.settings.reduce = true; prog.settings.sound = false; applySettings();'); // 減少動態：動畫變短，測試跑比較快
+  // 視窗沒顯示在畫面上時瀏覽器會降低重繪頻率，GSAP 預設會把時間壓慢、動畫跑不完；改成照實際時間走
+  w.gsap.ticker.lagSmoothing(0);
+}
+
+function badResources() {
+  return w.performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.split('/').pop() + ' ' + e.responseStatus);
+}
+
+// ---- 1. 進房間：跑完開場對話和情緒卡 ----
+async function enterRoom(id) {
+  G(`setStory('${id}'); enterStory('${id}');`);
+  await until(() => G('!!state.dialog'), '開場對話出現');
+  const t0 = performance.now();
+  while (!(G('state.mode') === 'room' && !G('state.dialog') && !G('state.modalOpen'))) {
+    if (performance.now() - t0 > 30000) throw new Error('卡在開場（mode=' + G('state.mode') + '）');
+    if (G('!!state.dialog')) G('advanceDialog()');
+    else if ($('.emo')) { tap($('.emo')); $('.emo').click(); await sleep(50); $('#emoOk').click(); }
+    await sleep(60);
+  }
+}
+
+// ---- 2. 推理板：先放證據、再選結論，每題各自確認 ----
+async function solveBoard(id) {
+  G('ST.clueOrder.forEach(k => { if (k !== ST.misleadId) state.room.clues[k] = true; })'); // 給齊線索（誤導卡故意不給），跳過房間謎題
+  G('openBoard()');
+  await until(() => $('.bd'), '推理板打開');
+  const B = G('ST.board'), mis = G('ST.misleadId'), decoys = Object.keys(B.decoys || {});
+  const inHand = () => $$('#bhand .card').map(c => c.dataset.card);
+  const handOk = inHand().includes(mis) && decoys.every(k => inHand().includes(k));
+  record(id, '推理板手牌', handOk, `${inHand().length} 張，含誤導卡與干擾卡（${decoys.map(k => B.decoys[k].name).join('、')}）`);
+  const put = (k, q) => { const c = cardEl('#bhand', k); if (!c) throw new Error(`手上沒有卡 ${k}`); tap(c); $(`#bdetail [data-to="${q}"]`).click(); };
+  const pick = (q, a) => { const o = $$(`#${q} .bd-opt`).find(b => b.dataset.a === a); if (!o) throw new Error(`${q} 找不到結論「${a}」`); o.click(); };
+  // 干擾卡：放進第 ② 題要被退回，並顯示它自己的說明
+  if (decoys.length) {
+    put(decoys[0], 'q2'); put(B.q2.evidence[0], 'q2'); pick('q2', B.q2.solution); $('#q2 .bd-ok').click();
+    const said = $('#q2 .bd-msg').textContent;
+    await sleep(1100);
+    const back = inHand().includes(decoys[0]) && !G('state.room.bd.ok.q2');
+    record(id, '干擾卡被退回', said === B.decoys[decoys[0]].why && back, said);
+  }
+  for (const q of ['q1', 'q2']) {
+    for (const e of B[q].evidence) if (!G(`state.room.bd.slots.${q}.includes('${e}')`)) put(e, q);
+    if (G(`state.room.bd.slots.${q}.some(k => !ST.board.${q}.evidence.includes(k))`)) throw new Error(`${q} 的證據格裡還有不對的卡`);
+    pick(q, B[q].solution); $(`#${q} .bd-ok`).click();
+    if (!G(`state.room.bd.ok.${q}`)) throw new Error(`${q} 放對證據、選對結論卻沒有成立：${$(`#${q} .bd-msg`).textContent}`);
+  }
+  const go = await until(() => $('#rgo'), '推理成立畫面', 8000);
+  const done = G('!!state.room.boardDone');
+  go.click();
+  return done;
+}
+
+// ---- 3. 對質 ----
+const C = () => G('state.conf');
+async function cutAtSeam(L) {
+  const spans = $$('#strip .sch'), a = spans[L.seam - 1].getBoundingClientRect(), b = spans[L.seam].getBoundingClientRect();
+  const x = a.top === b.top ? (a.right + b.left) / 2 : a.right - 1, y = a.top + a.height / 2;
+  $('#strip').dispatchEvent(new w.MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
+  await sleep(60);
+  if (!G('state.conf.cut')) throw new Error(`紙條沒有剪開（${L.id}）`);
+}
+/** 用這個劇情的方式出一張卡；k = null 代表鏡頭對著沒有線索的東西（只有劇情 2 用） */
+async function play(k, L, wrongCamObj) {
+  const style = G('ST.confrontStyle');
+  if (style === 'video' && !L.key) { // 劇情 2：轉鏡頭
+    const o = wrongCamObj || G('ST.camera').find(c => c.clue === k);
+    if (!o) throw new Error('鏡頭找不到物件：' + k);
+    G(`state.conf.camFrame = { x: (${o.x} - CAM.x0) * CAM.k, y: (${o.y} - CAM.y0) * CAM.k }`);
+    $('#camGo').click();
+    return o.name;
+  }
+  const c = cardEl('#chand', k); if (!c) throw new Error(`手牌沒有 ${k}（${L.id}）`);
+  if (style === 'table') { // 劇情 4：放上桌，再推到媽媽面前
+    tap(c);
+    if (G('state.conf.push && state.conf.push.k') !== k) throw new Error(`卡片沒有放上桌（${k}）`);
+    G(`state.conf.push = null; playCard('${k}')`); // 推的物理過程略過，直接當作推到了
+    return G(`clueData('${k}').name`);
+  }
+  tap(c); $('#bubble').click(); // 一般：選卡 → 點對方的話
+  return G(`clueData('${k}').name`);
+}
+async function runConfront(id) {
+  await until(() => G('state.mode') === 'confront' && C() && $('#btext') && ($('#btext').textContent.length > 0), '對質開始');
+  const start = C().open, startExpect = G('tune.door_start');
+  record(id, '對質開始', start === startExpect, `心門 ${start}（預設 ${startExpect}）`);
+  let wrongDone = false, guard = 0, rightLog = [];
+  while (G('state.mode') !== 'final') {
+    if (++guard > 400) throw new Error('對質跑不完（可能卡住）');
+    if (G('state.modalOpen')) throw new Error('對質中跳出了視窗（可能心門歸零進了暫停空間）');
+    if (G('!!(state.conf && state.conf.wait)')) { G('confContinue()'); await sleep(40); continue; }
+    if (G('state.conf.busy')) { await sleep(40); continue; }
+    const L = G('curLine()'), style = G('ST.confrontStyle');
+    if (style === 'cut' && !G('state.conf.cut')) { await until(() => $('#strip .sch'), '紙條出現'); await cutAtSeam(L); continue; }
+    if (style === 'table' && !G('state.conf.listened')) { await until(() => $('#bListen'), '「繼續聽」按鈕'); $('#bListen').click(); await sleep(40); continue; }
+    const before = C().open;
+    if (L.key) {
+      for (const k of L.answer) if (!C().keyPut.includes(k)) { await play(k, L); if (G('state.conf.wait')) break; }
+      const after = C().open;
+      record(id, '關鍵句', after === before + 1, `出需求卡＋擔心卡，心門 ${before}→${after}`);
+      continue;
+    }
+    if (!wrongDone) { // 每個劇情先故意出一張錯卡：心門要剛好少一格
+      let label;
+      if (style === 'video' && !L.key) label = await play(null, L, G('ST.camera').find(o => !o.clue));
+      else {
+        const k = C().hand.find(x => !x.startsWith('k_') && x !== G('ST.misleadId') && !L.answer.includes(x));
+        label = await play(k, L);
+      }
+      wrongDone = true;
+      const after = C().open;
+      record(id, '出錯卡扣一格', after === before - 1, `出「${label}」，心門 ${before}→${after}`);
+      continue;
+    }
+    const name = await play(L.answer[0], L);
+    const after = C().open;
+    rightLog.push(`${L.id}：${before}→${after}`);
+    if (after !== before + 1) { record(id, '出對卡', false, `${L.id} 出「${name}」，心門 ${before}→${after}`); throw new Error('出對卡心門沒有加一格'); }
+  }
+  record(id, '一般句全部出對卡', true, rightLog.join('、'));
+}
+
+// ---- 4. 最後的話 → 家人的視角 → 結局 ----
+async function runEnding(id) {
+  const btn = await until(() => $$('[data-f]').find(b => !b.dataset.locked), '最後的話選項');
+  btn.click();
+  const t0 = performance.now();
+  while (!G(`!!prog.lit['${id}']`)) {
+    if (performance.now() - t0 > 15000) throw new Error('結局沒有出現');
+    if (G('!!(state.conf && state.conf.wait)')) G('confContinue()');
+    else if ($('#swSkip')) $('#swSkip').click();
+    else if ($('#dSkip')) $('#dSkip').click();
+    await sleep(60);
+  }
+  return true;
+}
+
+async function runStory(id) {
+  try {
+    await loadGame();
+    await enterRoom(id);
+    record(id, '進房間', G('state.mode') === 'room', `開場對話和情緒卡都跑完`);
+    const boardOk = await solveBoard(id);
+    record(id, '推理板', boardOk, '兩題都先放證據、再選結論，推理成立');
+    await runConfront(id);
+    record(id, '進入最後的話', true, '');
+    await runEnding(id);
+    record(id, '結局點亮窗戶', G(`!!prog.lit['${id}']`), '');
+  } catch (e) {
+    record(id, '流程中斷', false, e.message);
+  }
+  const bad = badResources();
+  record(id, '資源載入', bad.length === 0, bad.length ? bad.join('、') : '沒有載入失敗的檔案');
+  record(id, '主控台錯誤', errs.length === 0, errs.length ? errs.slice(0, 3).join('<br>') : '沒有錯誤');
+}
+
+// ---- 全破演出：前四扇窗已亮，點亮第五扇 → 自動播放 → 快轉到「天亮了」→ 繼續逛小城 ----
+async function runFinale() {
+  const id = '全破';
+  try {
+    await loadGame();
+    G(`Object.keys(STORIES).slice(0, -1).forEach(k => prog.lit[k] = true); prog.skills.push('mirror'); refreshTown();
+       const last = Object.keys(STORIES).slice(-1)[0], T = state.town; prog.lit[last] = true; state.firstLight = true; T.spread[last] = 0; T.litAmt[last] = 0;`);
+    await until(() => G('!!state.finale') && $('#fin'), '第五扇窗亮完後自動播放全破演出', 15000);
+    record(id, '自動播放', true, '第五扇窗亮完就開始');
+    const caps = [];
+    for (let i = 0; i < 1500 && G('!!state.finale') && $('#finCard').classList.contains('hide'); i++) { // 快轉：每次推進 0.1 秒遊戲時間
+      G('updateFinale(0.1)');
+      const c = $('#finCap b'); if (c && caps[caps.length - 1] !== c.textContent) caps.push(c.textContent);
+    }
+    const windows = caps.filter(c => /^劇情 \d/.test(c)).length, n = G('Object.keys(STORIES).length');
+    record(id, '五扇窗的字幕', windows === n, `依序出現 ${windows} 扇：${caps.join('／')}`);
+    record(id, '阿澄家的窗亮起', G('state.finale && state.finale.home === 1'), '');
+    record(id, '「天亮了」與名單', !$('#finCard').classList.contains('hide'), '');
+    $('#finDone').click(); await sleep(100);
+    record(id, '回到小城', !$('#fin') && !G('state.busy') && G('prog.finaleSeen') && G("state.mode") === 'town', '演出關掉、可以走動、記住看過了');
+    G('openSettings()'); const rp = $('#sFinale'); record(id, '設定裡可以重播', !!rp, ''); G('closeTopModal()');
+  } catch (e) { record(id, '流程中斷', false, e.message); }
+  record(id, '主控台錯誤', errs.length === 0, errs.length ? errs.slice(0, 3).join('<br>') : '沒有錯誤');
+}
+
+// 瀏覽器可能拿快取裡的舊 JS，測到舊版程式。開跑前先把遊戲用到的檔案全部重新下載一次
+async function refreshCache() {
+  const html = await (await fetch('../index.html', { cache: 'reload' })).text();
+  const files = [...html.matchAll(/<(?:script[^>]+src|link[^>]+href)="([^"]+\.(?:js|css))"/g)].map(m => '../' + m[1]);
+  await Promise.all(files.map(f => fetch(f, { cache: 'reload' })));
+  return files.length;
+}
+
+async function runAll() {
+  goBtn.disabled = true; rowsEl.innerHTML = ''; results = [];
+  sumEl.className = 'run'; sumEl.textContent = '更新快取中…';
+  try { await refreshCache(); } catch (e) { /* 離線也照跑 */ }
+  const backup = localStorage.getItem(SAVE_KEY);
+  const restore = () => { if (backup === null) localStorage.removeItem(SAVE_KEY); else localStorage.setItem(SAVE_KEY, backup); };
+  addEventListener('beforeunload', restore);
+  const t0 = performance.now();
+  for (const id of ids) { if (id === 'finale') continue; sumEl.className = 'run'; sumEl.textContent = `跑 ${id} 中…`; await runStory(id); }
+  if (!only || ids.includes('finale')) { sumEl.textContent = '跑全破演出中…'; await runFinale(); }
+  frame.src = 'about:blank'; // 先關掉遊戲，避免它之後又寫存檔
+  await sleep(100);
+  restore(); removeEventListener('beforeunload', restore);
+  const fails = results.filter(r => !r.ok), sec = ((performance.now() - t0) / 1000).toFixed(1);
+  sumEl.className = fails.length ? 'fail' : 'pass';
+  sumEl.textContent = fails.length ? `❌ 有 ${fails.length} 項失敗（共 ${results.length} 項，${sec} 秒）` : `✅ 全部通過（共 ${results.length} 項，${sec} 秒）`;
+  window.SMOKE = { done: true, pass: fails.length === 0, results, seconds: +sec };
+  goBtn.disabled = false;
+}
+goBtn.onclick = runAll;
+window.SMOKE = { done: false };
+runAll();
+</script>
+</body>
+</html>

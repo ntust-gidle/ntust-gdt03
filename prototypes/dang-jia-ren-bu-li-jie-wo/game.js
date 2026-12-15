@@ -75,6 +75,11 @@ const ICON = {
   hand: '<svg viewBox="0 0 32 32"><rect x="6" y="7" width="13" height="18" rx="2" fill="#F7EFD9" stroke="#B5862D" stroke-width="2" transform="rotate(-10 12 16)"/><rect x="13" y="7" width="13" height="18" rx="2" fill="#FFF1C8" stroke="#B5862D" stroke-width="2" transform="rotate(8 20 16)"/></svg>',
 };
 const CLUE_ICON = {
+  calls: '<svg viewBox="0 0 64 64"><rect x="18" y="6" width="28" height="52" rx="5" fill="#3E4A6B"/><rect x="21" y="12" width="22" height="38" rx="2" fill="#EEF4FF"/><rect x="24" y="17" width="16" height="4" rx="1" fill="#7FA3CF"/><rect x="24" y="25" width="16" height="4" rx="1" fill="#7FA3CF"/><path d="M26 36 q2 -3 4 0 l-1 2 q2 3 4 4 l2 -1 q3 2 0 4 q-6 0 -9 -9z" fill="#5E7A2E"/></svg>', // 推理板干擾卡
+  bed: '<svg viewBox="0 0 64 64"><rect x="14" y="6" width="36" height="52" rx="2" fill="#FFFDF6" stroke="#B5A88A" stroke-width="2"/><rect x="20" y="13" width="24" height="3" fill="#8A7C66"/><rect x="20" y="21" width="18" height="2" fill="#B5A88A"/><rect x="20" y="27" width="20" height="2" fill="#B5A88A"/><rect x="20" y="33" width="14" height="2" fill="#B5A88A"/><rect x="20" y="44" width="24" height="4" fill="#C0504A"/></svg>', // 推理板干擾卡
+  tuition: '<svg viewBox="0 0 64 64"><rect x="8" y="10" width="48" height="44" rx="3" fill="#FFFFFF" stroke="#5E7A2E" stroke-width="2"/><path d="M8 22 h48 M8 32 h48 M8 42 h48 M24 10 v44 M40 10 v44" stroke="#9DBA6A" stroke-width="1.5"/><rect x="8" y="10" width="48" height="12" fill="#9DBA6A" opacity=".5"/></svg>', // 推理板干擾卡
+  shoes: '<svg viewBox="0 0 64 64"><rect x="10" y="8" width="44" height="48" rx="4" fill="#EEF4FF" stroke="#7FA3CF" stroke-width="2"/><path d="M16 40 q4 -12 14 -10 l6 6 q10 0 12 6 v4 h-32z" fill="#E8786E"/><path d="M16 44 h32" stroke="#FFFFFF" stroke-width="3"/><rect x="36" y="14" width="14" height="8" rx="2" fill="#FFD27A"/></svg>', // 推理板干擾卡
+  friendq: '<svg viewBox="0 0 64 64"><path d="M8 14 h44 a4 4 0 0 1 4 4 v20 a4 4 0 0 1-4 4 h-26 l-10 8 v-8 h-8 a4 4 0 0 1-4-4 v-20 a4 4 0 0 1 4-4z" fill="#FFFFFF" stroke="#9B8BD6" stroke-width="2"/><text x="30" y="35" text-anchor="middle" font-size="18" font-weight="bold" fill="#9B8BD6">？</text></svg>', // 推理板干擾卡
   unsaid: '<svg viewBox="0 0 64 64"><path d="M8 14 h44 a4 4 0 0 1 4 4 v20 a4 4 0 0 1-4 4 h-26 l-10 9 v-9 h-8 a4 4 0 0 1-4-4 v-20 a4 4 0 0 1 4-4z" fill="#fff" stroke="#3B2B25" stroke-width="3"/><circle cx="20" cy="28" r="3" fill="#3B2B25"/><circle cx="30" cy="28" r="3" fill="#3B2B25"/><circle cx="40" cy="28" r="3" fill="#9A9384"/></svg>',
   notes: '<svg viewBox="0 0 64 64"><rect x="6" y="10" width="30" height="40" rx="3" fill="#FFFBF2" stroke="#8C6A4A" stroke-width="3"/><path d="M11 20 h20 M11 28 h20 M11 36 h14" stroke="#C9C2B0" stroke-width="3"/><path d="M44 12 h10 M46 12 v14 l10 22 h-22 l10 -22 v-14" fill="#E8EEF2" stroke="#5A6280" stroke-width="3"/><path d="M39 40 h20 l3 8 h-26z" fill="#5DCAA5"/></svg>',
   redpen: '<svg viewBox="0 0 64 64"><rect x="8" y="8" width="38" height="48" rx="3" fill="#4F7CB8"/><rect x="12" y="12" width="30" height="40" fill="#FFFBF2"/><path d="M16 22 h22 M16 30 h22 M16 38 h22" stroke="#C9C2B0" stroke-width="3"/><ellipse cx="26" cy="30" rx="13" ry="6" stroke="#E8564A" stroke-width="3" fill="none"/><rect x="38" y="34" width="20" height="18" fill="#FFE27A" transform="rotate(8 48 43)"/></svg>',
@@ -92,7 +97,7 @@ function emoFace(id) {
   const extra = id === 'scared' ? '<path d="M50 14 q-4 6 0 8 q4 -2 0 -8z" fill="#7FB2E0"/>' : id === 'sad' ? '<path d="M22 34 q-2 5 0 7" stroke="#5B8BD6" stroke-width="3" fill="none"/>' : id === 'irritated' ? '<path d="M50 12 l4 -4 M54 16 l5 -2" stroke="#C0504A" stroke-width="3"/>' : '';
   return `<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="${c}"/><circle cx="23" cy="31" r="3" fill="#2A1E1A"/><circle cx="41" cy="31" r="3" fill="#2A1E1A"/><path d="${brow}" stroke="#2A1E1A" stroke-width="3" fill="none" stroke-linecap="round"/><path d="${mouth}" stroke="#2A1E1A" stroke-width="3" fill="none" stroke-linecap="round"/>${extra}</svg>`;
 }
-function clueData(id) { return ST.clues[id] || (id === 'k_need' ? ST.board.keyNeed : id === 'k_worry' ? ST.board.keyWorry : null); }
+function clueData(id) { return ST.clues[id] || (ST.board.decoys && ST.board.decoys[id]) || (id === 'k_need' ? ST.board.keyNeed : id === 'k_worry' ? ST.board.keyWorry : null); }
 function cardHTML(id, opts = {}) {
   const c = clueData(id), key = id.startsWith('k_');
   if (opts.unknown) return `<div class="card unknown ${opts.small ? 'small' : ''}"><svg viewBox="0 0 64 64"><rect x="12" y="10" width="40" height="44" rx="6" fill="#D3CDBE"/><path d="M26 26 a6 6 0 1 1 8 6 v4" stroke="#9A9384" stroke-width="4" fill="none"/><circle cx="34" cy="44" r="2.5" fill="#9A9384"/></svg><b>？？？</b><i>還沒找到</i></div>`;
@@ -269,7 +274,7 @@ function enterPlay() {
   applySettings();
   state.mode = 'town';
   refreshTown();
-  catSay('喵。那扇在閃的窗，好像在等你。<small>點地面就能走過去，也可以用方向鍵。</small>', 6);
+  catSoft(Object.keys(prog.lit).length ? '喵，歡迎回來。' + townHint() : '喵。那扇在閃的窗，好像在等你。<small>點地面就能走過去，也可以用方向鍵。</small>');
   setMusic('town');
   buildTools(); buildSkills();
 }
@@ -284,6 +289,9 @@ function refreshTown() {
 function gameUpdate(dt) {
   musicStep();
   if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3);
+  // G5：只看不操作的視窗（線索卡、照片、說明）也能按 Enter／空白鍵關掉；放在調查之前，免得同一下 Enter 打開又立刻關掉
+  if (state.modalOpen && (pressed('Enter') || pressed('Space')) && enterClosable()) { closeTopModal(); hit.delete('Enter'); hit.delete('Space'); } // 用掉這一下，別讓同一下又去調查、又打開
+  catSoftCheck();
   if (state.dialog) updateDialog(dt);
   if (state.toastT > 0) { state.toastT -= dt; if (state.toastT <= 0) $('#toast').classList.add('hide'); }
   if (state.catT > 0) { state.catT -= dt; if (state.catT <= 0) $('#catsay').classList.add('hide'); }
@@ -306,6 +314,7 @@ function gameDraw() {
 // ---------------------------------------------------------------------------------------------
 // 小城
 function townCamera() {
+  if (state.finale) { camX = state.finale.cam[0]; camY = state.finale.cam[1]; return; } // 全破演出：鏡頭照 finPan() 的路線走
   const p = state.town.p, sx = (p.gx - p.gy) * ISO.hw, sy = (p.gx + p.gy) * ISO.hh;
   const tx = Math.min(Math.max(sx - W / 2, -300), CITYD.streetEnd * ISO.hw + 196 - W);
   let ty = Math.min(Math.max(sy - 430, -360), Math.max(-60, sy - 520)); // 商店街往右下延伸，鏡頭跟著往下
@@ -389,15 +398,16 @@ function updateTown(dt) {
   }
   // 天色：破了幾關就亮到第幾階段（0 深夜 … 5 早晨），每次往目標慢慢推；剛進小城或減少動態效果時直接到位
   let lit = 0; for (const b of T.buildings) lit += T.litAmt[b.id] || 0;
-  const dayGoal = tune.day_preview >= 0 ? tune.day_preview : lit;
-  if (T.day == null || RM()) T.day = dayGoal;
-  else { const step = dt / tune.day_shift_time; T.day += Math.max(-step, Math.min(step, dayGoal - T.day)); }
+  const dayGoal = state.finale ? state.finale.day : tune.day_preview >= 0 ? tune.day_preview : lit;
+  if (T.day == null || RM() || state.finale) T.day = dayGoal;
+  else { const step = dt / (state.finale && dayGoal > T.day ? 9 : tune.day_shift_time); T.day += Math.max(-step, Math.min(step, dayGoal - T.day)); } // 全破演出時天慢慢亮
   // 路人：慢跑的大哥在跑，玩家靠近或聊天時停下來（減少動態效果時站著不動）
   for (const n of T.npcs) if (n.roam) {
     const [x] = npcPos(n), near = Math.hypot(p.gx - x, p.gy - n.gy) < tune.npc_jog_stop;
     n.moving = !RM() && !state.dialog && !near;
     if (n.moving) { const before = x; n.clock += dt; const [after] = npcPos(n); n.dir = after >= before ? 1 : -1; n.walk += dt * 12; }
   }
+  if (state.finale) updateFinale(dt);
   if (T.gateCd > 0) T.gateCd -= dt;
   // 第一次開放：等窗光擴散完、沒有對話時，貓咪提醒一次
   if (parkOpen() && !prog.parkSeen && !state.modalOpen && !state.dialog && !state.busy && T.buildings.every(b => T.spread[b.id] == null || T.spread[b.id] >= 1)) {
@@ -831,7 +841,7 @@ function overEl(el, ev) { const r = el.getBoundingClientRect(); return ev.client
 // 視窗
 function openModal(html, opts = {}) {
   const back = document.createElement('div'); back.className = 'modal-back';
-  back.innerHTML = `<div class="modal ${opts.cls || ''}" style="${opts.style || ''}">${opts.noClose ? '' : '<button class="x" aria-label="關閉">×</button>'}${html}</div>`;
+  back.innerHTML = `<div class="modal ${opts.cls || ''}" style="${opts.style || ''}">${opts.noClose ? '' : '<button class="x" aria-label="關閉" title="關閉（Esc）">×</button>'}${html}</div>`;
   back._close = opts.onClose; back._noClose = !!opts.noClose;
   $('#modal').append(back); state.modalOpen++;
   const m = back.firstElementChild;
@@ -844,6 +854,13 @@ function closeModal(back) {
   if (!back || !back.parentNode) return;
   state.modalOpen = Math.max(0, state.modalOpen - 1);
   const cb = back._close; back.remove(); cb && cb();
+}
+/** 最上層視窗只有 ✕、沒有其他按鈕或輸入框、也沒有要拖的東西時，Enter 才能關（設定、確認視窗、謎題不會被誤關） */
+function enterClosable() {
+  const all = $('#modal').children, top = all[all.length - 1];
+  if (!top || top._noClose) return false;
+  const a = document.activeElement; if (a && a.matches && a.matches('input, textarea, select')) return false;
+  return !top.querySelector('button:not(.x), input, textarea, select, canvas, .piece, .slot, [data-drag]');
 }
 function closeTopModal() { const all = $('#modal').children; const top = all[all.length - 1]; if (top && !top._noClose) closeModal(top); }
 function askConfirm(title, body, yes, fn) {
@@ -863,6 +880,13 @@ function catSay(msg) {
   const box = $('#catsay');
   if (catShowing() && box.dataset.msg !== msg) { if (!CAT_Q.includes(msg)) CAT_Q.push(msg); catMore(); return; }
   showCatMsg(msg);
+}
+/** G7：小城的招呼是「軟提示」——玩家開始用方向鍵走、打開任何視窗、或離開小城，就自己收起來（其他教學提示照舊要點才關） */
+function catSoft(msg) { catSay(msg); state.catSoft = msg; }
+function catSoftCheck() {
+  if (!state.catSoft || !catShowing() || $('#catsay').dataset.msg !== state.catSoft) return;
+  const walking = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].some(k => down.has(k));
+  if (walking || state.modalOpen || state.mode !== 'town') { state.catSoft = null; if (CAT_Q.length) showCatMsg(CAT_Q.shift()); else hideCat(); }
 }
 function catShowing() { return !$('#catsay').classList.contains('hide'); }
 function showCatMsg(msg) {
@@ -1110,83 +1134,134 @@ function openWallView() {
 
 // ---------------------------------------------------------------------------------------------
 // 推理板
+/**
+ * 推理板：每題先放兩張證據，結論選項才出現；每題各自確認、各自說明哪裡不對。
+ * 手牌固定照 ST.board.hand 排，誤導卡和干擾卡一定會出現；推理板不顯示卡片種類，避免看標籤就知道答案。
+ * 放好的卡和選好的結論存在 state.room.bd，關掉推理板再打開還在。
+ */
 function openBoard() {
   setMusic('board'); state.mode = 'room';
-  const R = state.room, B = ST.board;
-  const hand = ST.clueOrder.filter(k => R.clues[k]);
-  const pick = { q1: null, q2: null }, slots = { q1: [null, null], q2: [null, null] }, ok = { q1: false, q2: false };
-  const qHTML = (q, key, left) => `<div class="q" style="left:${left}px" id="${key}"><h3>${q.ask}${key === 'q2' ? '<span class="maybe">可能</span>' : ''}</h3><div class="chips">${q.answers.map(a => `<button class="chip" data-q="${key}" data-a="${a}">${a}</button>`).join('')}</div><div class="slots">${[0, 1].map(i => `<div class="slot" data-q="${key}" data-s="${i}" data-drop="1">放證據</div>`).join('')}</div></div>`;
-  const html = `<div class="board"><h2>推理板</h2><p class="sub" style="color:#E9D6B4;margin:0">每個問題選一個答案，再放上 2 張線索卡當證據。</p>
-    <div class="cork">${qHTML(B.q1, 'q1', 20)}${qHTML(B.q2, 'q2', 562)}<svg id="lines" viewBox="0 0 1104 340"></svg></div>
-    <div class="hand" id="bhand"></div>
-    <div class="bmsg hide" id="bmsg">${ICON.cat}<span></span></div>
-    <div class="verdict"><span style="flex:1"></span><button class="btn warm" id="bgo">推理看看</button><button class="btn ghost" id="bhint">問問貓</button></div></div>`;
+  const R = state.room, B = ST.board, fam = ST.family, decoys = B.decoys || {};
+  const QN = { q1: '①', q2: '②' }, SIDE = { q1: 'me', q2: 'family' };
+  const hand = (B.hand || ST.clueOrder).filter(k => R.clues[k] || decoys[k] || k === ST.misleadId);
+  const bd = R.bd || (R.bd = { slots: { q1: [null, null], q2: [null, null] }, pick: { q1: null, q2: null }, ok: { q1: false, q2: false } });
+  const name = k => clueData(k).name;
+  const side = k => B.q1.evidence.includes(k) ? 'me' : B.q2.evidence.includes(k) ? 'family' : (B.side && B.side[k]) || null;
+  const qHTML = key => `<section class="bd-q" id="${key}"><h3>${B[key].ask}${key === 'q2' ? '<span class="maybe">可能</span>' : ''}</h3>
+      <div class="bd-row"><div class="bd-slots">${[0, 1].map(i => `<div class="slot" data-q="${key}" data-s="${i}" data-drop="1"></div>`).join('')}</div><button class="btn warm bd-ok" data-q="${key}">確認這題</button></div>
+      <div class="bd-opts"></div><div class="bd-msg"></div></section>`;
+  const html = `<div class="board bd"><div class="bd-head"><div><h2>推理板</h2><p>每一題先放兩張證據，再選結論。點卡片可以看內容。</p></div><div class="bd-cat hide" id="bcat">${ICON.cat}<span></span></div><button class="btn ghost" id="bhint">問問貓</button></div>
+    <div class="bd-qs">${qHTML('q1')}${qHTML('q2')}</div>
+    <div class="bd-detail" id="bdetail"></div>
+    <div class="bd-hand" id="bhand"></div>
+    <svg id="lines" viewBox="0 0 1140 640"></svg></div>`;
   const m = openModal(html, { cls: '', style: 'padding:0;background:none;border:0;box-shadow:none', onClose: () => setMusic('room') });
-  let selCard = null;
-  const handEl = m.querySelector('#bhand');
-  function renderHand() {
-    const used = [...slots.q1, ...slots.q2];
-    handEl.innerHTML = hand.filter(k => !used.includes(k)).map(k => cardHTML(k, { small: true })).join('');
-    handEl.querySelectorAll('.card').forEach(c => makeDraggable(c, {
-      onClick() { handEl.querySelectorAll('.card').forEach(x => x.classList.remove('sel')); selCard = selCard === c.dataset.card ? null : c.dataset.card; if (selCard) c.classList.add('sel'); SFX.click(); },
-      onDrop(x, y, ev) { const s = [...m.querySelectorAll('.slot')].find(t => overEl(t, ev)); if (s) putCard(c.dataset.card, s.dataset.q, +s.dataset.s); },
-    }));
+  const $m = s => m.querySelector(s), handEl = $m('#bhand');
+  let sel = null; // 目前選著、正在看內容的卡
+
+  const used = () => [...bd.slots.q1, ...bd.slots.q2];
+  function msg(q, t, kind = '') { const el = $m(`#${q} .bd-msg`); el.className = 'bd-msg ' + kind; el.innerHTML = t; }
+  function select(k) { sel = sel === k ? null : k; if (sel) SFX.click(); renderHand(); renderDetail(); }
+  function put(k, q, i) {
+    if (bd.ok[q]) return;
+    for (const x of ['q1', 'q2']) bd.slots[x] = bd.slots[x].map(v => v === k ? null : v);
+    if (i == null) i = bd.slots[q][0] ? 1 : 0; // 先放空格；兩格都滿就換掉第二張
+    bd.slots[q][i] = k; sel = null; msg(q, ''); SFX.snap(); renderAll();
   }
-  function renderSlots() {
-    m.querySelectorAll('.slot').forEach(s => {
-      const k = slots[s.dataset.q][+s.dataset.s];
-      s.innerHTML = k ? cardHTML(k, { small: true }) : '放證據';
-      s.classList.toggle('ok', ok[s.dataset.q]); s.classList.remove('bad');
+  function renderHand() {
+    handEl.innerHTML = hand.filter(k => !used().includes(k)).map(k => cardHTML(k, { small: true })).join('');
+    handEl.querySelectorAll('.card').forEach(c => {
+      c.classList.toggle('sel', c.dataset.card === sel);
+      makeDraggable(c, {
+        onClick() { select(c.dataset.card); },
+        onDrop(x, y, ev) { const s = [...m.querySelectorAll('.slot')].find(t => overEl(t, ev)); if (s) put(c.dataset.card, s.dataset.q, +s.dataset.s); },
+      });
     });
   }
-  function putCard(k, q, i) { if (ok[q]) return; const other = slots[q][1 - i]; if (other === k) slots[q][1 - i] = null; slots[q][i] = k; selCard = null; SFX.snap(); renderSlots(); renderHand(); }
+  function renderDetail() {
+    const d = $m('#bdetail');
+    if (!sel) { d.innerHTML = '<span class="tip">點一張卡，看看上面寫了什麼。</span>'; return; }
+    d.innerHTML = `<b>${name(sel)}</b><p>${clueData(sel).text}</p>${['q1', 'q2'].map(q => `<button class="btn ghost" data-to="${q}" ${bd.ok[q] ? 'disabled' : ''}>放到 ${QN[q]}</button>`).join('')}`;
+    d.querySelectorAll('[data-to]').forEach(b => b.onclick = () => put(sel, b.dataset.to));
+  }
+  function renderQ(q) {
+    const Q = B[q], el = $m('#' + q), full = bd.slots[q].every(Boolean), ok = bd.ok[q];
+    el.classList.toggle('ok', ok);
+    el.querySelectorAll('.slot').forEach(s => {
+      const k = bd.slots[q][+s.dataset.s];
+      s.innerHTML = k ? cardHTML(k, { small: true }) : '證據';
+      s.classList.toggle('ok', ok); s.classList.remove('bad');
+    });
+    el.querySelector('.bd-opts').innerHTML = full
+      ? Q.answers.map(a => `<button class="bd-opt ${bd.pick[q] === a ? 'sel' : ''}" data-a="${a}" ${ok ? 'disabled' : ''}>${a}</button>`).join('')
+      : '<p class="bd-wait">放好兩張證據，結論就會出現。</p>';
+    el.querySelectorAll('.bd-opt').forEach(b => b.onclick = () => { if (bd.ok[q]) return; bd.pick[q] = b.dataset.a; SFX.click(); msg(q, ''); renderQ(q); });
+    const go = el.querySelector('.bd-ok'); go.disabled = ok || !full || !bd.pick[q]; go.textContent = ok ? '✓ 推論成立' : '確認這題';
+    if (ok) msg(q, '這一題的推論成立了。', 'good');
+  }
+  function renderAll() { renderQ('q1'); renderQ('q2'); renderHand(); renderDetail(); }
+
+  // 放了不對的卡：標紅、說明原因，過一下退回手牌
+  function reject(q, idx, text) {
+    SFX.wrong(); msg(q, text, 'bad');
+    const slotEls = [...m.querySelectorAll(`.slot[data-q="${q}"]`)];
+    idx.forEach(i => { slotEls[i].classList.add('bad'); shakeEl(slotEls[i]); });
+    setTimeout(() => { if (!m.parentNode) return; idx.forEach(i => { bd.slots[q][i] = null; }); bd.pick[q] = null; renderAll(); msg(q, text, 'bad'); }, 900);
+  }
+  function check(q) {
+    const Q = B[q], ev = bd.slots[q];
+    if (bd.ok[q] || !ev.every(Boolean) || !bd.pick[q]) return;
+    const bad = f => ev.map((k, i) => f(k) ? i : -1).filter(i => i >= 0);
+    let b;
+    if ((b = bad(k => k === ST.misleadId)).length) return reject(q, b, B.mislead);
+    if ((b = bad(k => decoys[k])).length) return reject(q, b, decoys[ev[b[0]]].why);
+    if ((b = bad(k => side(k) && side(k) !== SIDE[q])).length) {
+      const k = ev[b[0]];
+      return reject(q, b, q === 'q1' ? `「${name(k)}」說的是${fam}那邊的事。這一題問的是阿澄自己需要什麼。` : `「${name(k)}」說的是阿澄自己。這一題要找的是${fam}那邊的線索。`);
+    }
+    if ((b = bad(k => !Q.evidence.includes(k))).length) return reject(q, b, `「${name(ev[b[0]])}」和這題有關，但還撐不起這個結論。`);
+    if (bd.pick[q] !== Q.solution) {
+      SFX.wrong(); msg(q, (Q.wrongWhy && Q.wrongWhy[bd.pick[q]]) || Q.hintWrongAnswer, 'bad'); shakeEl($m(`#${q} .bd-opts`));
+      bd.pick[q] = null; setTimeout(() => m.parentNode && renderQ(q), 0); return;
+    }
+    bd.ok[q] = true; SFX.snap(); renderAll();
+    if (bd.ok.q1 && bd.ok.q2) success();
+  }
+  m.querySelectorAll('.bd-ok').forEach(b => b.onclick = () => check(b.dataset.q));
   m.querySelectorAll('.slot').forEach(s => s.addEventListener('click', () => {
-    const q = s.dataset.q, i = +s.dataset.s;
-    if (ok[q]) return;
-    if (selCard) putCard(selCard, q, i); else if (slots[q][i]) { slots[q][i] = null; SFX.click(); renderSlots(); renderHand(); }
+    const q = s.dataset.q, i = +s.dataset.s; if (bd.ok[q]) return;
+    if (sel) { put(sel, q, i); return; }
+    const k = bd.slots[q][i]; if (!k) return;
+    bd.slots[q][i] = null; bd.pick[q] = null; msg(q, ''); SFX.click(); sel = k; renderAll(); // 拿回手牌，順便顯示內容
   }));
-  m.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
-    const q = c.dataset.q; if (ok[q]) return;
-    pick[q] = c.dataset.a; m.querySelectorAll(`.chip[data-q="${q}"]`).forEach(x => x.classList.toggle('sel', x === c)); SFX.click();
-  }));
-  function msg(t) { const b = m.querySelector('#bmsg'); b.classList.remove('hide'); b.querySelector('span').innerHTML = t; gs.fromTo(b, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: D(0.25) }); }
-  m.querySelector('#bhint').onclick = () => msg(hintFor('board'));
-  m.querySelector('#bgo').onclick = () => {
-    let anyFail = false;
-    for (const q of ['q1', 'q2']) {
-      if (ok[q]) continue;
-      const Q = B[q], ev = slots[q];
-      const slotEls = [...m.querySelectorAll(`.slot[data-q="${q}"]`)];
-      if (!pick[q] || ev.some(e => !e)) { msg('每個問題都要選一個答案，再放兩張證據喔。'); anyFail = true; break; }
-      const fi = ev.indexOf(ST.misleadId);
-      if (fi >= 0) { msg(B.mislead); SFX.wrong(); slotEls[fi].classList.add('bad'); shakeEl(slotEls[fi]); setTimeout(() => { slots[q][fi] = null; renderSlots(); renderHand(); }, 900); anyFail = true; break; }
-      const evOk = Q.evidence.every(e => ev.includes(e));
-      if (!evOk) { const bad = ev.findIndex(e => !Q.evidence.includes(e)); msg(B.notEnough); SFX.wrong(); if (bad >= 0) { slotEls[bad].classList.add('bad'); shakeEl(slotEls[bad]); } anyFail = true; break; }
-      if (pick[q] !== Q.solution) { msg(Q.hintWrongAnswer); SFX.wrong(); shakeEl(m.querySelector('#' + q + ' .chips')); anyFail = true; break; }
-      ok[q] = true; SFX.snap(); renderSlots();
-    }
-    if (!anyFail && ok.q1 && ok.q2) success();
-    else if (!anyFail) msg('這一題的推論成立了！');
+
+  // 貓的提示：先引導看卡在說誰，再指出一張證據，最後才給完整答案
+  $m('#bhint').onclick = () => {
+    const t = bumpHint('board'), first = q => name(B[q].evidence[0]);
+    const s = t === 1 ? `先點卡片看內容：這張說的是阿澄自己，還是${fam}那邊？` : t === 2 ? `① 可以從「${first('q1')}」開始；② 可以從「${first('q2')}」開始。` : ST.hints.board[2];
+    const c = $m('#bcat'); c.classList.remove('hide'); c.querySelector('span').innerHTML = `${s}<small>提示 ${t}/3・不扣分</small>`;
+    gs.fromTo(c, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: D(0.25) });
   };
+
   function success() {
-    m.querySelector('#bgo').disabled = true;
-    const svg = m.querySelector('#lines'), cork = m.querySelector('.cork').getBoundingClientRect();
-    const pt = el => { const r = el.getBoundingClientRect(); return [((r.left + r.width / 2) - cork.left) / VIEW.s, ((r.top + r.height / 2) - cork.top) / VIEW.s]; };
-    const paths = [];
-    m.querySelector('#bmsg').classList.add('hide');
+    const svg = $m('#lines'), br = $m('.bd').getBoundingClientRect();
+    const pt = el => { const r = el.getBoundingClientRect(); return [((r.left + r.width / 2) - br.left) / VIEW.s, ((r.top + r.height / 2) - br.top) / VIEW.s]; };
+    const goal = pt($m('#bdetail')), paths = [];
+    $m('#bdetail').innerHTML = '<span class="tip">兩個推論都成立了。</span>';
     for (const q of ['q1', 'q2']) {
-      const chip = m.querySelector(`.chip.sel[data-q="${q}"]`), a = pt(chip);
+      const a = pt($m(`#${q} .bd-opt.sel`));
       m.querySelectorAll(`.slot[data-q="${q}"]`).forEach(s => paths.push([pt(s), a]));
-      paths.push([a, [552, 330]]);
+      paths.push([a, goal]);
     }
-    svg.innerHTML = paths.map(([a, b]) => `<path d="M${a[0]} ${a[1]} Q ${(a[0] + b[0]) / 2} ${Math.min(a[1], b[1]) - 30} ${b[0]} ${b[1]}" stroke="#FFD27A" stroke-width="5" fill="none" stroke-linecap="round" style="filter:drop-shadow(0 0 6px #FFD27A)"/>`).join('') + '<circle cx="552" cy="330" r="12" fill="#FFD27A"/>';
+    svg.innerHTML = paths.map(([a, b]) => `<path d="M${a[0]} ${a[1]} Q ${(a[0] + b[0]) / 2} ${Math.min(a[1], b[1]) - 30} ${b[0]} ${b[1]}" stroke="#FFD27A" stroke-width="5" fill="none" stroke-linecap="round" style="filter:drop-shadow(0 0 6px #FFD27A)"/>`).join('') + `<circle cx="${goal[0]}" cy="${goal[1]}" r="12" fill="#FFD27A"/>`;
     svg.querySelectorAll('path').forEach((p, i) => {
       const L = p.getTotalLength(); p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
       gs.to(p, { strokeDashoffset: 0, duration: D(0.45), delay: RM() ? 0 : i * 0.3, ease: 'power1.inOut', onComplete: () => sfxTone(523 * Math.pow(1.122, i), 0.25, 'sine', 0.12) });
     });
     setTimeout(() => { SFX.chime(); closeModal(m); R.boardDone = true; openReveal(); }, RM() ? 600 : paths.length * 300 + 1000);
   }
-  renderHand(); renderSlots();
+  renderAll();
+  if (bd.ok.q1 && bd.ok.q2) success();
 }
 function shakeEl(el) { if (!RM() && el) gs.fromTo(el, { x: -8 }, { x: 0, duration: 0.45, ease: 'elastic.out(1,0.3)' }); }
 function openReveal() {
@@ -1246,8 +1321,8 @@ function renderHand() {
   const cards = ST.confrontStyle === 'video' ? C.hand.filter(k => k.startsWith('k_')) : C.hand; // 視訊：一般句子用鏡頭，關鍵句才出關鍵卡
   h.innerHTML = cards.map(k => cardHTML(k, { small: true })).join('');
   h.querySelectorAll('.card').forEach(c => makeDraggable(c, {
-    onClick() { if (C.busy) return; if (isTable()) { putOnTable(c.dataset.card); return; } h.querySelectorAll('.card').forEach(x => x.classList.remove('sel')); if (C.sel === c.dataset.card) { C.sel = null; return; } C.sel = c.dataset.card; c.classList.add('sel'); SFX.click(); toastConf(`點${ST.family}的話，把卡遞出去。`); },
-    onDrop(x, y, ev) { if (isTable()) { putOnTable(c.dataset.card); return; } if (overEl($('#bubble'), ev)) playCard(c.dataset.card); },
+    onClick() { if (C.wait) { confNudge(); return; } if (C.busy) return; if (isTable()) { putOnTable(c.dataset.card); return; } h.querySelectorAll('.card').forEach(x => x.classList.remove('sel')); if (C.sel === c.dataset.card) { C.sel = null; return; } C.sel = c.dataset.card; c.classList.add('sel'); SFX.click(); toastConf(`點${ST.family}的話，把卡遞出去。`); },
+    onDrop(x, y, ev) { if (C.wait) { confNudge(); return; } if (isTable()) { putOnTable(c.dataset.card); return; } if (overEl($('#bubble'), ev)) playCard(c.dataset.card); },
   }));
   $('#bubble').onclick = () => { if (C.sel) { const k = C.sel; C.sel = null; playCard(k); } };
 }
@@ -1283,6 +1358,12 @@ function heroSays(s) {
  * 等待中不能出牌（C.busy）。
  */
 function confWait(fn) { const C = state.conf; if (!C) return; C.busy = true; C.wait = fn; $('#cnext').classList.remove('hide'); const tip = $('#ctip'); if (tip) { clearTimeout(tip._t); tip.classList.add('hide'); } } // 新的一段對話：收起上一輪的提示
+/** 在「點畫面繼續」時碰了手牌：當作點了畫面往下走，並讓提示晃一下，免得玩家以為卡片沒反應（T10） */
+function confNudge() {
+  confContinue();
+  if (!RM()) gs.fromTo('#cnext', { scale: 1.25 }, { scale: 1, duration: 0.4, ease: 'back.out(3)' });
+  const C = state.conf; if (C && !C.wait && !C.busy) toastConf('聽完了，現在可以出卡了。');
+}
 /** 往下一步：字還在打就先整句顯示；否則收起阿澄的對話框，做下一步。有在等才回傳 true */
 function confContinue() {
   const C = state.conf; if (!C || !C.wait) return false;
@@ -1556,6 +1637,7 @@ function endStory(key) {
   state.mode = 'room'; setMusic('end');
   const first = !prog.lit[SID], ends = endingsOf(SID);
   if (!ends.includes(key)) ends.push(key);
+  (prog.lastEnd || (prog.lastEnd = {}))[SID] = key; // 全破演出用：每扇窗顯示最後一次的結局
   if (!state.usedHint && !state.replay) prog.noHintBy[SID] = true;
   prog.lit[SID] = true; if (state.room.boardDone) prog.doneBy[SID] = true; saveProg();
   state.firstLight = first;
@@ -1603,7 +1685,7 @@ function returnToTown() {
     T.p.gx = b.gx + b.w / 2; T.p.gy = 1.4; T.cat.gx = T.p.gx - 0.8; T.cat.gy = 1.8; state.camInit = false;
     refreshTown();
     if (state.firstLight) { T.spread[SID] = 0; T.litAmt[SID] = 0; setTimeout(() => SFX.chime(), 300); }
-    else catSay('窗還亮著。可以再進去看看其他結局。', 4);
+    else catSoft('窗還亮著。可以再進去看看其他結局。');
     buildTools(); buildSkills();
   }, 0.7, { from: irisRoom(), to: irisTown });
 }
@@ -1611,6 +1693,7 @@ function onLightDone() {
   if (!state.firstLight) return;
   state.firstLight = false; refreshTown();
   if (!prog.skills.includes('mirror')) setTimeout(openLearn, 400);
+  else if (allLit() && !prog.finaleSeen) setTimeout(playFinale, 900);
 }
 function openLearn() {
   prog.skills.push('mirror'); saveProg(); state.room.hasMirror = true; buildSkills(); SFX.learn();
@@ -1618,7 +1701,7 @@ function openLearn() {
     <p><b>在房間裡</b>：照向物品，看見上面隱藏的字。</p><p><b>在對質時</b>：每場可用 ${tune.skill_uses} 次，看見家人某一句話底下的意思。</p>
     <p class="sub">回到劇情 ${ST.no} 的房間，${ST.seal.where}好像藏著什麼。</p><button class="btn warm" id="lok">好</button></div>`, { noClose: true });
   if (!RM()) gs.fromTo(m.querySelector('#lm'), { scale: 0, rotation: -180 }, { scale: 1, rotation: 0, duration: 1, ease: 'back.out(1.8)' });
-  m.querySelector('#lok').onclick = () => { closeModal(m); catSay(`回房間試試傾聽之鏡吧。<small>走到劇情 ${ST.no} 的門口按 Enter。</small>`, 6); };
+  m.querySelector('#lok').onclick = () => { closeModal(m); if (allLit() && !prog.finaleSeen) { setTimeout(playFinale, 600); return; } catSay(`回房間試試傾聽之鏡吧。<small>走到劇情 ${ST.no} 的門口按 Enter。</small>`, 6); };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1802,7 +1885,7 @@ $('#cat').addEventListener('pointerdown', e => {
   if (!RM()) gs.fromTo('#cat', { y: -8 }, { y: 0, duration: 0.4, ease: 'bounce.out' });
   if (state.mode === 'room' && !state.replay) catSay(hintFor(objective()), 6);
   else if (state.mode === 'room') catSay(state.room.hasMirror && !state.room.sealOpen ? `點技能欄的鏡子，再點${ST.seal.where}。` : '點門可以再談一次。', 4);
-  else if (state.mode === 'town' && state.town.p.gx > 36) catSay('前面是小廟，一天可以抽一支籤。<small>籤不好的話，可以綁在籤架上。</small>', 5);
+  else if (state.mode === 'town' && state.town.p.gx > 40.7) catSay('前面是小廟，一天可以抽一支籤。<small>籤不好的話，可以綁在籤架上。</small>', 5);
   else if (state.mode === 'town' && state.town.p.gx > CITYD.streetStart) catSay('寵物美容館開著。走到門口按 Enter。<small>洗澡要花錢；只換已經有的配件不用錢。</small>', 5);
   else if (state.mode === 'town') catSay(townHint(), 5);
   else catSay('喵。', 2);
@@ -1814,7 +1897,8 @@ function townHint() {
   const sealed = prog.skills.includes('mirror') ? ids.find(id => prog.lit[id] && !prog.hidden.includes(STORIES[id].seal.id)) : null;
   if (sealed) { const S = STORIES[sealed]; return `回劇情 ${S.no} 的房間，用傾聽之鏡照照${S.seal.where}。${dark.length ? '<small>也可以先去還沒亮的窗。</small>' : ''}`; }
   if (dark.length) return `走到在閃的窗下面，按 Enter 進去。<small>還有 ${dark.length} 扇窗在等你。</small>`;
-  return '其他的窗之後才會開放。你已經做得很好了。<small>往右走到底，是商店街。</small>';
+  if (prog.finaleSeen) return '天亮了，小城醒過來了。<small>可以去商店街、河堤公園逛逛；設定裡可以重看全破演出。</small>';
+  return '五扇窗都亮了。你已經做得很好了。<small>往右走，過了阿澄家就是商店街。</small>';
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1885,7 +1969,8 @@ function openSettings() {
     <p><b>聲音</b></p><div class="row"><button class="btn ${st.sound ? 'warm' : 'ghost'}" id="sOn">開</button><button class="btn ${!st.sound ? 'warm' : 'ghost'}" id="sOff">全部關閉</button></div>
     ${[['music', '音樂'], ['sfx', '音效']].map(([k, l]) => `<label class="vol"><span>${l}</span><input type="range" min="0" max="100" step="5" value="${st[k] == null ? 50 : st[k]}" data-vol="${k}" aria-label="${l}音量" ${st.sound ? '' : 'disabled'}><output>${st[k] == null ? 50 : st[k]}</output></label>`).join('')}
     <p><b>減少動態效果</b> <span class="sub">（預設跟著系統設定）</span></p><div class="row"><button class="btn ${RM() ? 'warm' : 'ghost'}" id="rOn">開</button><button class="btn ${!RM() ? 'warm' : 'ghost'}" id="rOff">關</button></div>
-    <p style="margin-top:18px"><button class="btn ghost" id="sReset">清除進度，從頭開始</button></p>`, { style: 'width:560px' });
+    <p style="margin-top:18px">${prog.finaleSeen ? `<button class="btn ghost" id="sFinale">${CITYD.finale.replay}</button> ` : ''}<button class="btn ghost" id="sReset">清除進度，從頭開始</button></p>`, { style: 'width:560px' });
+  const fb = m.querySelector('#sFinale'); if (fb) fb.onclick = () => { closeModal(m); if (state.mode === 'town') playFinale(); else catSay('回到小城再看吧。', 3); };
   m.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { st.fs = +b.dataset.fs; saveProg(); applySettings(); closeModal(m); openSettings(); });
   m.querySelector('#sOn').onclick = () => { st.sound = true; saveProg(); onMuteChange(); closeModal(m); openSettings(); };
   m.querySelector('#sOff').onclick = () => { st.sound = false; saveProg(); onMuteChange(); closeModal(m); openSettings(); };
@@ -1936,6 +2021,124 @@ function syncUI() {
     if (play) buildTools();
   }
   if (state.dialog) renderDialog(false);
+}
+
+// ---------------------------------------------------------------------------------------------
+// 全破演出：五扇窗都亮了 → 鏡頭一扇一扇看過去 → 天亮、居民出門 → 阿澄家的第 6 扇窗亮起 → 「天亮了」與名單
+function allLit() { return Object.keys(STORIES).every(id => prog.lit[id]); }
+const FIN_HOME = Object.assign({ id: 'home', gy0: -4, w: 3, d: 3, lit: [0, 1, 0, 0, 0, 1, 0], tank: false, story: true, storyRow: 2, colL: '#2E3D70' }, CITYD.finale.home);
+/** 鏡頭要看某棟樓的故事之窗時的 camX／camY */
+function finCamAt(b) {
+  const wx = (b.gx + b.w / 2 - (b.gy0 + b.d)) * ISO.hw, wy = (b.gx + b.w / 2 + b.gy0 + b.d) * ISO.hh - (70 + b.storyRow * 36 + 11);
+  return [wx - W / 2, wy - H * 0.42];
+}
+function finFill(t, id) {
+  const S = STORIES[id], B = S.board, end = (prog.lastEnd && prog.lastEnd[id]) || endingsOf(id).slice(-1)[0];
+  return t.replace('{need}', B.q1.solution).replace('{worry}', B.q2.solution).replace('{family}', S.family).replace('{ending}', end && S.endings[end] ? S.endings[end].name : '');
+}
+function playFinale() {
+  if (state.finale || state.mode !== 'town') return;
+  const T = state.town, F = CITYD.finale, rm = RM();
+  const ids = Object.keys(STORIES), blds = ids.map(id => T.buildings.find(b => b.id === id)); // 從劇情 1 往右，看完五扇窗，最後到劇情 5 右邊的阿澄家
+  // 鏡頭路線：劇情 1 的窗 → 阿澄家的窗，一鏡到底。PAN0～PAN1 之間慢起步、等速、慢停下
+  const PAN0 = 3, PAN1 = 36, A0 = finCamAt(blds[0]), A = [A0[0] - 2 * ISO.hw, A0[1] - 2 * ISO.hh], B = finCamAt(FIN_HOME); // 從劇情 1 左邊一點出發，開場那句說完才經過第一扇窗
+  const fin = state.finale = { t: 0, cam: A.slice(), A, B, PAN0, PAN1, day: 3.4, home: 0, focus: null, folks: [], cues: [] };
+  camX = A[0]; camY = A[1];
+  state.busy = true; T.target = null; T.path = []; setMusic('end');
+  T.p.gx = FIN_HOME.gx + 0.6; T.p.gy = 0.9; T.p.dir = 1; T.cat.gx = T.p.gx - 0.8; T.cat.gy = 1.5; T.cat.dir = 1; // 阿澄和貓咪在自己家門口，最後才看到
+  document.body.classList.add('finale');
+  $('#ui').insertAdjacentHTML('beforeend', `<div id="fin"><div class="fin-bar top"></div><div class="fin-bar bot"></div>
+    <div class="fin-cap" id="finCap"></div><button class="btn ghost fin-skip" id="finSkip">${F.skip}</button>
+    <div class="fin-card hide" id="finCard"><h1>${F.title}</h1><p>${F.sub}</p><div class="fin-credits">${F.credits.map(c => `<span>${c}</span>`).join('')}</div><button class="btn warm" id="finDone">${F.done}</button></div></div>`);
+  const cap = $('#finCap');
+  const at = (sec, fn) => fin.cues.push({ sec, fn }); // 照遊戲時間觸發（和鏡頭同一個時鐘）
+  const fadeIn = el => gs.fromTo(el, { opacity: 0, y: rm ? 0 : 6 }, { opacity: 1, y: 0, duration: D(1.2), ease: 'sine.out' });
+  let capId = 0; // 每段字幕一個編號：淡出時只收自己那段，不會蓋到下一段
+  const caption = h => { gs.killTweensOf(cap); cap.innerHTML = `<b>${h}</b>`; cap.style.opacity = 1; fadeIn(cap.firstChild); return ++capId; };
+  const addLine = html => { const el = document.createElement('p'); el.innerHTML = html; cap.append(el); fadeIn(el); };
+  const clear = id => { if (id == null || id === capId) gs.to(cap, { opacity: 0, duration: D(0.9), ease: 'sine.in' }); };
+  if (!rm) gs.fromTo('#fin .fin-bar', { scaleY: 0 }, { scaleY: 1, duration: 2, ease: 'sine.inOut' });
+  // 開場一句
+  let cid;
+  at(0.6, () => { cid = caption(F.prologue); });
+  at(3.8, () => clear(cid));
+  // 鏡頭經過每扇窗的時間：沿路線找鏡頭剛好對準那扇窗的時刻
+  const passAt = b => { const x = finCamAt(b)[0]; let best = PAN0, bd = Infinity; for (let t = PAN0; t <= PAN1; t += 0.05) { const d = Math.abs(finPan(fin, t)[0] - x); if (d < bd) { bd = d; best = t; } } return best; };
+  blds.forEach((b, i) => {
+    const S = STORIES[b.id], tp = Math.max(6, passAt(b));
+    const letter = prog.letters.filter(l => l.to.includes(`（劇情 ${S.no}）`)).slice(-1)[0];
+    const line = letter ? F.letterLine.replace('{to}', S.family).replace('{text}', letter.text) : finFill(F.windowLine, b.id);
+    let id;
+    at(tp - 2, () => { fin.focus = b.id; fin.pulse = 0; if (rm) fin.cam = finCamAt(b); id = caption(`劇情 ${S.no}　${S.title}`); sfxTone([392, 440, 494, 523, 587][i % 5], 1.4, 'sine', 0.05); });
+    at(tp - 0.8, () => addLine(line));
+    at(tp + 2.3, () => { clear(id); if (fin.focus === b.id) fin.focus = null; });
+    // 居民：鏡頭快到這棟樓時，有人從門口走出來
+    at(tp - 3, () => { const looks = CITYD.park.npcs.map(n => n.look); fin.folks.push({ x: b.gx + b.w / 2, y: -0.2, tx: b.gx + b.w / 2 + (i % 2 ? -1.4 : 1.6), ty: 1.4 + (i % 3) * 0.7, look: looks[i % looks.length], dir: i % 2 ? 1 : -1, walk: 0, delay: 0 }); });
+  });
+  // 停在阿澄家：第 6 扇窗慢慢亮起，阿澄的心聲
+  let hid;
+  at(PAN1 - 1.5, () => { if (rm) fin.cam = B.slice(); hid = caption(F.homeLine); });
+  at(PAN1 + 0.5, () => { sfxTone(523, 2.4, 'sine', 0.07); sfxTone(659, 2.4, 'sine', 0.05); fin.focus = 'home'; fin.pulse = 0; if (rm) fin.home = 1; else gs.to(fin, { home: 1, duration: 3.5, ease: 'sine.inOut' }); });
+  at(PAN1 + 3.5, () => addLine(F.heroLine));
+  at(PAN1 + 7.5, () => clear(hid));
+  // 天亮了＋名單
+  at(PAN1 + 8.5, () => {
+    const card = $('#finCard'); card.classList.remove('hide');
+    gs.fromTo(card, { opacity: 0 }, { opacity: 1, duration: D(2.2), ease: 'sine.inOut' });
+    if (!rm) {
+      gs.fromTo('#finCard h1', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 1.8, delay: 0.8, ease: 'sine.out' });
+      gs.fromTo('#finCard > p', { opacity: 0 }, { opacity: 1, duration: 1.4, delay: 2.4 });
+      gs.fromTo('#finCard .fin-credits span', { opacity: 0 }, { opacity: 1, duration: 1, delay: 3.8, stagger: 0.7 });
+      gs.fromTo('#finDone', { opacity: 0 }, { opacity: 1, duration: 0.8, delay: 6 });
+    }
+  });
+  fin.cues.sort((a, b) => a.sec - b.sec);
+  $('#finSkip').onclick = () => endFinale();
+  $('#finDone').onclick = () => endFinale();
+}
+/** 鏡頭在時間 t 的位置：前後各 14% 慢慢加速、減速，中間等速（梯形速度），不會像被拉走 */
+function finPan(F, t) {
+  const u = Math.min(1, Math.max(0, (t - F.PAN0) / (F.PAN1 - F.PAN0))), a = 0.14, v = 1 / (1 - a);
+  const k = u < a ? v * u * u / (2 * a) : u > 1 - a ? 1 - v * (1 - u) * (1 - u) / (2 * a) : v * (u - a / 2);
+  return [F.A[0] + (F.B[0] - F.A[0]) * k, F.A[1] + (F.B[1] - F.A[1]) * k, k];
+}
+function updateFinale(dt) {
+  const F = state.finale; F.t += dt; F.pulse = (F.pulse || 0) + dt;
+  while (F.cues.length && F.t >= F.cues[0].sec) { F.cues.shift().fn(); if (state.finale !== F) return; }
+  const [x, y, k] = finPan(F, F.t);
+  if (!RM()) F.cam = [x, y];
+  F.day = 3.4 + 1.6 * k; // 天色跟著鏡頭：從破曉一路亮到早晨
+  for (const f of F.folks) {
+    const dx = f.tx - f.x, dy = f.ty - f.y, L = Math.hypot(dx, dy);
+    f.moving = !RM() && L > 0.05;
+    if (RM()) { f.x = f.tx; f.y = f.ty; continue; }
+    if (f.moving) { const v = Math.min(L, dt * 0.9); f.x += dx / L * v; f.y += dy / L * v; f.walk += dt * 10; f.dir = (dx - dy) >= 0 ? 1 : -1; }
+  }
+}
+function endFinale() {
+  const F = state.finale; if (!F) return;
+  prog.finaleSeen = true; saveProg();
+  state.finale = null; state.busy = false; state.camInit = false;
+  document.body.classList.remove('finale');
+  const el = $('#fin'); if (el) el.remove();
+  setMusic('town');
+  catSay('喵。小城醒過來了。想再逛逛就走走吧。', 5);
+}
+/** 小城裡的全破演出圖層：阿澄家、窗光脈動、出門的居民（drawTown 會呼叫） */
+function drawFinaleHome(T) {
+  const F = state.finale, a = F ? F.home : prog.finaleSeen ? 1 : 0;
+  drawBuilding(FIN_HOME, a, 0);
+}
+function finaleItems(items, t) {
+  const F = state.finale; if (!F) return;
+  F.folks.forEach(f => { if (f.delay > 0) return; items.push({ d: f.x + f.y, f: () => { const [x, y] = iso(f.x, f.y); drawFolk(x, y, f.look, t, f.dir, f.moving ? f.walk : 0); } }); });
+}
+function drawFinaleGlow() {
+  const F = state.finale; if (!F || !F.focus) return;
+  const home = F.focus === 'home', b = home ? FIN_HOME : state.town.buildings.find(x => x.id === F.focus), z = 70 + b.storyRow * 36 + 11;
+  const [cx, cy] = iso(b.gx + b.w / 2, b.gy0 + b.d, z), k = RM() ? 0.6 : 0.5 + 0.5 * Math.sin(F.pulse * 3);
+  if (home) { const a = F.home; glow(cx, cy, (120 + 40 * k) * a, (0.45 + 0.2 * k) * a, '255,214,130'); glow(cx, cy, 40 * a, 0.7 * a, '255,246,210'); return; }
+  glow(cx, cy, 90 + 30 * k, 0.25 + 0.25 * k);
 }
 
 // ---------------------------------------------------------------------------------------------

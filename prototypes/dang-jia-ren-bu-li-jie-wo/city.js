@@ -4,15 +4,30 @@
 // 城市（商店街、寵物美容館、金錢）的文字與資料。和 story3.js 一樣：所有字都在這裡，方便組員修改。
 // 價格與數量這類調整值在 config.js。錢只來自探索、完成劇情、路上撿到，不和對質的選擇掛勾。
 window.CITY = {
+  // ---- 全破演出：五扇窗都亮了以後播一次（設定裡可以重播）。{family}{need}{worry}{ending} 會換成各劇情自己的內容 ----
+  finale: {
+    home: { label: '阿澄家', gx: 24.6, h: 200 },  // 第 6 扇窗：阿澄自己的家，在劇情 5 右邊、路口小路過去（商店街從它右邊開始）
+    prologue: '這一晚，阿澄走過了五扇窗。',
+    windowLine: '阿澄需要的是「{need}」；{family}可能是「{worry}」。',
+    letterLine: '阿澄寫給{to}、沒寄出的信：「{text}」', // 玩家在回顧寫過信時，取代上面那一行
+    homeLine: '最後一扇窗，是阿澄自己的。',
+    heroLine: '（原來，我也一直在等一扇窗亮起來。）',
+    title: '天亮了',
+    sub: '理解不等於同意，也不等於原諒。<br>但今天，每一扇窗裡的人都多懂了彼此一點。',
+    credits: ['當家人不理解我', '台科大數位學習與教育研究所｜遊戲化設計思考 期末專題', '製作團隊：（組員名單待補）'],
+    done: '繼續逛小城',
+    skip: '略過',
+    replay: '再看一次全破演出',
+  },
   // ---- 商店街（大廳往右延伸）----
-  streetStart: 23,         // 從這個格子開始算商店街（顯示「商店街」）
-  streetEnd: 47.2,         // 能走到的最右邊（小廟在商店街盡頭）
+  streetStart: 23,           // 從這個格子開始算商店街（顯示「商店街」；布條在路口小路的空隙，阿澄家是商店街第一棟）
+  streetEnd: 51.9,         // 能走到的最右邊（小廟在商店街盡頭）
   shops: [
-    { id: 'salon', name: '寵物美容館', gx: 24.6, open: true, awning: '#F0997B', window: 'salon' },
-    { id: 'flower', name: '花店', gx: 29.3, open: false, awning: '#ED93B1', window: 'flower' },
-    { id: 'cake', name: '甜點店', gx: 34.0, open: false, awning: '#FAC775', window: 'cake' },
-    { id: 'arcade', name: '電玩店', gx: 38.7, open: true, awning: '#AFA9EC', window: 'arcade' },
-    { id: 'temple', kind: 'temple', name: '小廟', gx: 43.4, open: true },
+    { id: 'salon', name: '寵物美容館', gx: 29.3, open: true, awning: '#F0997B', window: 'salon' },
+    { id: 'flower', name: '花店', gx: 34.0, open: false, awning: '#ED93B1', window: 'flower' },
+    { id: 'cake', name: '甜點店', gx: 38.7, open: false, awning: '#FAC775', window: 'cake' },
+    { id: 'arcade', name: '電玩店', gx: 43.4, open: true, awning: '#AFA9EC', window: 'arcade' },
+    { id: 'temple', kind: 'temple', name: '小廟', gx: 48.1, open: true },
   ],
   closedLine: '{name}還在準備中，之後開放。',
   walletFull: '錢包滿了（最多 {max} 元），裝不下更多零錢。',
@@ -21,7 +36,7 @@ window.CITY = {
   // 之後要加新區：照這個格式在 reserved 挑一個位置寫一份資料。座標都是小城格子（gx 沿主街往右下，gy 往左下離開主街）
   park: {
     name: '河堤公園',
-    branch: [21.9, 23.7],          // 路口小路的寬度（gx 範圍），在劇情 5 大樓和寵物美容館之間
+    branch: [21.9, 23.7],          // 路口小路的寬度（gx 範圍），在劇情 5 大樓和阿澄家之間
     gateGy: 6.6,                   // 還沒開放時的施工圍欄位置
     area: { x0: 13, x1: 31, y0: 9.2, y1: 16.6 }, // 公園能走的範圍（最下面一排是河堤步道）
     river: [17, 19],               // 河的格子（gy 從 17 到 19）
@@ -88,7 +103,7 @@ window.CITY = {
   // ---- 路上的零錢：每天從這些位置抽幾個（同一天位置固定，隔天換）----
   coinSpots: [
     [2.2, 1.2], [4.6, 3.4], [7.4, 0.6], [8.8, 2.8], [11.5, 1.6], [13.2, 3.6], [16.4, 0.7], [17.8, 2.4],
-    [20.6, 3.2], [22.4, 1.0], [25.4, 2.6], [27.6, 0.8], [30.2, 3.4], [32.8, 1.4], [35.6, 2.8], [36.8, 0.9],
+    [20.6, 3.2], [22.4, 1.0], [30.1, 2.6], [32.3, 0.8], [34.9, 3.4], [37.5, 1.4], [40.3, 2.8], [41.5, 0.9],
   ],
   coinFound: '撿到 {n} 元',
   catCoin: '喵！（貓叼回來一枚硬幣）',

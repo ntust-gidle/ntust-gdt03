@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>推理板測試｜當家人不理解我</title>
+<style>
+  html, body { margin: 0; height: 100%; } body { display: flex; flex-direction: column; background: #2a211c; font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #f6efe2; }
+  .bar { min-height: 52px; padding-top: 6px !important; padding-bottom: 6px !important; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #3E2E26; box-sizing: border-box; flex-wrap: wrap; }
+  .bar b { margin-right: 6px; }
+  button { font-size: 15px; padding: 6px 12px; border-radius: 8px; border: 1px solid #b08a55; background: #fff3d6; color: #3a2e22; cursor: pointer; }
+  button.on { background: #FFD27A; border-color: #8a6a2e; font-weight: bold; }
+  label { font-size: 14px; display: flex; align-items: center; gap: 4px; margin-left: 8px; }
+  #status { margin-left: auto; font-size: 14px; color: #E9D6B4; }
+  .stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .view { width: 1280px; height: 720px; flex: none; transform-origin: center; }
+  iframe { width: 1280px; height: 720px; border: 0; display: block; background: #000; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>推理板測試</b>
+  <span id="stories"></span>
+  <label><input type="checkbox" id="mis" checked>手牌含誤導卡</label>
+  <button id="reopen">重新打開推理板</button>
+  <button id="reset">清空這個劇情重來</button>
+  <span id="status">載入中…</span>
+</div>
+<div class="stage"><div class="view" id="view"><iframe id="game" title="遊戲畫面"></iframe></div></div>
+
+<script>
+'use strict';
+// 直接進到某個劇情的推理板（略過房間謎題，線索直接給齊）。
+// 遊戲就算開 ?fresh=1 也會寫存檔，所以先備份你原本的存檔，關掉這頁時自動還原。
+const SAVE_KEY = 'djr_proto_v1', BAK_KEY = 'djr_board_test_bak';
+if (sessionStorage.getItem(BAK_KEY) === null) sessionStorage.setItem(BAK_KEY, JSON.stringify(localStorage.getItem(SAVE_KEY)));
+function restoreSave() {
+  const v = JSON.parse(sessionStorage.getItem(BAK_KEY));
+  if (v === null) localStorage.removeItem(SAVE_KEY); else localStorage.setItem(SAVE_KEY, v);
+}
+addEventListener('pagehide', restoreSave);
+
+const NAMES = { story1: '劇情 1', story2: '劇情 2', story3: '劇情 3', story4: '劇情 4', story5: '劇情 5' };
+const frame = document.getElementById('game'), statusEl = document.getElementById('status');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let w, cur = new URLSearchParams(location.search).get('story') || 'story1', busy = false, next = null;
+const G = src => w.eval(src);
+
+async function until(fn, ms = 15000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(50); }
+  throw new Error('等太久');
+}
+
+function fit() {
+  const st = document.querySelector('.stage'), s = Math.min(st.clientWidth / 1280, st.clientHeight / 720);
+  document.getElementById('view').style.transform = `scale(${s})`;
+}
+addEventListener('resize', fit); fit();
+
+async function loadGame() {
+  await new Promise(res => { frame.onload = res; frame.src = `../index.html?fresh=1&scene=play&t=${Date.now()}`; });
+  w = frame.contentWindow;
+  await until(() => w.game && G('state.mode') === 'town');
+}
+
+function openBoardNow() {
+  const mis = document.getElementById('mis').checked;
+  G(`ST.clueOrder.forEach(k => { if (k !== ST.misleadId) state.room.clues[k] = true; });
+     if (${mis}) state.room.clues[ST.misleadId] = true; else delete state.room.clues[ST.misleadId];
+     if (state.modalOpen) document.querySelectorAll('#modal > *').forEach(m => closeModal(m));
+     openBoard();`);
+}
+
+async function go(id) {
+  if (busy) { next = id; statusEl.textContent = `載入完就切到${NAMES[id]}…`; return; } busy = true; cur = id;
+  history.replaceState(null, '', `?story=${id}`);
+  document.querySelectorAll('#stories button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  statusEl.textContent = `${NAMES[id]}：載入中…`;
+  try {
+    await loadGame();
+    G(`setStory('${id}'); enterStory('${id}');`);
+    await until(() => G('!!state.dialog'));
+    const t0 = performance.now();
+    while (!(G('state.mode') === 'room' && !G('state.dialog') && !G('state.modalOpen'))) { // 自動跳過開場對話和情緒卡
+      if (performance.now() - t0 > 30000) throw new Error('卡在開場');
+      const d = w.document;
+      if (G('!!state.dialog')) G('advanceDialog()');
+      else if (d.querySelector('.emo')) { d.querySelector('.emo').click(); await sleep(50); d.querySelector('#emoOk').click(); }
+      await sleep(40);
+    }
+    openBoardNow();
+    statusEl.textContent = `${NAMES[id]}：推理板已打開`;
+  } catch (e) { statusEl.textContent = `${NAMES[id]}：打開失敗（${e.message}）`; }
+  busy = false;
+  if (next) { const n = next; next = null; go(n); }
+}
+
+const box = document.getElementById('stories');
+for (const id of Object.keys(NAMES)) {
+  const b = document.createElement('button'); b.textContent = NAMES[id]; b.dataset.id = id; b.onclick = () => go(id); box.append(b); box.append(' ');
+}
+document.getElementById('reopen').onclick = () => { if (!busy && w) { openBoardNow(); statusEl.textContent = `${NAMES[cur]}：推理板已打開（保留剛才放的卡）`; } };
+document.getElementById('reset').onclick = () => go(cur);
+document.getElementById('mis').onchange = () => go(cur);
+go(cur);
+</script>
+</body>
+</html>

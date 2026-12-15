@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>跳到劇情完成狀態｜當家人不理解我</title>
+<style>
+  html, body { margin: 0; height: 100%; } body { display: flex; flex-direction: column; background: #2a211c; font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #f6efe2; }
+  .bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: #3E2E26; box-sizing: border-box; flex-wrap: wrap; }
+  .bar b { margin-right: 4px; }
+  a.p, button { font-size: 15px; padding: 6px 12px; border-radius: 8px; border: 1px solid #b08a55; background: #fff3d6; color: #3a2e22; cursor: pointer; text-decoration: none; }
+  a.p.on { background: #FFD27A; border-color: #8a6a2e; font-weight: bold; }
+  label { font-size: 14px; display: flex; align-items: center; gap: 4px; }
+  .sep { width: 1px; height: 24px; background: #6b5546; margin: 0 4px; }
+  #status { margin-left: auto; font-size: 14px; color: #E9D6B4; }
+  .stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .view { width: 1280px; height: 720px; flex: none; transform-origin: center; }
+  iframe { width: 1280px; height: 720px; border: 0; display: block; background: #000; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>快速進度</b>
+  <a class="p" href="?done=">全新</a>
+  <a class="p" href="?done=1">完成 1</a>
+  <a class="p" href="?done=1,2">完成 1–2</a>
+  <a class="p" href="?done=1,2,3">完成 1–3</a>
+  <a class="p" href="?done=1,2,3,4">完成 1–4</a>
+  <a class="p" href="?done=1,2,3,4,5">全部完成（未看演出）</a>
+  <a class="p" href="?done=1,2,3,4,5&finale=1">全破後</a>
+</div>
+<div class="bar">
+  <b>自訂</b>
+  <label><input type="checkbox" class="s" value="1">劇情 1</label>
+  <label><input type="checkbox" class="s" value="2">劇情 2</label>
+  <label><input type="checkbox" class="s" value="3">劇情 3</label>
+  <label><input type="checkbox" class="s" value="4">劇情 4</label>
+  <label><input type="checkbox" class="s" value="5">劇情 5</label>
+  <span class="sep"></span>
+  <label><input type="checkbox" id="stars">三顆星（3 種結局、沒用提示、找到封印）</label>
+  <label><input type="checkbox" id="finale">已看全破演出</label>
+  <button id="go">套用</button>
+  <span id="status">載入中…</span>
+</div>
+<div class="stage"><div class="view" id="view"><iframe id="game" title="遊戲畫面"></iframe></div></div>
+
+<script>
+'use strict';
+// 直接跳到「某幾個劇情已完成」的存檔，進到小城。
+// 網址參數：done=1,2,3（完成哪幾個劇情）、stars=1（三顆星）、finale=1（已看全破演出）
+// 會先備份你原本的存檔，關掉這頁時自動還原。
+const SAVE_KEY = 'djr_proto_v1', BAK_KEY = 'djr_jump_test_bak';
+if (sessionStorage.getItem(BAK_KEY) === null) sessionStorage.setItem(BAK_KEY, JSON.stringify(localStorage.getItem(SAVE_KEY)));
+addEventListener('pagehide', () => {
+  const v = JSON.parse(sessionStorage.getItem(BAK_KEY));
+  if (v === null) localStorage.removeItem(SAVE_KEY); else localStorage.setItem(SAVE_KEY, v);
+});
+
+const q = new URLSearchParams(location.search);
+const done = (q.get('done') || '').split(',').map(s => s.trim()).filter(s => /^[1-5]$/.test(s));
+const stars = q.get('stars') === '1', finale = q.get('finale') === '1';
+document.querySelectorAll('.s').forEach(c => { c.checked = done.includes(c.value); });
+document.getElementById('stars').checked = stars; document.getElementById('finale').checked = finale;
+document.querySelectorAll('a.p').forEach(a => { if (new URL(a.href).search === location.search || (!location.search && a.search === '?done=')) a.classList.add('on'); });
+document.getElementById('go').onclick = () => {
+  const d = [...document.querySelectorAll('.s:checked')].map(c => c.value).join(',');
+  location.search = `?done=${d}${document.getElementById('stars').checked ? '&stars=1' : ''}${document.getElementById('finale').checked ? '&finale=1' : ''}`;
+};
+
+const frame = document.getElementById('game'), statusEl = document.getElementById('status');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms = 15000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(50); }
+  throw new Error('等太久');
+}
+function fit() {
+  const st = document.querySelector('.stage'), s = Math.min(st.clientWidth / 1280, st.clientHeight / 720);
+  document.getElementById('view').style.transform = `scale(${s})`;
+}
+addEventListener('resize', fit); fit();
+const load = src => new Promise(res => { frame.onload = res; frame.src = `${src}&t=${Date.now()}`; });
+
+(async () => {
+  try {
+    // 1. 先開全新存檔，用遊戲自己的資料做出「完成」的存檔（和真的看完結局寫進去的欄位一樣）
+    await load('../index.html?fresh=1&scene=play');
+    let w = frame.contentWindow;
+    await until(() => w.game && w.eval('state.mode') === 'town');
+    w.eval(`(() => {
+      const ids = ${JSON.stringify(done)}.map(n => 'story' + n), keys = ['crack', 'lamps', 'blank'];
+      ids.forEach((id, i) => {
+        const S = STORIES[id], end = keys[i % 3];
+        prog.lit[id] = true; prog.doneBy[id] = true;
+        prog.endingsBy[id] = ${stars} ? keys.slice() : [end];
+        (prog.lastEnd || (prog.lastEnd = {}))[id] = end;
+        prog.got.push(id + '_allow'); prog.money += S.allowanceAmount || 0;
+        if (${stars}) { prog.noHintBy[id] = true; if (!prog.hidden.includes(S.seal.id)) prog.hidden.push(S.seal.id); }
+      });
+      if (ids.length) prog.skills.push('mirror');
+      if (${finale} && ids.length === 5) prog.finaleSeen = true;
+      saveProg();
+    })()`);
+    // 2. 用這份存檔重新開遊戲，和玩家下次打開遊戲看到的一樣
+    await load('../index.html?scene=play');
+    w = frame.contentWindow;
+    await until(() => w.game && w.eval('state.mode') === 'town');
+    statusEl.textContent = done.length ? `已完成劇情 ${done.join('、')}${stars ? '・三顆星' : ''}${finale && done.length === 5 ? '・已看全破' : ''}` : '全新存檔';
+  } catch (e) { statusEl.textContent = '打開失敗（' + e.message + '）'; }
+})();
+</script>
+</body>
+</html>

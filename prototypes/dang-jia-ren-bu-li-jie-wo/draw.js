@@ -588,7 +588,7 @@ function drawTown(T, t) {
   for (let gy = -1; gy < 34; gy++) for (let gx = -24; gx < 66; gx++) {
     const a = iso(gx, gy), cxp = a[0], cyp = a[1];
     if (cxp < -ISO.hw * 2 || cxp > W + ISO.hw * 2 || cyp < -ISO.hh * 3 || cyp > H + ISO.hh) continue;
-    const street = gy >= -1 && gy < 6 && gx >= -2 && gx < 51, edge = gy === 6 || gy === 7;
+    const street = gy >= -1 && gy < 6 && gx >= -2 && gx < 56, edge = gy === 6 || gy === 7;
     if (gy < 6 && !street) continue;
     const kind = parkTile(gx, gy, PK);
     if (kind === 'water') { // 河：深淺兩色，白天變淺藍
@@ -630,7 +630,9 @@ function drawTown(T, t) {
     }
   }
   // 大樓與商店
+  if (typeof drawFinaleHome === 'function') drawFinaleHome(T); // 阿澄家（第 6 扇窗，全破演出時亮起）
   for (const b of T.buildings) drawBuilding(b, T.litAmt[b.id] || 0, b.story && !T.litAmt[b.id] ? 0.5 + 0.5 * Math.sin(t * 3.2) : 0);
+  if (typeof drawFinaleGlow === 'function') drawFinaleGlow();
   for (const s of T.shops) s.kind === 'temple' ? drawTemple(s, t) : drawShop(s, t);
   // 故事之窗旁的三顆星
   for (const b of T.buildings) if (b.story) {
@@ -657,6 +659,7 @@ function drawTown(T, t) {
     const L = typeof todayLuck === 'function' ? todayLuck() : null; // 貓咪運好：頭上冒愛心
     if (L && L.catHappy) { const k = (t * 0.6) % 1; ctx.globalAlpha = 1 - k; heart(x + 6, y - 46 - k * 22, 7, '#F07A8C'); ctx.globalAlpha = 1; }
   } });
+  if (typeof finaleItems === 'function') finaleItems(items, t);
   items.push({ d: T.p.gx + T.p.gy, f: () => { const [x, y] = iso(T.p.gx, T.p.gy); drawHero(x, y, 0.5, T.p.dir, T.p.moving ? T.p.walk : 0); } });
   // 河堤公園：路口的牌子、施工圍欄、橋頭的告示、路人、藏起來的小東西
   const open = parkOpen();

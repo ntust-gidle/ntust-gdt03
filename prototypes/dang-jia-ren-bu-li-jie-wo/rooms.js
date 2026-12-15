@@ -350,6 +350,7 @@ function openScale2() {
   const tray = [
     ...(R.letterSeen ? [{ kind: 'subsidy', v: S.subsidy, name: S.subsidyName }] : []),
     ...(R.leaseSeen ? [{ kind: 'deposit', v: S.deposit, name: S.depositName }] : []),
+    ...(S.bundle ? [{ kind: 'bundle', v: S.bundle.v, n: S.bundle.n, name: S.bundle.name, note: S.bundle.note }] : []),
     ...S.bills.map(v => ({ kind: 'bill', v, name: `${fmt(v)} 元` })),
   ];
   const m = openModal(`<h2>${S.title}</h2><p class="sub">${S.sub}</p>
@@ -359,7 +360,7 @@ function openScale2() {
       <g id="panL"></g><g id="panR"></g>
     </svg><div class="scdrop" id="scDrop" data-drop="1"></div></div>
     <div class="row" style="justify-content:space-between;align-items:center;margin-top:4px"><span id="scL" class="sub"></span><span id="scR" class="sub"></span></div>
-    <div class="sctray" id="scTray">${tray.map((t, i) => `<button class="scitem ${t.kind}" data-i="${i}">${t.kind === 'bill' ? '' : `<b>${t.name}</b>`}<span>${t.kind === 'bill' ? t.name : fmt(t.v) + ' 元'}</span></button>`).join('')}</div>
+    <div class="sctray" id="scTray">${tray.map((t, i) => `<button class="scitem ${t.kind}" data-i="${i}">${t.kind === 'bill' ? '' : `<b>${t.name}</b>`}<span>${t.kind === 'bill' ? t.name : t.kind === 'bundle' ? t.note : fmt(t.v) + ' 元'}</span></button>`).join('')}</div>
     <div class="sub" style="text-align:center">點一下或拖到右邊盤子放上去；點下面的項目可以拿掉一張。</div>
     <div class="sctray" id="scIn"></div>
     <div class="err" id="scMsg" style="text-align:center"></div>`, { style: 'width:780px' });
@@ -399,7 +400,8 @@ function openScale2() {
     if (done) return;
     if (t.kind === 'deposit') { SFX.wrong(); msg.textContent = S.depositWhy; return; }
     if (t.kind === 'subsidy') { if (right.some(r => r.kind === 'subsidy')) return; m.querySelector('.scitem.subsidy').disabled = true; }
-    right.push({ kind: t.kind, v: t.v }); SFX.coin ? SFX.coin() : SFX.click(); msg.textContent = ''; update();
+    if (t.kind === 'bundle') { for (let i = 0; i < t.n; i++) right.push({ kind: 'bill', v: t.v }); } // 一疊拆成 5 張千元鈔放上去，拿掉時一樣一張一張拿
+    else right.push({ kind: t.kind, v: t.v }); SFX.coin ? SFX.coin() : SFX.click(); msg.textContent = ''; update();
   };
   const check = () => {
     if (!right.some(r => r.kind === 'subsidy')) { msg.textContent = R.letterSeen ? S.noSubsidy : S.noLetter; return; }

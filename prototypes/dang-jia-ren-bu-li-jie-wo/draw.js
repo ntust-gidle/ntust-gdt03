@@ -590,7 +590,7 @@ function drawTown(T, t) {
     if (cxp < -ISO.hw * 2 || cxp > W + ISO.hw * 2 || cyp < -ISO.hh * 3 || cyp > H + ISO.hh) continue;
     const street = gy >= -1 && gy < 6 && gx >= -2 && gx < 56, edge = gy === 6 || gy === 7;
     if (gy < 6 && !street) continue;
-    const kind = parkTile(gx, gy, PK);
+    const kind = parkTile(gx, gy, PK) || (typeof kartTile === 'function' && kartTile(gx, gy)) || null; // 公園一帶，或往卡丁車場的小路
     if (kind === 'water') { // 河：深淺兩色，白天變淺藍
       poly([a, iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], dc((gx + gy) % 2 ? '#1B2C66' : '#213574'));
       continue;
@@ -602,6 +602,7 @@ function drawTown(T, t) {
   }
   poly([iso(-2, 6), iso(51, 6), iso(51, 6.1), iso(-2, 6.1)], dc('#5A6694')); // 街道和外側人行道之間的路緣
   drawRiver(PK, t);
+  if (typeof drawKartGround === 'function') drawKartGround(T, t); // 卡丁車場的柏油、賽道、胎痕
   // 人行道邊緣
   poly([iso(-2, 0), iso(51, 0), iso(51, 0.12), iso(-2, 0.12)], dc('#5A6694'));
   // 商店街的櫥窗光灑在人行道上
@@ -654,13 +655,13 @@ function drawTown(T, t) {
   T.coins.forEach((c, i) => { if (!c.got) items.push({ d: c.gx + c.gy, f: () => drawCoin(c.gx, c.gy, t, i, c) }); });
   for (const s of T.shops) if (s.kind === 'temple') items.push({ d: s.gx + 0.2 - 0.45, f: () => drawTownRack(s.gx + 0.2, -0.45, t) });
   for (const s of T.shops) if (s.id === 'flower') [[0.4, -0.3], [1.0, -0.25], [2.6, -0.3]].forEach(([a, b]) => items.push({ d: s.gx + a + b, f: () => drawBucket(s.gx + a, b) }));
-  items.push({ d: T.cat.gx + T.cat.gy, f: () => {
+  if (!T.kart) items.push({ d: T.cat.gx + T.cat.gy, f: () => { // 開卡丁車時，貓坐在後座（kart.js 畫）
     const [x, y] = iso(T.cat.gx, T.cat.gy); drawCat(x, y, 0.62, T.cat.dir, t, !T.cat.moving, T.cat.walk);
     const L = typeof todayLuck === 'function' ? todayLuck() : null; // 貓咪運好：頭上冒愛心
     if (L && L.catHappy) { const k = (t * 0.6) % 1; ctx.globalAlpha = 1 - k; heart(x + 6, y - 46 - k * 22, 7, '#F07A8C'); ctx.globalAlpha = 1; }
   } });
   if (typeof finaleItems === 'function') finaleItems(items, t);
-  items.push({ d: T.p.gx + T.p.gy, f: () => { const [x, y] = iso(T.p.gx, T.p.gy); drawHero(x, y, 0.5, T.p.dir, T.p.moving ? T.p.walk : 0); } });
+  if (!T.kart) items.push({ d: T.p.gx + T.p.gy, f: () => { const [x, y] = iso(T.p.gx, T.p.gy); drawHero(x, y, 0.5, T.p.dir, T.p.moving ? T.p.walk : 0); } });
   // 河堤公園：路口的牌子、施工圍欄、橋頭的告示、路人、藏起來的小東西
   const open = parkOpen();
   items.push({ d: PK.sign.gx + PK.sign.gy, f: () => drawSignpost(PK.sign.gx, PK.sign.gy, PK.signText) });
@@ -670,7 +671,9 @@ function drawTown(T, t) {
     T.npcs.forEach(n => { const [gx, gy] = npcPos(n); items.push({ d: gx + gy, f: () => { const [x, y] = iso(gx, gy); drawFolk(x, y, n.look, t, n.dir, n.moving ? n.walk : 0); } }); });
     PK.items.forEach(it => { if (prog.parkItems.includes(it.id)) return; const d = Math.hypot(T.p.gx - it.gx, T.p.gy - it.gy); if (d < tune.park_item_reveal) items.push({ d: it.gx + it.gy, f: () => drawParkItem(it, t, 1 - d / tune.park_item_reveal) }); });
   }
+  if (typeof kartItems === 'function') kartItems(items, t); // 卡丁車場：輪胎牆、三角錐、出租亭、車子
   items.sort((a, b) => a.d - b.d).forEach(i => i.f());
+  if (typeof drawKartFx === 'function') drawKartFx(); // 甩尾的火花、煙
   drawStreetBanner(CITY.streetStart + 0.2);
   // 日光：天亮後整個小城蓋一層亮光（screen 讓夜晚的深藍變淺），日出時偏暖
   if (S.light[3] > 0) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgba(${S.light.slice(0, 3).join(',')},${S.light[3]})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
@@ -685,6 +688,7 @@ function drawTown(T, t) {
   }
   // 路人旁的提示
   if (T.nearNpc && !T.nearDoor && !state.dialog) { const [gx, gy] = npcPos(T.nearNpc), [x, y] = iso(gx, gy, 92); bubbleTag(x, y, `${T.nearNpc.name}・${PK.talkHint}`); }
+  if (typeof drawKartPrompt === 'function') drawKartPrompt(T); // 出租亭前的提示
   // 門前提示
   if (T.nearDoor) {
     const b = T.nearDoor, [x, y] = iso(b.gx + b.w / 2, b.gy0 + b.d, 120);

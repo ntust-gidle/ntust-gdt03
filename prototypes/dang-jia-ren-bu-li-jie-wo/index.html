@@ -373,6 +373,23 @@
   .fstar { flex: none; color: #FAD27A; letter-spacing: 1px; font-size: calc(14px * var(--fs)); }
   .fstar i { font-style: normal; color: rgba(255,243,226,.25); }
   .scat { color: var(--ink2); font-size: calc(16px * var(--fs)); }
+  /* 卡丁車場（kart.js）：開車時畫面下方的面板、出租亭選車的按鈕 */
+  #kartHud { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #kartHud .kh-row { display: flex; gap: 12px; align-items: center; background: rgba(27,37,71,.9); border: 2px solid #4C5E98; border-radius: 16px; padding: 8px 14px; }
+  #kartHud .kh-time { color: #FFE7AE; font-size: calc(17px * var(--fs)); min-width: 112px; }
+  #kartHud .kh-time b { font-size: calc(28px * var(--fs)); margin: 0 5px; color: #FFFBF2; }
+  #kartHud .kh-time.low b { color: #FF9C8A; animation: khBlink .5s infinite alternate; }
+  @keyframes khBlink { to { opacity: .45; } }
+  #kartHud .kh-lab { color: #FFE7AE; font-size: calc(15px * var(--fs)); }
+  #kartHud .kh-meter { width: 150px; height: 14px; border-radius: 7px; background: rgba(255,255,255,.16); overflow: hidden; }
+  #kartHud .kh-meter i { display: block; height: 100%; width: 0; background: #A8AFC8; border-radius: 7px; }
+  #kartHud .kh-meter i.l1 { background: #82CDFF; } #kartHud .kh-meter i.l2 { background: #FFAA46; } #kartHud .kh-meter i.boost { background: #FFD27A; }
+  #kartHud .kh-btn { background: var(--warm); color: var(--ink); border: 0; border-radius: 14px; padding: 10px 20px; font-size: calc(18px * var(--fs)); touch-action: none; }
+  #kartHud .kh-btn.on { background: #FFAA46; box-shadow: 0 0 0 4px rgba(255,170,70,.35); }
+  #kartHud .kh-btn.ghost { background: #fff; border: 2px solid var(--line); }
+  #kartHud .kh-help { color: #FFFBF2; font-size: calc(15px * var(--fs)); text-shadow: 0 1px 3px #000; }
+  @media (prefers-reduced-motion: reduce) { #kartHud .kh-time.low b { animation: none; } }
+  .kpick i { display: inline-block; width: 16px; height: 16px; border-radius: 50%; margin-right: 6px; vertical-align: -2px; border: 2px solid rgba(0,0,0,.2); }
 </style>
 </head>
 <body>
@@ -384,6 +401,7 @@
   </div>
   <div id="skills" class="hide"></div>
   <div id="inv" class="hide"></div>
+  <div id="kartHud" class="hide"></div>
   <div id="catbox" class="hide"><div id="catsay" class="hide"></div><button id="cat" aria-label="陪伴貓：提示"></button></div>
   <div id="conf" class="hide"></div>
   <div id="cnext" class="hide">點畫面或按空白鍵繼續 ▾</div>
@@ -516,6 +534,7 @@ const scenes = {
       drawHeartDoor(1100, 330, 3, 5, t);
       for (let k = 0; k < 5; k++) { ctx.save(); ctx.translate(120 + k * 120, 250); ctx.fillStyle = '#fff'; ctx.fillRect(-52, -60, 104, 120); drawTimelinePhoto(0, -4, 1, k); ctx.restore(); }
       text('照片牆的五張照片', 360, 340, 18, '#FFFBF2');
+      if (typeof drawKartFigure === 'function') { drawKartFigure(860, 300, t); text('卡丁車（阿澄＋貓）', 860, 360, 18, '#FFFBF2'); }
     },
   },
   title: {
@@ -552,6 +571,7 @@ const scenes = {
 <script src="game.js"></script>
 <script src="temple.js"></script>
 <script src="arcade.js"></script>
+<script src="kart.js"></script>
 <script src="rooms.js"></script>
 <script>
 'use strict';

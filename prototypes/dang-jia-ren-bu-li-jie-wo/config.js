@@ -29,6 +29,31 @@ window.CONFIG = {
   lamp_off_from: { value: 3.3, min: 0, max: 5, step: 0.1 },      // sky stage where street lamps start to fade
   lamp_off_to: { value: 4.2, min: 0, max: 5, step: 0.1 },        // sky stage where street lamps are fully off
 
+  // ---- 卡丁車場（主街左段、劇情 2 和劇情 3 中間的路口往河邊走；kart.js）----
+  kart_price: { value: 20, min: 0, max: 200, step: 5 },           // 租一次車的錢（元）；錢不會擋住劇情
+  kart_ride_time: { value: 90, min: 20, max: 300, step: 5 },      // 租一次可以開幾秒
+  kart_unlock_lit: { value: 0, min: 0, max: 5, step: 1 },         // 破了幾個劇情後開放（0 = 一開始就開放）
+  kart_max_speed: { value: 8.5, min: 3, max: 16, step: 0.1 },     // 最高速度（格／秒；走路是 town_walk_speed）
+  kart_accel: { value: 7, min: 1, max: 20, step: 0.1 },           // 踩油門時每秒加快多少（格／秒²）
+  kart_brake: { value: 16, min: 2, max: 40, step: 0.5 },          // 踩煞車時每秒慢下來多少
+  kart_reverse_speed: { value: 3, min: 0.5, max: 8, step: 0.1 },  // 倒車最快多快（格／秒）
+  kart_coast: { value: 2.2, min: 0, max: 10, step: 0.1 },         // 放開油門時每秒慢下來多少
+  kart_turn: { value: 2.7, min: 0.5, max: 6, step: 0.05 },        // 一般轉彎的快慢（弧度／秒）：全速時過不了賽道的彎，要減速或甩尾
+  kart_steer_full: { value: 2.5, min: 0.5, max: 8, step: 0.1 },   // 車速到這裡（格／秒）方向盤才完全轉得動；停著不能原地轉
+  kart_grip: { value: 16, min: 4, max: 30, step: 0.5 },           // 抓地力：側滑的速度每秒被吃掉多少（越大越不滑；16 時一般轉彎約側滑 7°）
+  kart_slide_keep: { value: 0.5, min: 0, max: 1, step: 0.05 },    // 被吃掉的側滑有幾成轉回往前的速度（過彎比較不掉速）
+  kart_grass_speed: { value: 0.55, min: 0.2, max: 1, step: 0.05 }, // 開上賽道中間的草地：最高速度變成幾倍
+  kart_bounce: { value: 0.45, min: 0, max: 1, step: 0.05 },       // 撞到輪胎牆時彈回來的力道（0 = 貼住、1 = 原速彈回）
+  kart_drift_min_speed: { value: 4, min: 1, max: 10, step: 0.1 }, // 甩尾：車速超過這裡才甩得起來（格／秒）
+  kart_drift_turn: { value: 3.6, min: 1, max: 8, step: 0.05 },    // 甩尾時轉彎的快慢（弧度／秒）
+  kart_drift_grip: { value: 7, min: 4.5, max: 14, step: 0.1 },    // 甩尾時的抓地力（越小車尾越滑；要比甩尾的轉彎快慢 × 1.15 大，不然車子會打轉。7 時側滑約 27°）
+  kart_drift_lv1: { value: 0.7, min: 0.2, max: 3, step: 0.05 },   // 甩尾幾秒集滿第 1 段（藍色火花）
+  kart_drift_lv2: { value: 1.6, min: 0.4, max: 5, step: 0.05 },   // 甩尾幾秒集滿第 2 段（橘色火花）
+  kart_boost1: { value: 3, min: 0, max: 10, step: 0.1 },          // 第 1 段放開：最高速度多加多少（格／秒）
+  kart_boost2: { value: 5, min: 0, max: 14, step: 0.1 },          // 第 2 段放開：最高速度多加多少
+  kart_boost_time: { value: 0.9, min: 0.2, max: 3, step: 0.05 },  // 加速維持幾秒
+  kart_engine_volume: { value: 0.6, min: 0, max: 1, step: 0.05 }, // 引擎聲大小（另外跟著設定裡的音效音量）
+
   // ---- 房間 ----
   room_walk_speed: { value: 520, min: 100, max: 1200, step: 10 }, // px per second
   text_speed: { value: 38, min: 5, max: 200, step: 1 },           // characters per second in the dialogue box

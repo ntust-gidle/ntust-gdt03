@@ -221,14 +221,16 @@ function makeTown() {
     ],
     props: [
       { kind: 'lamp', gx: 3.2, gy: 4.6 }, { kind: 'lamp', gx: 8.2, gy: 4.6 }, { kind: 'lamp', gx: 13.2, gy: 4.6 }, { kind: 'lamp', gx: 18.2, gy: 4.6 },
-      { kind: 'tree', gx: 5.6, gy: 5.3 }, { kind: 'tree', gx: 10.8, gy: 5.4 }, { kind: 'tree', gx: 15.8, gy: 5.3 }, { kind: 'tree', gx: 21, gy: 5.3 }, { kind: 'tree', gx: 0.6, gy: 5.2 },
+      { kind: 'tree', gx: 5.6, gy: 5.3 }, { kind: 'tree', gx: 11.7, gy: 5.4 }, // 11.7：讓出往卡丁車場的路口 { kind: 'tree', gx: 15.8, gy: 5.3 }, { kind: 'tree', gx: 21, gy: 5.3 }, { kind: 'tree', gx: 0.6, gy: 5.2 },
       { kind: 'bench', gx: 6.2, gy: 4.2 }, { kind: 'bench', gx: 16.4, gy: 4.2 },
-    ].concat(CITYD.park.props),
+    ].concat(CITYD.park.props, CITYD.kart.props),
     shops: CITYD.shops.map((s, i) => Object.assign({ shop: true, gy0: -4, w: 3.4, d: 3, h: [160, 150, 170][i % 3], colL: i % 2 ? '#34457A' : '#3A4A80', colR: i % 2 ? '#43558F' : '#4A5C96' }, s)),
     coins: todayCoins(),
     p: { gx: 4, gy: 2.4, dir: 1, moving: false, walk: 0 },
     cat: { gx: 3.2, gy: 2.8, dir: 1, moving: false, walk: 0 },
     target: null, path: [], pendingDoor: null, pendingNpc: null, nearDoor: null, nearNpc: null, gateCd: 0,
+    // 卡丁車場（kart.js）：kart 開車中的車、kartParked 下車後停在場上的車、三角錐、火花與煙、胎痕
+    kart: null, kartParked: null, kartCones: typeof kartConeSet === 'function' ? kartConeSet() : [], kartFx: [], kartSkid: [], nearBooth: false, pendingBooth: false,
     npcs: CITYD.park.npcs.map(n => Object.assign({ clock: 0, x: n.gx, y: n.gy, moving: false, walk: 0 }, n)),
     litAmt: {}, spread: {}, day: null, stars: {}, stepCount: 0,
   };
@@ -316,7 +318,8 @@ function gameDraw() {
 function townCamera() {
   if (state.finale) { camX = state.finale.cam[0]; camY = state.finale.cam[1]; return; } // 全破演出：鏡頭照 finPan() 的路線走
   const p = state.town.p, sx = (p.gx - p.gy) * ISO.hw, sy = (p.gx + p.gy) * ISO.hh;
-  const tx = Math.min(Math.max(sx - W / 2, -300), CITYD.streetEnd * ISO.hw + 196 - W);
+  const minX = typeof kartCamMin === 'function' ? kartCamMin(p, -300) : -300; // 卡丁車場在主街左下方，鏡頭要能再往左
+  const tx = Math.min(Math.max(sx - W / 2, minX), CITYD.streetEnd * ISO.hw + 196 - W);
   let ty = Math.min(Math.max(sy - 430, -360), Math.max(-60, sy - 520)); // 商店街往右下延伸，鏡頭跟著往下
   const k = Math.min(1, Math.max(0, (p.gy - 4.2) / 5)); if (k > 0) ty += (sy - tune.park_cam_y - ty) * k; // 走進路口往公園：鏡頭慢慢改成看玩家下方（河、橋）
   camX += (tx - camX) * 0.12; camY += (ty - camY) * 0.12;
@@ -336,15 +339,16 @@ function pickCoins() {
     if (c.lucky) SFX.chime();
   }
 }
-// ---- 能走的範圍：主街、路口小路、河堤公園（之後的新區照這個方式加一塊） ----
+// ---- 能走的範圍：主街、路口小路、河堤公園、卡丁車場（之後的新區照這個方式加一塊：up 寫往主街方向的上一塊，door 寫兩塊的交界點） ----
 /** 河堤公園開放了沒（破了 park_unlock_lit 關以上） */
 function parkOpen() { return Object.keys(prog.lit).length >= tune.park_unlock_lit; }
-/** 目前能走的區塊（長方形，依路線順序：主街 → 小路 → 公園） */
+/** 目前能走的區塊（長方形）：主街 → 公園的小路 → 公園；主街 → 卡丁車場的小路 → 卡丁車場 */
 function townAreas() {
-  const P = CITYD.park, open = parkOpen();
+  const P = CITYD.park, open = parkOpen(), pm = (P.branch[0] + P.branch[1]) / 2;
   const out = [{ id: 'street', x0: -1.2, x1: CITYD.streetEnd, y0: -0.75, y1: 4.2 },
-    { id: 'branch', x0: P.branch[0], x1: P.branch[1], y0: 4.0, y1: open ? P.area.y0 + 0.4 : P.gateGy - 0.4 }];
-  if (open) out.push(Object.assign({ id: 'park' }, P.area));
+    { id: 'branch', up: 'street', door: [pm, 4.1], x0: P.branch[0], x1: P.branch[1], y0: 4.0, y1: open ? P.area.y0 + 0.4 : P.gateGy - 0.4 }];
+  if (open) out.push(Object.assign({ id: 'park', up: 'branch', door: [pm, P.area.y0 + 0.2] }, P.area));
+  if (typeof kartAreas === 'function') kartAreas(out);
   return out;
 }
 function inArea(a, x, y) { return x >= a.x0 - 1e-6 && x <= a.x1 + 1e-6 && y >= a.y0 - 1e-6 && y <= a.y1 + 1e-6; }
@@ -358,13 +362,15 @@ function clampWalk(x, y) {
   return best;
 }
 function areaIndex(x, y) { const A = townAreas(); for (let i = 0; i < A.length; i++) if (inArea(A[i], x, y)) return i; return 0; }
-/** 走到 (x, y)：跨區時先經過路口，不會直直穿過草地 */
+/** 走到 (x, y)：跨區時先經過路口，不會直直穿過草地（往上走回兩塊共同的區塊，再往下走進目的地那塊） */
 function walkTo(x, y) {
-  const T = state.town, [tx, ty] = clampWalk(x, y), P = CITYD.park, mid = (P.branch[0] + P.branch[1]) / 2;
-  const portal = k => k === 0 ? [mid, 4.1] : [mid, P.area.y0 + 0.2]; // 主街↔小路、小路↔公園
-  let i = areaIndex(T.p.gx, T.p.gy); const j = areaIndex(tx, ty), path = [];
-  while (i < j) { path.push(portal(i)); i++; }
-  while (i > j) { i--; path.push(portal(i)); }
+  const T = state.town, [tx, ty] = clampWalk(x, y), A = townAreas();
+  const chain = a => { const c = []; for (let k = a; k; k = k.up && A.find(b => b.id === k.up)) c.push(k); return c; }; // 這一塊 → 上一塊 → … → 主街
+  const from = chain(A[areaIndex(T.p.gx, T.p.gy)]), to = chain(A[areaIndex(tx, ty)]), path = [];
+  let i = from.length - 1, j = to.length - 1;
+  while (i >= 0 && j >= 0 && from[i] === to[j]) { i--; j--; }
+  for (let k = 0; k <= i; k++) path.push(from[k].door);
+  for (let k = j; k >= 0; k--) path.push(to[k].door);
   path.push([tx, ty]);
   T.target = path.shift(); T.path = path;
 }
@@ -413,13 +419,14 @@ function updateTown(dt) {
   if (parkOpen() && !prog.parkSeen && !state.modalOpen && !state.dialog && !state.busy && T.buildings.every(b => T.spread[b.id] == null || T.spread[b.id] >= 1)) {
     prog.parkSeen = true; saveProg(); catSay(CITYD.park.opened, 7);
   }
+  if (T.kart && typeof updateKart === 'function') { updateKart(dt); return; } // 開卡丁車：kart.js 接手（視窗、對話打開時它自己會停）
   if (state.modalOpen || state.dialog || state.busy) { p.moving = false; T.cat.moving = false; return; }
   // 方向鍵：照螢幕方向走
   let sx = 0, sy = 0;
   if (down.has('ArrowRight') || down.has('KeyD')) sx += 1; if (down.has('ArrowLeft') || down.has('KeyA')) sx -= 1;
   if (down.has('ArrowDown') || down.has('KeyS')) sy += 1; if (down.has('ArrowUp') || down.has('KeyW')) sy -= 1;
   let vx = 0, vy = 0;
-  if (sx || sy) { T.target = null; T.path = []; T.pendingDoor = null; T.pendingNpc = null; vx = (sx / ISO.hw + sy / ISO.hh * 0.5) / 2 * ISO.hw; vy = (sy / ISO.hh * 0.5 - sx / ISO.hw) / 2 * ISO.hw; }
+  if (sx || sy) { T.target = null; T.path = []; T.pendingDoor = null; T.pendingNpc = null; T.pendingBooth = false; vx = (sx / ISO.hw + sy / ISO.hh * 0.5) / 2 * ISO.hw; vy = (sy / ISO.hh * 0.5 - sx / ISO.hw) / 2 * ISO.hw; }
   else if (T.target) { vx = T.target[0] - p.gx; vy = T.target[1] - p.gy; }
   const len = Math.hypot(vx, vy);
   if (len > 0.05) {
@@ -435,15 +442,17 @@ function updateTown(dt) {
         T.target = null;
         if (T.pendingDoor) { const b = T.pendingDoor; T.pendingDoor = null; tryDoor(b); }
         if (T.pendingNpc) { const n = T.pendingNpc; T.pendingNpc = null; talkNpc(n); }
+        if (T.pendingBooth) { T.pendingBooth = false; openKartBooth(); }
       }
     }
   }
   [p.gx, p.gy] = clampWalk(p.gx, p.gy);
   pickCoins(); pickParkItems();
   // 撞到施工圍欄或封住的橋：告示牌說明（同一處不會一直跳）
-  const P = CITYD.park, A = townAreas(), br = A[1];
+  const P = CITYD.park, A = townAreas(), br = A.find(a => a.id === 'branch'), pk = A.find(a => a.id === 'park');
   if (inArea(br, p.gx, p.gy) && p.gy >= br.y1 - 0.05 && !parkOpen()) { if (T.gateCd <= 0) { toast(P.gateLocked, 3.4); SFX.wrong(); } T.gateCd = 3; }
-  else if (A[2] && p.gy >= A[2].y1 - 0.05 && p.gx > P.bridge.gx - 0.3 && p.gx < P.bridge.gx + P.bridge.w + 0.3) { if (T.gateCd <= 0) { toast(P.bridgeClosed, 3.4); SFX.wrong(); } T.gateCd = 3; }
+  else if (pk && p.gy >= pk.y1 - 0.05 && p.gx > P.bridge.gx - 0.3 && p.gx < P.bridge.gx + P.bridge.w + 0.3) { if (T.gateCd <= 0) { toast(P.bridgeClosed, 3.4); SFX.wrong(); } T.gateCd = 3; }
+  else if (typeof kartGate === 'function') kartGate(p);
   // 貓跟在後面
   const c = T.cat, dx = p.gx - c.gx, dy = p.gy - c.gy, d = Math.hypot(dx, dy);
   if (d > tune.cat_follow_gap) { const sp = tune.town_walk_speed * 0.95 * dt; c.gx += dx / d * Math.min(sp, d - tune.cat_follow_gap); c.gy += dy / d * Math.min(sp, d - tune.cat_follow_gap); c.moving = true; c.walk += dt * 12; c.dir = (dx - dy) > 0 ? 1 : -1; }
@@ -453,11 +462,16 @@ function updateTown(dt) {
   for (const b of townDoors()) { const [dgx, dgy] = doorPoint(b); if (Math.hypot(p.gx - dgx, p.gy - dgy) < tune.door_reach) T.nearDoor = b; }
   T.nearNpc = null;
   if (!T.nearDoor) for (const n of T.npcs) { const [x, y] = npcPos(n); if (Math.hypot(p.gx - x, p.gy - y) < tune.npc_reach) T.nearNpc = n; }
+  T.nearBooth = !T.nearDoor && !T.nearNpc && typeof kartNearBooth === 'function' && kartNearBooth(p); // 卡丁車出租亭
   if (T.nearDoor && (pressed('Enter') || pressed('Space'))) tryDoor(T.nearDoor);
   else if (T.nearNpc && (pressed('Enter') || pressed('Space'))) talkNpc(T.nearNpc);
+  else if (T.nearBooth && (pressed('Enter') || pressed('Space'))) openKartBooth();
 }
 function townClick(x, y) {
   const T = state.town;
+  T.pendingBooth = false;
+  if (T.kart) return; // 開車時按住畫面＝朝那邊開（kart.js 自己接手指）
+  if (typeof kartClick === 'function' && kartClick(x, y)) return; // 點到出租亭或停著的車
   // 點到門附近：走過去再進門
   for (const b of townDoors()) {
     const [dgx, dgy] = doorPoint(b), [dx, dy] = iso(dgx, dgy + 0.5);
@@ -2007,20 +2021,23 @@ let lastUIKey = '';
 function syncUI() {
   const play = scene === 'play' || scene === 'pause';
   const m = state.mode;
-  const inPark = m === 'town' && state.town.p.gy > CITYD.park.gateGy + 0.5, onStreet = m === 'town' && !inPark && state.town.p.gx > CITYD.streetStart;
-  const key = [play, m, state.dialog ? 1 : 0, Object.keys(prog.lit).length, onStreet ? 1 : inPark ? 2 : 0, SID, prog.parkItems.length].join('|');
+  const inKart = m === 'town' && typeof kartWhere === 'function' && kartWhere(state.town.p), driving = m === 'town' && !!state.town.kart;
+  const inPark = m === 'town' && !inKart && state.town.p.gy > CITYD.park.gateGy + 0.5, onStreet = m === 'town' && !inPark && !inKart && state.town.p.gx > CITYD.streetStart;
+  const key = [play, m, state.dialog ? 1 : 0, Object.keys(prog.lit).length, onStreet ? 1 : inPark ? 2 : inKart ? 3 : 0, SID, prog.parkItems.length, driving ? 1 : 0].join('|');
   if (key !== lastUIKey) {
     lastUIKey = key;
     $('#hud').classList.toggle('hide', !play);
-    $('#skills').classList.toggle('hide', !play || !(m === 'town' || m === 'room'));
+    $('#skills').classList.toggle('hide', !play || !(m === 'town' || m === 'room') || driving); // 開車時下方換成卡丁車的面板
+    if (typeof kartHudSync === 'function') kartHudSync(play && driving);
     $('#inv').classList.toggle('hide', !play || m !== 'room');
     $('#catbox').classList.toggle('hide', !play || !(m === 'town' || m === 'room'));
     if (!play) { $('#dialog').classList.add('hide'); $('#conf').classList.add('hide'); }
     const lit = Object.keys(prog.lit).length;
-    $('#where').innerHTML = m === 'town' ? (inPark ? `${CITYD.park.name} <span class="tag">${CITYD.park.whereTag.replace('{n}', prog.parkItems.length).replace('{max}', CITYD.park.items.length)}</span>` : onStreet ? `商店街 <span class="tag">美容館・電玩店營業中</span>` : `城市大廳 <span class="tag">亮著的窗 ${lit}/5</span>`) : `劇情 ${ST.no}　${ST.title}${m === 'confront' || m === 'final' ? ' <span class="tag">再談一次</span>' : ''}`;
+    $('#where').innerHTML = m === 'town' ? (inKart ? kartWhereHTML(driving) : inPark ? `${CITYD.park.name} <span class="tag">${CITYD.park.whereTag.replace('{n}', prog.parkItems.length).replace('{max}', CITYD.park.items.length)}</span>` : onStreet ? `商店街 <span class="tag">美容館・電玩店營業中</span>` : `城市大廳 <span class="tag">亮著的窗 ${lit}/5</span>`) : `劇情 ${ST.no}　${ST.title}${m === 'confront' || m === 'final' ? ' <span class="tag">再談一次</span>' : ''}`;
     if (play) buildTools();
   }
   if (state.dialog) renderDialog(false);
+  if (typeof kartFrame === 'function') kartFrame(); // 開車面板的秒數與集氣、暫停時讓引擎安靜
 }
 
 // ---------------------------------------------------------------------------------------------

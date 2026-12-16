@@ -12,6 +12,7 @@ window.CONFIG = {
 
   // ---- 小城 ----
   town_walk_speed: { value: 4.2, min: 1, max: 10, step: 0.1 },   // tiles per second
+  walk_fast_mult: { value: 1.8, min: 1, max: 3, step: 0.1 },     // 按住 Shift 快走：走路速度變成幾倍（小城和劇情房間都是；貓也跟著跑）
   cat_follow_gap: { value: 0.9, min: 0.3, max: 3, step: 0.1 },   // tiles the cat keeps behind
   door_reach: { value: 1.3, min: 0.5, max: 3, step: 0.1 },       // tiles from a door to show its prompt
   window_glow_time: { value: 3.2, min: 0.5, max: 8, step: 0.1 }, // seconds the window light spreads down the street

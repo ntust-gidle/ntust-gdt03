@@ -221,7 +221,7 @@ function makeTown() {
     ],
     props: [
       { kind: 'lamp', gx: 3.2, gy: 4.6 }, { kind: 'lamp', gx: 8.2, gy: 4.6 }, { kind: 'lamp', gx: 13.2, gy: 4.6 }, { kind: 'lamp', gx: 18.2, gy: 4.6 },
-      { kind: 'tree', gx: 5.6, gy: 5.3 }, { kind: 'tree', gx: 11.7, gy: 5.4 }, // 11.7：讓出往卡丁車場的路口 { kind: 'tree', gx: 15.8, gy: 5.3 }, { kind: 'tree', gx: 21, gy: 5.3 }, { kind: 'tree', gx: 0.6, gy: 5.2 },
+      { kind: 'tree', gx: 5.6, gy: 5.3 }, { kind: 'tree', gx: 11.7, gy: 5.4 }, { kind: 'tree', gx: 15.8, gy: 5.3 }, { kind: 'tree', gx: 21, gy: 5.3 }, { kind: 'tree', gx: 0.6, gy: 5.2 }, // 11.7：讓出往卡丁車場的路口
       { kind: 'bench', gx: 6.2, gy: 4.2 }, { kind: 'bench', gx: 16.4, gy: 4.2 },
     ].concat(CITYD.park.props, CITYD.kart.props),
     shops: CITYD.shops.map((s, i) => Object.assign({ shop: true, gy0: -4, w: 3.4, d: 3, h: [160, 150, 170][i % 3], colL: i % 2 ? '#34457A' : '#3A4A80', colR: i % 2 ? '#43558F' : '#4A5C96' }, s)),
@@ -276,7 +276,7 @@ function enterPlay() {
   applySettings();
   state.mode = 'town';
   refreshTown();
-  catSoft(Object.keys(prog.lit).length ? '喵，歡迎回來。' + townHint() : '喵。那扇在閃的窗，好像在等你。<small>點地面就能走過去，也可以用方向鍵。</small>');
+  catSoft(Object.keys(prog.lit).length ? '喵，歡迎回來。' + townHint() : '喵。那扇在閃的窗，好像在等你。<small>點地面就能走過去，也可以用方向鍵（按住 Shift 走快一點）。</small>');
   setMusic('town');
   buildTools(); buildSkills();
 }
@@ -343,6 +343,10 @@ function pickCoins() {
 /** 河堤公園開放了沒（破了 park_unlock_lit 關以上） */
 function parkOpen() { return Object.keys(prog.lit).length >= tune.park_unlock_lit; }
 /** 目前能走的區塊（長方形）：主街 → 公園的小路 → 公園；主街 → 卡丁車場的小路 → 卡丁車場 */
+/** 按住 Shift 快走：回傳走路速度的倍數（沒按就是 1） */
+function walkFast() { return down.has('ShiftLeft') || down.has('ShiftRight') ? tune.walk_fast_mult : 1; }
+/** 快走時腳步跟著變快，但不和速度一樣倍數（步伐也變大），看起來才像小跑步 */
+function gaitOf(fast) { return 1 + (fast - 1) * 0.6; }
 function townAreas() {
   const P = CITYD.park, open = parkOpen(), pm = (P.branch[0] + P.branch[1]) / 2;
   const out = [{ id: 'street', x0: -1.2, x1: CITYD.streetEnd, y0: -0.75, y1: 4.2 },
@@ -428,12 +432,12 @@ function updateTown(dt) {
   let vx = 0, vy = 0;
   if (sx || sy) { T.target = null; T.path = []; T.pendingDoor = null; T.pendingNpc = null; T.pendingBooth = false; vx = (sx / ISO.hw + sy / ISO.hh * 0.5) / 2 * ISO.hw; vy = (sy / ISO.hh * 0.5 - sx / ISO.hw) / 2 * ISO.hw; }
   else if (T.target) { vx = T.target[0] - p.gx; vy = T.target[1] - p.gy; }
-  const len = Math.hypot(vx, vy);
+  const len = Math.hypot(vx, vy), fast = walkFast(), gait = gaitOf(fast);
   if (len > 0.05) {
-    const sp = tune.town_walk_speed * dt, k = Math.min(sp, T.target && !(sx || sy) ? len : sp) / len;
-    p.gx += vx * k; p.gy += vy * k; p.moving = true; p.walk += dt * 11;
+    const sp = tune.town_walk_speed * fast * dt, k = Math.min(sp, T.target && !(sx || sy) ? len : sp) / len;
+    p.gx += vx * k; p.gy += vy * k; p.moving = true; p.walk += dt * 11 * gait;
     const screenDx = (vx - vy); if (Math.abs(screenDx) > 0.01) p.dir = screenDx > 0 ? 1 : -1;
-    T.stepCount++; if (T.stepCount % 16 === 0) SFX.step(T.stepCount / 16);
+    const before = T.stepCount; T.stepCount += gait; if (Math.floor(T.stepCount / 16) !== Math.floor(before / 16)) SFX.step(Math.floor(T.stepCount / 16));
   } else {
     p.moving = false;
     if (T.target) {
@@ -455,7 +459,7 @@ function updateTown(dt) {
   else if (typeof kartGate === 'function') kartGate(p);
   // 貓跟在後面
   const c = T.cat, dx = p.gx - c.gx, dy = p.gy - c.gy, d = Math.hypot(dx, dy);
-  if (d > tune.cat_follow_gap) { const sp = tune.town_walk_speed * 0.95 * dt; c.gx += dx / d * Math.min(sp, d - tune.cat_follow_gap); c.gy += dy / d * Math.min(sp, d - tune.cat_follow_gap); c.moving = true; c.walk += dt * 12; c.dir = (dx - dy) > 0 ? 1 : -1; }
+  if (d > tune.cat_follow_gap) { const sp = tune.town_walk_speed * 0.95 * fast * dt; c.gx += dx / d * Math.min(sp, d - tune.cat_follow_gap); c.gy += dy / d * Math.min(sp, d - tune.cat_follow_gap); c.moving = true; c.walk += dt * 12 * gait; c.dir = (dx - dy) > 0 ? 1 : -1; }
   else c.moving = false;
   // 靠近門
   T.nearDoor = null;
@@ -621,7 +625,7 @@ function startRoom() {
 function updateRoom(dt) {
   const R = state.room, h = R.hero;
   if (R.ping) { R.ping.k += dt * 1.6; if (R.ping.k >= 1) R.ping = null; }
-  const c = R.cat, rm = RM(), ease = Math.min(1, dt * tune.walk_accel), max = tune.room_walk_speed;
+  const c = R.cat, rm = RM(), ease = Math.min(1, dt * tune.walk_accel), fast = walkFast(), max = tune.room_walk_speed * fast, gait = gaitOf(fast);
   h.px = h.x; c.px = c.x; // 畫面補插用的上一步位置
   // 阿澄：起步加速、快到時減速（減少動態效果時直接用目標速度）
   const dx = h.tx - h.x;
@@ -630,7 +634,7 @@ function updateRoom(dt) {
     h.v = rm ? want : (h.v || 0) + (want - (h.v || 0)) * ease;
     let nx = h.x + h.v * dt; if ((h.tx - nx) * dx < 0) { nx = h.tx; h.v = 0; } // 不衝過頭
     h.x = nx; if (Math.abs(h.v) > 1) h.dir = Math.sign(h.v); h.moving = true;
-    const wk = dt * 12 * Math.min(1, 0.3 + Math.abs(h.v) / max); h.walk += wk;
+    const wk = dt * 12 * gait * Math.min(1, 0.3 + Math.abs(h.v) / max); h.walk += wk;
     if (Math.floor(h.walk / Math.PI) !== Math.floor((h.walk - wk) / Math.PI)) SFX.step(Math.floor(h.walk));
     if (Math.abs(h.tx - h.x) <= 2 && Math.abs(h.v) < 40) { h.x = h.tx; h.v = 0; }
   } else if (h.moving) { h.moving = false; h.v = 0; h.settle = 1; if (R.pending) { const p = R.pending; R.pending = null; reachThen(p.id, p.item); } }
@@ -642,7 +646,7 @@ function updateRoom(dt) {
   const goal = h.x - (rub ? 30 : 90) * h.dir, cd = goal - c.x, th = rub ? 6 : 30;
   const cw = Math.abs(cd) > th ? Math.sign(cd) * Math.min(max * (rub ? 0.4 : 0.9), Math.sqrt(2 * tune.walk_decel * Math.max(0, Math.abs(cd) - th * 0.6))) : 0;
   c.v = rm ? cw : (c.v || 0) + (cw - (c.v || 0)) * ease; c.x += c.v * dt;
-  if (Math.abs(c.v) > 20) { c.moving = true; c.walk += dt * 12 * Math.min(1, 0.3 + Math.abs(c.v) / max); c.dir = Math.sign(c.v); c.act = null; c.idle = 0; }
+  if (Math.abs(c.v) > 20) { c.moving = true; c.walk += dt * 12 * gait * Math.min(1, 0.3 + Math.abs(c.v) / max); c.dir = Math.sign(c.v); c.act = null; c.idle = 0; }
   else {
     if (c.moving) c.settle = 1; c.moving = false; c.dir = h.x > c.x ? 1 : -1; c.idle = (c.idle || 0) + dt;
     // 貓的小動作：蹭腳，或坐著時偶爾理毛、打哈欠、尾巴拍地
@@ -665,8 +669,10 @@ function updateRoom(dt) {
 }
 function roomKeys() {
   const h = state.room.hero;
-  if (down.has('ArrowRight') || down.has('KeyD')) { h.tx = Math.min(1180, h.x + 60); state.room.pending = null; }
-  if (down.has('ArrowLeft') || down.has('KeyA')) { h.tx = Math.max(120, h.x - 60); state.room.pending = null; }
+  // 目標放在前面一點；快走時放遠一點，不然減速曲線會讓速度一直到不了上限
+  const fast = walkFast(), v = tune.room_walk_speed * fast, ahead = fast > 1 ? Math.max(60, v * v / (2 * tune.walk_decel) + 10) : 60;
+  if (down.has('ArrowRight') || down.has('KeyD')) { h.tx = Math.min(1180, h.x + ahead); state.room.pending = null; }
+  if (down.has('ArrowLeft') || down.has('KeyA')) { h.tx = Math.max(120, h.x - ahead); state.room.pending = null; }
   if ((pressed('Enter') || pressed('Space')) && catShowing() && CAT_Q.length) { catNext(); return; } // 貓還有話：先跳下一句
   if (pressed('Enter') || pressed('Space')) { // 調查最近的物件
     if (catShowing()) hideCat();

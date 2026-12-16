@@ -432,7 +432,7 @@ const W = 1280, H = 720;        // logical size
 const PIXEL = false;
 const FONT = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", sans-serif';
 const TITLE = '當家人不理解我';
-const CONTROLS = ['滑鼠／觸控：點地面走路、點物品調查、拖曳組合與出牌', '方向鍵：在小城走動　Enter／空白鍵：進門、下一句', 'P：暫停　M：靜音'];
+const CONTROLS = ['滑鼠／觸控：點地面走路、點物品調查、拖曳組合與出牌', '方向鍵：走動（按住 Shift 快走）　Enter／空白鍵：進門、下一句', 'P：暫停　M：靜音'];
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
 const CHEAP = params.get('render') === 'cheap';
 let seed;

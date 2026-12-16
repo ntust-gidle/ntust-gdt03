@@ -121,10 +121,53 @@ const KART_UI = { drift: false }; // 畫面上「甩尾」鍵按著沒
 let KFX = 7; // 特效（火花、煙）專用的亂數：和遊戲的 rng() 分開，畫面效果不會改到抽籤、拉霸的結果
 function kfxRand() { KFX = (Math.imul(KFX, 1103515245) + 12345) & 0x7fffffff; return KFX / 0x7fffffff; }
 function kartLevel(c) { return c >= tune.kart_drift_lv2 ? 2 : c >= tune.kart_drift_lv1 ? 1 : 0; }
-/** 地面是什麼：grass 賽道中間的草地、lane 賽道路面、pad 其他柏油地 */
+/**
+ * 賽道中心線（格子座標的一圈點）：city.js track.pts 的每個轉角，照它的半徑修成和前後兩段都相切的圓弧。
+ * 場地資料不會變，算一次就記住
+ */
+let KART_LINE = null;
+function kartLine() {
+  if (KART_LINE) return KART_LINE;
+  const pts = KC().track.pts, n = pts.length, out = [];
+  const add = (x, y) => { const q = out[out.length - 1]; if (!q || Math.hypot(q[0] - x, q[1] - y) > 1e-6) out.push([x, y]); }; // 兩段圓弧剛好接在一起時不重複放點
+  for (let i = 0; i < n; i++) {
+    const [px, py, r] = pts[i], A = pts[(i + n - 1) % n], B = pts[(i + 1) % n];
+    let ux = A[0] - px, uy = A[1] - py, vx = B[0] - px, vy = B[1] - py;
+    const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy); ux /= lu; uy /= lu; vx /= lv; vy /= lv;
+    const th = Math.acos(Math.max(-1, Math.min(1, ux * vx + uy * vy))); // 轉角兩邊的夾角
+    if (!r || th > Math.PI - 1e-3) { add(px, py); continue; }          // 沒有圓角，或根本是直的
+    const t = r / Math.tan(th / 2), bx = ux + vx, by = uy + vy, bl = Math.hypot(bx, by), h = r / Math.sin(th / 2);
+    const cx = px + bx / bl * h, cy = py + by / bl * h;                 // 圓弧的圓心在角平分線上
+    const a0 = Math.atan2(py + uy * t - cy, px + ux * t - cx), a1 = Math.atan2(py + vy * t - cy, px + vx * t - cx);
+    let da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    const m = Math.max(2, Math.ceil(Math.abs(da) * r * 3));
+    for (let k = 0; k <= m; k++) { const a = a0 + da * k / m; add(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+  }
+  if (out.length > 1 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) < 1e-6) out.pop();
+  return (KART_LINE = out);
+}
+/** 點 (x, y) 離中心線最近的地方：d 距離、x/y 那一點、a 那一段的方向 */
+function kartNearest(x, y) {
+  const L = kartLine(), n = L.length; let best = { d: Infinity, x: 0, y: 0, a: 0 };
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const [ax, ay] = L[j], [bx, by] = L[i], dx = bx - ax, dy = by - ay, ll = dx * dx + dy * dy;
+    const f = ll ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / ll)) : 0, qx = ax + dx * f, qy = ay + dy * f, d = Math.hypot(x - qx, y - qy);
+    if (d < best.d) best = { d, x: qx, y: qy, a: Math.atan2(dy, dx) };
+  }
+  return best;
+}
+/** 點在不在中心線圍起來的那一圈裡面（射線法） */
+function kartInside(x, y) {
+  const L = kartLine(); let inside = false;
+  for (let i = 0, j = L.length - 1; i < L.length; j = i++) {
+    const [ax, ay] = L[j], [bx, by] = L[i];
+    if ((ay > y) !== (by > y) && x < ax + (y - ay) / (by - ay) * (bx - ax)) inside = !inside;
+  }
+  return inside;
+}
+/** 地面是什麼：lane 賽道路面、grass 賽道圍起來的草地、pad 外面的柏油空地 */
 function kartSurface(x, y) {
-  const R = KC().track, cx = Math.max(R.c0[0], Math.min(R.c1[0], x)), d = Math.hypot(x - cx, y - R.c0[1]);
-  return d < R.r - R.half ? 'grass' : Math.abs(d - R.r) <= R.half ? 'lane' : 'pad';
+  return kartNearest(x, y).d <= KC().track.half ? 'lane' : kartInside(x, y) ? 'grass' : 'pad';
 }
 /** 這一步的操作：方向鍵／WASD 開車、空白鍵或 Shift 甩尾；按住畫面時朝手指的方向開 */
 function kartInput(K) {
@@ -372,29 +415,8 @@ function kBox(cx, cy, a, l, w, z0, z1, top, s1, s2) {
   for (const F of faces) poly([iso(F.p[0], F.p[1], z0), iso(F.q[0], F.q[1], z0), iso(F.q[0], F.q[1], z1), iso(F.p[0], F.p[1], z1)], F.col);
   poly(c.map(p => iso(p[0], p[1], z1)), top);
 }
-/** 賽道的外框（兩個半圓接直線），半徑 R；grid 為 true 時回傳格子座標，不然回傳螢幕座標 */
-function kartStadium(R, n = 22, grid = false) {
-  const T = KC().track, [x0, cy] = T.c0, x1 = T.c1[0], out = [];
-  for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + Math.PI * i / n; out.push([x1 + Math.cos(a) * R, cy + Math.sin(a) * R]); }
-  for (let i = 0; i <= n; i++) { const a = Math.PI / 2 + Math.PI * i / n; out.push([x0 + Math.cos(a) * R, cy + Math.sin(a) * R]); }
-  return grid ? out : out.map(p => iso(p[0], p[1]));
-}
-/** 沿著一條封閉的線（格子座標）畫兩色相間的短線：紅白路緣 */
-function kartStripes(pts, len, colA, colB, lw) {
-  // 換色點每次固定往後加 len（不用取餘數），浮點誤差不會讓迴圈原地打轉
-  const A = new Path2D(), B = new Path2D(), n = pts.length;
-  let s = 0, next = len, k = 0, P = A, c = iso(pts[0][0], pts[0][1]);
-  P.moveTo(c[0], c[1]);
-  for (let i = 0; i < n; i++) {
-    const p = pts[i], q = pts[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    while (next < s + L) { // 這一小段線裡有換色的點
-      const f = (next - s) / L; c = iso(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f);
-      P.lineTo(c[0], c[1]); k++; next += len; P = k % 2 ? B : A; P.moveTo(c[0], c[1]);
-    }
-    s += L; c = iso(q[0], q[1]); P.lineTo(c[0], c[1]);
-  }
-  ctx.lineWidth = lw; ctx.lineCap = 'butt'; ctx.strokeStyle = colA; ctx.stroke(A); ctx.strokeStyle = colB; ctx.stroke(B);
-}
+/** 在格子座標裡畫：把等角投影設成畫布的變換，線寬、虛線長度、方塊大小都用「格」算，投影出來自然貼著地面 */
+function kartInGrid(fn) { ctx.save(); ctx.transform(ISO.hw, ISO.hh, -ISO.hw, ISO.hh, -camX, -camY); fn(); ctx.restore(); }
 /** 地上的字（跟著地面斜，像漆在柏油上） */
 function kartPaintText(s, gx, gy, size, col) {
   const [x, y] = iso(gx, gy);
@@ -408,19 +430,21 @@ function drawKartGround(T, t) {
   const corners = [[P.x0, P.y0], [P.x1, P.y0], [P.x1, P.y1], [P.x0, P.y1]].map(([x, y]) => iso(x, y));
   if (corners.every(c => c[0] < -40) || corners.every(c => c[0] > W + 40) || corners.every(c => c[1] < -40) || corners.every(c => c[1] > H + 40)) return;
   poly(corners, dc('#394159'), 'rgba(20,28,60,0.45)', 1.5);
-  poly(kartStadium(R.r + R.half), dc('#2F364C'));
-  poly(kartStadium(R.r - R.half), dc('#2A3F4E'), dc('#21323F'), 1.5);
-  kartStripes(kartStadium(R.r + R.half - 0.07, 22, true), 0.45, dc('#7E3440'), dc('#7C8299'), 4);
-  kartStripes(kartStadium(R.r - R.half + 0.07, 16, true), 0.4, dc('#7E3440'), dc('#7C8299'), 4);
-  // 中線虛線
-  const mid = kartStadium(R.r); ctx.setLineDash([10, 12]); ctx.strokeStyle = dc('#5D6585'); ctx.lineWidth = 2;
-  ctx.beginPath(); mid.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
-  // 起點線：上方直線上的黑白格
-  const y0 = R.c0[1] - R.r - R.half, rows = 6, hgt = R.half * 2 / rows;
-  for (let j = 0; j < rows; j++) for (let k = 0; k < 2; k++) {
-    const x = C.start + (k - 1) * 0.16, y = y0 + j * hgt;
-    poly([iso(x, y), iso(x + 0.16, y), iso(x + 0.16, y + hgt), iso(x, y + hgt)], (j + k) % 2 ? dc('#1C1F2C') : dc('#7C8299'));
-  }
+  // 賽道：中間的草地 → 紅白路緣（比路面寬一點，兩邊各露出一條）→ 路面 → 中線虛線 → 起點線
+  const line = new Path2D(), half = R.half, st = kartNearest(C.start[0], C.start[1]);
+  kartLine().forEach((p, i) => i ? line.lineTo(p[0], p[1]) : line.moveTo(p[0], p[1])); line.closePath();
+  kartInGrid(() => {
+    ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+    ctx.fillStyle = dc('#2A3F4E'); ctx.fill(line);
+    ctx.lineWidth = half * 2 + 0.3; ctx.setLineDash([0.45, 0.45]);
+    ctx.strokeStyle = dc('#7E3440'); ctx.lineDashOffset = 0; ctx.stroke(line);
+    ctx.strokeStyle = dc('#7C8299'); ctx.lineDashOffset = 0.45; ctx.stroke(line);
+    ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.lineWidth = half * 2; ctx.strokeStyle = dc('#2F364C'); ctx.stroke(line);
+    ctx.setLineDash([0.28, 0.34]); ctx.lineWidth = 0.05; ctx.strokeStyle = dc('#5D6585'); ctx.stroke(line); ctx.setLineDash([]);
+    ctx.translate(st.x, st.y); ctx.rotate(st.a);
+    const rows = 6, hgt = half * 2 / rows;
+    for (let j = 0; j < rows; j++) for (let k = 0; k < 2; k++) { ctx.fillStyle = (j + k) % 2 ? dc('#1C1F2C') : dc('#7C8299'); ctx.fillRect((k - 1) * 0.16, -half + j * hgt, 0.16, hgt); }
+  });
   // 甩尾練習圈
   const D = C.driftRing; ctx.setLineDash([12, 9]); ctx.strokeStyle = dc('#5D6585'); ctx.lineWidth = 3; ctx.beginPath();
   for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, [x, y] = iso(D.gx + Math.cos(a) * D.r, D.gy + Math.sin(a) * D.r); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }

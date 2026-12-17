@@ -299,7 +299,8 @@ function drawCatAcc(id, hx, hy, sit) {
 // 等角小城
 const ISO = { hw: 40, hh: 20 };
 let camX = 0, camY = 0;
-const TOWN_WEST = -40; // 地面、河往左畫到這一格（卡丁車場在主街左下方，往左延伸到 gx -30）
+const TOWN_WEST = -84;  // 地面往左畫到這一格（卡丁車場在主街左下方，往左延伸到 gx -70）
+const TOWN_SOUTH = 72;  // 地面往下畫到這一格（卡丁車場往下到 gy 48.5，轉彎後的河沿著它往下流）
 function iso(gx, gy, z = 0) { return [(gx - gy) * ISO.hw - camX, (gx + gy) * ISO.hh - z - camY]; }
 function screenToGrid(sx, sy) {
   const X = (sx + camX) / ISO.hw, Y = (sy + camY) / ISO.hh;
@@ -448,8 +449,9 @@ function drawBench(gx, gy) {
 
 /** 公園一帶的格子是什麼：water 河、walk 河堤步道、path 公園小路，其他 null（草地或主街） */
 function parkTile(gx, gy, PK) {
-  if (gy >= PK.river[0] && gy < PK.river[1]) return 'water';
-  if (gy === PK.river[0] - 1) return 'walk';
+  const [r0, r1] = PK.river, tw = PK.riverTurn, tw1 = tw + (r1 - r0);
+  if (gx >= tw && gy >= r0 && (gy < r1 || gx < tw1)) return 'water';            // 河：從右邊流過來，到 riverTurn 轉彎往下流
+  if ((gy === r0 - 1 && gx >= tw - 1) || (gx === tw - 1 && gy >= r0 - 1)) return 'walk'; // 河堤步道：沿著河的這一岸，轉彎後跟著往下
   const bx = Math.floor(PK.branch[0] + 0.1), open = parkOpen();
   if (gy >= 6 && gy < PK.river[0] - 1 && gx >= bx && gx < bx + 2) return 'path';      // 路口往河邊的小路
   if (!open) return null;
@@ -459,14 +461,18 @@ function parkTile(gx, gy, PK) {
 }
 /** 河：岸邊的線、水面的波光（白天亮一點）、往對岸的橋 */
 function drawRiver(PK, t) {
-  const [r0, r1] = PK.river, rm = RM();
-  const wx = TOWN_WEST; // 小城最左邊（卡丁車場那一頭）
-  poly([iso(wx, r0), iso(52, r0), iso(52, r0 + 0.1), iso(wx, r0 + 0.1)], dc('#5A6694'));
-  poly([iso(wx, r1 - 0.1), iso(52, r1 - 0.1), iso(52, r1), iso(wx, r1)], dc('#5A6694'));
-  // 波光：幾條短短的亮線順著水流慢慢漂
+  const [r0, r1] = PK.river, rm = RM(), tw = PK.riverTurn, tw1 = tw + (r1 - r0), ys = TOWN_SOUTH, bank = dc('#5A6694');
+  // 岸邊的線：河從右邊流過來，到 riverTurn 轉彎往下（左邊是卡丁車場）
+  poly([iso(tw, r0), iso(52, r0), iso(52, r0 + 0.1), iso(tw, r0 + 0.1)], bank);
+  poly([iso(tw1, r1 - 0.1), iso(52, r1 - 0.1), iso(52, r1), iso(tw1, r1)], bank);
+  poly([iso(tw, r0), iso(tw + 0.1, r0), iso(tw + 0.1, ys), iso(tw, ys)], bank);
+  poly([iso(tw1 - 0.1, r1 - 0.1), iso(tw1, r1 - 0.1), iso(tw1, ys), iso(tw1 - 0.1, ys)], bank);
+  // 波光：幾條短短的亮線順著水流慢慢漂（從下游的下面往上，轉彎後往右）
   ctx.strokeStyle = `rgba(${DAY_K > 0.5 ? '255,255,255' : '255,226,160'},${0.32 + 0.1 * DAY_K})`; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  const legS = ys - r1, legE = 48 - tw; // 轉彎後往下那段、往右那段的長度
   for (let i = 0; i < 34; i++) {
-    const gx = wx + 4 + ((i * 7.3 + (rm ? 0 : t * 0.35)) % (48 - wx)), gy = r0 + 0.4 + (i * 0.37) % (r1 - r0 - 0.7);
+    const u = (i * 7.3 + (rm ? 0 : t * 0.35)) % (legS + legE), across = 0.4 + (i * 0.37) % (r1 - r0 - 0.7);
+    const gx = u < legS ? tw + across : tw + u - legS, gy = u < legS ? ys - u : r0 + across;
     const [x, y] = iso(gx, gy); if (x < -40 || x > W + 40 || y < -20 || y > H + 20) continue;
     const w = 8 + (i % 3) * 5, a = 0.5 + 0.5 * Math.sin(t * 1.6 + i);
     ctx.globalAlpha = rm ? 0.7 : a; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x + w, y); ctx.stroke();
@@ -587,7 +593,7 @@ function drawTown(T, t) {
   // 地面：人行道＋石板街（一路延伸到商店街）
   // 街道外側也鋪滿（人行道、再過去是草地），畫面下方才不會露出天空；只畫畫面裡看得到的格子
   const PK = CITY.park, rv = PK.river;
-  for (let gy = -1; gy < 34; gy++) for (let gx = TOWN_WEST; gx < 66; gx++) {
+  for (let gy = -1; gy < TOWN_SOUTH; gy++) for (let gx = TOWN_WEST; gx < 66; gx++) {
     const a = iso(gx, gy), cxp = a[0], cyp = a[1];
     if (cxp < -ISO.hw * 2 || cxp > W + ISO.hw * 2 || cyp < -ISO.hh * 3 || cyp > H + ISO.hh) continue;
     const street = gy >= -1 && gy < 6 && gx >= -2 && gx < 56, edge = gy === 6 || gy === 7;
@@ -691,6 +697,7 @@ function drawTown(T, t) {
   // 路人旁的提示
   if (T.nearNpc && !T.nearDoor && !state.dialog) { const [gx, gy] = npcPos(T.nearNpc), [x, y] = iso(gx, gy, 92); bubbleTag(x, y, `${T.nearNpc.name}・${PK.talkHint}`); }
   if (typeof drawKartPrompt === 'function') drawKartPrompt(T); // 出租亭前的提示
+  if (typeof drawKartMap === 'function') drawKartMap(T, t); // 開車時左下角的賽道小地圖
   // 門前提示
   if (T.nearDoor) {
     const b = T.nearDoor, [x, y] = iso(b.gx + b.w / 2, b.gy0 + b.d, 120);

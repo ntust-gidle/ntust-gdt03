@@ -54,6 +54,8 @@ window.CONFIG = {
   kart_boost2: { value: 5, min: 0, max: 14, step: 0.1 },          // 第 2 段放開：最高速度多加多少
   kart_boost_time: { value: 0.9, min: 0.2, max: 3, step: 0.05 },  // 加速維持幾秒
   kart_engine_volume: { value: 0.6, min: 0, max: 1, step: 0.05 }, // 引擎聲大小（另外跟著設定裡的音效音量）
+  kart_cam_lead: { value: 0.3, min: 0, max: 1, step: 0.05 },     // 開車時鏡頭往前看多遠：照車速往前移這麼多秒的距離（0 = 鏡頭一直對著車子），前面的彎才看得到
+  kart_return_dist: { value: 14, min: 0, max: 120, step: 1 },    // 在離出租亭超過這麼多格的地方下車，阿姨開接駁車把人和車載回出租亭（場地很大，不用走回來）
 
   // ---- 房間 ----
   room_walk_speed: { value: 520, min: 100, max: 1200, step: 10 }, // px per second

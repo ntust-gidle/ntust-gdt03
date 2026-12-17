@@ -2,7 +2,8 @@
 // Question: 「探索 → 變強 → 對質」一整圈玩起來是不是真的在「玩」，而不是在看故事？
 // Date: 2026-12-15
 // 卡丁車場：主街左段（劇情 2、3 中間）的路口往河邊走。到出租亭付零用錢租一台車，在場地裡自由開；
-// 轉彎時按住甩尾集氣，火花變色再放開就加速。時間到或按 Esc 下車。
+// 轉彎時按住甩尾集氣，火花變色再放開就加速。時間到或按 Esc 下車（離出租亭太遠時，阿姨開接駁車載回來）。
+// 賽道照麗寶卡丁車賽道的地圖描成 15 個彎；開車時鏡頭往前看一點，左下角有賽道小地圖。
 // 場地配置與文字在 city.js 的 CITY.kart，價格、時間、手感在 config.js 的 kart_*。
 // 物理用小城的格子座標算（和走路同一套），畫的時候才投影成等角；全部在固定步長裡跑，不用計時器。
 // game.js、draw.js 只在幾個地方呼叫這裡（都用 typeof 檢查），拿掉這個檔案小城照常運作。
@@ -38,6 +39,12 @@ function kartWhere(p) { const C = KC(); return p.gy > C.gateGy + 0.5 && p.gx < C
 function kartCamMin(p, def) {
   const C = KC(), P = C.pad;
   return p.gy > 4.4 && p.gx < P.x1 + 0.5 ? Math.min(def, (P.x0 - P.y1) * ISO.hw - 80) : def;
+}
+/** townCamera 呼叫：開車時鏡頭往前移多少（螢幕 px）＝照現在的速度開 kart_cam_lead 秒的距離，前面的彎才早一點看得到 */
+function kartCamLead() {
+  const K = state.town && state.town.kart; if (!K) return [0, 0];
+  const lx = K.vx * tune.kart_cam_lead, ly = K.vy * tune.kart_cam_lead;
+  return [(lx - ly) * ISO.hw, (lx + ly) * ISO.hh];
 }
 /** 撞到還沒開放的施工圍欄：告示牌說明（同一處不會一直跳） */
 function kartGate(p) {
@@ -100,6 +107,8 @@ function startKart(i) {
 /** 下車：車子停在原地，阿澄站到駕駛座左手邊，貓從後座跳下來。why：exit 自己下車、time 時間到、quiet 不提示 */
 function kartExit(why) {
   const T = state.town, K = T.kart, C = KC(); if (!K) return;
+  const s = C.boothSpot;
+  if (why !== 'quiet' && Math.hypot(K.x - s[0], K.y - s[1]) > tune.kart_return_dist) { kartShuttle(why); return; } // 場地很大：太遠就不用走回來
   T.kartParked = { x: K.x, y: K.y, a: K.a, i: K.i, col: K.col, steer: 0 };
   [T.p.gx, T.p.gy] = clampWalk(K.x + Math.sin(K.a) * 0.8, K.y - Math.cos(K.a) * 0.8);
   [T.cat.gx, T.cat.gy] = clampWalk(K.x - Math.cos(K.a) * 0.9, K.y - Math.sin(K.a) * 0.9);
@@ -108,6 +117,22 @@ function kartExit(why) {
   kartEngine(false);
   if (why !== 'quiet') { SFX.close(); toast(why === 'time' ? C.timeUp : C.exitLine, 3.2); catSay(C.cat.end); }
   events.push({ type: 'kart', what: 'exit', why });
+}
+/** 離出租亭很遠才下車：車子先停住，光圈收起來；打開時阿澄和貓站在出租亭前面，車子停回停車格 */
+function kartShuttle(why) {
+  const T = state.town, K = T.kart, C = KC();
+  Object.assign(K, { vx: 0, vy: 0, vf: 0, vr: 0, drift: 0, charge: 0, boost: 0, ending: true, ptr: null });
+  T.kartFx = []; KART_UI.drift = false;
+  kartEngine(false); SFX.close();
+  fadeThen(() => {
+    const s = C.boothSpot;
+    T.kart = null; T.kartParked = null; // 阿姨把車牽回停車格了
+    T.p.gx = s[0]; T.p.gy = s[1]; [T.cat.gx, T.cat.gy] = clampWalk(s[0] - 0.7, s[1] + 0.4);
+    T.p.dir = T.cat.dir = -1; T.p.moving = T.cat.moving = false; T.target = null; T.path = [];
+    state.camInit = false; // 鏡頭直接跳到出租亭
+    toast(why === 'time' ? C.shuttleTime : C.shuttleExit, 3.6); catSay(C.cat.end);
+    events.push({ type: 'kart', what: 'exit', why, shuttle: true });
+  }, 0.5, { from: irisTown(), to: irisTown });
 }
 /** 三角錐的初始狀態（makeTown 也用這個） */
 function kartConeSet() { return KC().cones.map(([x, y]) => ({ x, y, vx: 0, vy: 0, rot: 0, spin: 0, down: false })); }
@@ -415,8 +440,24 @@ function kBox(cx, cy, a, l, w, z0, z1, top, s1, s2) {
   for (const F of faces) poly([iso(F.p[0], F.p[1], z0), iso(F.q[0], F.q[1], z0), iso(F.q[0], F.q[1], z1), iso(F.p[0], F.p[1], z1)], F.col);
   poly(c.map(p => iso(p[0], p[1], z1)), top);
 }
-/** 在格子座標裡畫：把等角投影設成畫布的變換，線寬、虛線長度、方塊大小都用「格」算，投影出來自然貼著地面 */
-function kartInGrid(fn) { ctx.save(); ctx.transform(ISO.hw, ISO.hh, -ISO.hw, ISO.hh, -camX, -camY); fn(); ctx.restore(); }
+/** 在格子座標裡畫：把等角投影設成畫布的變換，投影出來自然貼著地面。座標、線寬、虛線長度都乘上 KG（1 格＝KG 單位，約 1 px） */
+const KG = 40;
+function kartInGrid(fn) { ctx.save(); ctx.transform(ISO.hw / KG, ISO.hh / KG, -ISO.hw / KG, ISO.hh / KG, -camX, -camY); fn(); ctx.restore(); }
+/**
+ * 賽道中心線的 Path2D（座標乘上 KG）：fill 是整圈（草地），strokes 把一圈切成每段 40 點、和下一段重疊 2 點的幾段，
+ * 每段記著它從一圈的哪裡開始（off），虛線才接得起來。一整圈當一條線描邊時，WebKit 會在接近終點的地方漏畫一個接縫，路面裂出一條細縫。
+ * 場地不會變，做一次就記住
+ */
+let KART_PATH = null;
+function kartPath() {
+  if (KART_PATH) return KART_PATH;
+  const L = kartLine(), n = L.length, P = (q, path, first) => first ? path.moveTo(q[0] * KG, q[1] * KG) : path.lineTo(q[0] * KG, q[1] * KG);
+  const fill = new Path2D(); L.forEach((q, i) => P(q, fill, !i)); fill.closePath();
+  const at = [0]; for (let i = 1; i <= n + 2; i++) { const a = L[(i - 1) % n], b = L[i % n]; at.push(at[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const strokes = [];
+  for (let s0 = 0; s0 < n; s0 += 40) { const path = new Path2D(); for (let i = s0; i <= s0 + 42; i++) P(L[i % n], path, i === s0); strokes.push({ path, off: at[s0] * KG }); }
+  return (KART_PATH = { fill, strokes });
+}
 /** 地上的字（跟著地面斜，像漆在柏油上） */
 function kartPaintText(s, gx, gy, size, col) {
   const [x, y] = iso(gx, gy);
@@ -431,20 +472,31 @@ function drawKartGround(T, t) {
   if (corners.every(c => c[0] < -40) || corners.every(c => c[0] > W + 40) || corners.every(c => c[1] < -40) || corners.every(c => c[1] > H + 40)) return;
   poly(corners, dc('#394159'), 'rgba(20,28,60,0.45)', 1.5);
   // 賽道：中間的草地 → 紅白路緣（比路面寬一點，兩邊各露出一條）→ 路面 → 中線虛線 → 起點線
-  const line = new Path2D(), half = R.half, st = kartNearest(C.start[0], C.start[1]);
-  kartLine().forEach((p, i) => i ? line.lineTo(p[0], p[1]) : line.moveTo(p[0], p[1])); line.closePath();
+  const TP = kartPath(), half = R.half * KG, st = kartNearest(C.start[0], C.start[1]), g = KG;
+  const each = (base) => TP.strokes.forEach(S => { ctx.lineDashOffset = base + S.off; ctx.stroke(S.path); });
   kartInGrid(() => {
     ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
-    ctx.fillStyle = dc('#2A3F4E'); ctx.fill(line);
-    ctx.lineWidth = half * 2 + 0.3; ctx.setLineDash([0.45, 0.45]);
-    ctx.strokeStyle = dc('#7E3440'); ctx.lineDashOffset = 0; ctx.stroke(line);
-    ctx.strokeStyle = dc('#7C8299'); ctx.lineDashOffset = 0.45; ctx.stroke(line);
-    ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.lineWidth = half * 2; ctx.strokeStyle = dc('#2F364C'); ctx.stroke(line);
-    ctx.setLineDash([0.28, 0.34]); ctx.lineWidth = 0.05; ctx.strokeStyle = dc('#5D6585'); ctx.stroke(line); ctx.setLineDash([]);
-    ctx.translate(st.x, st.y); ctx.rotate(st.a);
+    ctx.fillStyle = dc('#2A3F4E'); ctx.fill(TP.fill);
+    ctx.lineWidth = half * 2 + 0.3 * g; ctx.setLineDash([0.45 * g, 0.45 * g]);
+    ctx.strokeStyle = dc('#7E3440'); each(0);
+    ctx.strokeStyle = dc('#7C8299'); each(0.45 * g);
+    ctx.setLineDash([]); ctx.lineWidth = half * 2; ctx.strokeStyle = dc('#2F364C'); each(0);
+    ctx.setLineDash([0.28 * g, 0.34 * g]); ctx.lineWidth = 0.05 * g; ctx.strokeStyle = dc('#5D6585'); each(0); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    ctx.translate(st.x * g, st.y * g); ctx.rotate(st.a);
     const rows = 6, hgt = half * 2 / rows;
-    for (let j = 0; j < rows; j++) for (let k = 0; k < 2; k++) { ctx.fillStyle = (j + k) % 2 ? dc('#1C1F2C') : dc('#7C8299'); ctx.fillRect((k - 1) * 0.16, -half + j * hgt, 0.16, hgt); }
+    for (let j = 0; j < rows; j++) for (let k = 0; k < 2; k++) { ctx.fillStyle = (j + k) % 2 ? dc('#1C1F2C') : dc('#7C8299'); ctx.fillRect((k - 1) * 0.16 * g, -half + j * hgt, 0.16 * g, hgt); }
   });
+  // 草地上的小草叢（和小城草地同一個樣子）
+  ctx.fillStyle = dc('#21323F');
+  for (const [gx, gy] of kartTufts()) {
+    const [tx, ty] = iso(gx, gy); if (tx < -30 || tx > W + 30 || ty < -20 || ty > H + 20) continue;
+    ctx.beginPath(); ctx.arc(tx - 5, ty, 5, Math.PI, 0); ctx.arc(tx + 3, ty - 1, 6, Math.PI, 0); ctx.arc(tx + 10, ty, 4, Math.PI, 0); ctx.fill();
+  }
+  // 漆在地上的字：彎道編號、主直線下面的出發方向和 PIT
+  const ink = dc('#5D6585');
+  C.corners.forEach(([n, gx, gy]) => kartPaintText(String(n), gx, gy, 34, ink));
+  kartPaintText(C.startPaint.text, C.startPaint.gx, C.startPaint.gy, 26, ink);
+  kartPaintText(C.pitPaint.text, C.pitPaint.gx, C.pitPaint.gy, 90, ink);
   // 甩尾練習圈
   const D = C.driftRing; ctx.setLineDash([12, 9]); ctx.strokeStyle = dc('#5D6585'); ctx.lineWidth = 3; ctx.beginPath();
   for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, [x, y] = iso(D.gx + Math.cos(a) * D.r, D.gy + Math.sin(a) * D.r); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
@@ -464,6 +516,18 @@ function drawKartGround(T, t) {
       ctx.stroke();
     }
   }
+}
+/** 賽道圍起來的草地上，偶爾一小叢草（格子的挑法和小城的草地一樣；離路面太近的不要）。場地不會變，算一次就記住 */
+let KART_TUFTS = null;
+function kartTufts() {
+  if (KART_TUFTS) return KART_TUFTS;
+  const C = KC(), P = C.pad, out = [];
+  for (let gy = Math.ceil(P.y0); gy < P.y1 - 1; gy++) for (let gx = Math.ceil(P.x0); gx < P.x1 - 1; gx++) {
+    if ((gx * 7 + gy * 13) % 9 !== 0) continue;
+    const x = gx + 0.5, y = gy + 0.5;
+    if (kartInside(x, y) && kartNearest(x, y).d > C.track.half + 0.8) out.push([x, y]);
+  }
+  return (KART_TUFTS = out);
 }
 /** 一疊輪胎（n 個高；stripe 0 白、1 紅） */
 function drawTireStack(gx, gy, n, stripe) {
@@ -608,6 +672,42 @@ function drawKartPrompt(T) {
   if (!T.nearBooth || T.kart || state.dialog) return;
   const B = KC().booth, [x, y] = iso(B.gx + B.w / 2, B.gy0 + B.d, B.h + 70);
   bubbleTag(x, y, KC().talk);
+}
+/**
+ * 小地圖的形狀（螢幕 px）：照畫面的等角方向畫（格子 (x, y) → (x − y, (x + y) / 2)），車子往哪邊開，地圖上的點就往哪邊動。
+ * 放在左下角；場地不會變，算一次就記住
+ */
+let KART_MAP = null;
+function kartMapGeom() {
+  if (KART_MAP) return KART_MAP;
+  const C = KC(), P = C.pad, pr = (x, y) => [x - y, (x + y) / 2];
+  const cs = [[P.x0, P.y0], [P.x1, P.y0], [P.x1, P.y1], [P.x0, P.y1]].map(([x, y]) => pr(x, y));
+  const u0 = Math.min(...cs.map(c => c[0])), u1 = Math.max(...cs.map(c => c[0])), v0 = Math.min(...cs.map(c => c[1])), v1 = Math.max(...cs.map(c => c[1]));
+  const mw = 250, k = mw / (u1 - u0), mh = (v1 - v0) * k, pad = 12, top = 30;
+  const box = { x: 14, w: mw + pad * 2, h: mh + top + pad }; box.y = H - 14 - box.h;
+  const to = (x, y) => { const [u, v] = pr(x, y); return [box.x + pad + (u - u0) * k, box.y + top + (v - v0) * k]; };
+  const track = new Path2D(); kartLine().forEach((p, i) => { const [x, y] = to(p[0], p[1]); i ? track.lineTo(x, y) : track.moveTo(x, y); }); track.closePath();
+  return (KART_MAP = { box, to, track, pad: cs.map(c => [box.x + pad + (c[0] - u0) * k, box.y + top + (c[1] - v0) * k]) });
+}
+/** drawTown 呼叫：開車時左下角的賽道小地圖（場地、賽道、起點、出租亭、自己的車） */
+function drawKartMap(T, t) {
+  const K = T.kart; if (!K || state.finale) return;
+  const C = KC(), M = kartMapGeom(), b = M.box;
+  ctx.save();
+  ctx.fillStyle = 'rgba(27,37,71,0.86)'; rr(b.x, b.y, b.w, b.h, 14); ctx.fill(); ctx.strokeStyle = '#4C5E98'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#FFE7AE'; ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(C.map, b.x + 14, b.y + 17);
+  poly(M.pad, 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0.28)', 1);
+  ctx.lineJoin = 'round'; ctx.strokeStyle = '#A8AFC8'; ctx.lineWidth = 5; ctx.stroke(M.track);
+  const st = kartNearest(C.start[0], C.start[1]), n = [-Math.sin(st.a), Math.cos(st.a)], h = C.track.half;
+  const s0 = M.to(st.x + n[0] * h, st.y + n[1] * h), s1 = M.to(st.x - n[0] * h, st.y - n[1] * h);
+  ctx.strokeStyle = '#FFFBF2'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke(); // 起點線
+  const B = C.booth, [bx, by] = M.to(B.gx + B.w / 2, B.gy0 + B.d / 2);
+  ctx.fillStyle = '#FFD27A'; ctx.fillRect(bx - 4, by - 4, 8, 8); // 出租亭
+  const [kx, ky] = M.to(K.x, K.y), [hx, hy] = M.to(K.x + Math.cos(K.a) * 3, K.y + Math.sin(K.a) * 3);
+  ctx.strokeStyle = '#FFFBF2'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(hx, hy); ctx.stroke(); // 車頭方向
+  const pulse = RM() ? 0 : Math.sin(t * 6) * 1.2;
+  ctx.fillStyle = K.col; ctx.beginPath(); ctx.arc(kx, ky, 5.5 + pulse, 0, 7); ctx.fill(); ctx.strokeStyle = '#FFFBF2'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
 }
 /** 角色一覽（?scene=figures）裡的卡丁車：畫在螢幕 (sx, sy) */
 function drawKartFigure(sx, sy, t) {

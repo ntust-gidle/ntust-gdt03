@@ -317,7 +317,8 @@ function gameDraw() {
 // 小城
 function townCamera() {
   if (state.finale) { camX = state.finale.cam[0]; camY = state.finale.cam[1]; return; } // 全破演出：鏡頭照 finPan() 的路線走
-  const p = state.town.p, sx = (p.gx - p.gy) * ISO.hw, sy = (p.gx + p.gy) * ISO.hh;
+  const p = state.town.p, lead = typeof kartCamLead === 'function' ? kartCamLead() : [0, 0]; // 開車時鏡頭往車子前進的方向多看一點
+  const sx = (p.gx - p.gy) * ISO.hw + lead[0], sy = (p.gx + p.gy) * ISO.hh + lead[1];
   const minX = typeof kartCamMin === 'function' ? kartCamMin(p, -300) : -300; // 卡丁車場在主街左下方，鏡頭要能再往左
   const tx = Math.min(Math.max(sx - W / 2, minX), CITYD.streetEnd * ISO.hw + 196 - W);
   let ty = Math.min(Math.max(sy - 430, -360), Math.max(-60, sy - 520)); // 商店街往右下延伸，鏡頭跟著往下

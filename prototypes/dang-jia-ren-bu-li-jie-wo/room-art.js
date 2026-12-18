@@ -836,7 +836,7 @@ function raStory3Base(R) {
   ctx.fillStyle = 'rgba(0,0,0,0.06)'; ctx.fillRect(-58, 66, 116, 8); // 底下撕過的痕跡
   ctx.fillStyle = '#FFFFFF'; ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('10 月', 0, -61);
   for (let i = 0; i < 35; i++) { const cx = -50 + (i % 7) * 16.5, cy = -38 + Math.floor(i / 7) * 21; ctx.fillStyle = i % 7 === 0 ? '#F1C4BC' : '#DDD5C4'; ctx.fillRect(cx - 4, cy - 4, 8, 8); }
-  [[6, '#C0392B'], [8, '#2F4677'], [15, '#8E44AD'], [27, '#1D9E75'], [31, '#B5862D']].forEach(([d, c]) => { const i = d + 3, cx = -50 + (i % 7) * 16.5, cy = -38 + Math.floor(i / 7) * 21; ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, 7); ctx.stroke(); });
+  calendarMarks3();
   ctx.restore();
 
   // ---- 掛鐘（月曆和合照之間；時間停在晚上八點多）----
@@ -847,13 +847,10 @@ function raStory3Base(R) {
   ctx.fillStyle = raHG(1000, 1135, '#DFC8A2', '#CDB48C'); ctx.fillRect(1000, 300, 135, 240); ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.strokeRect(1000, 300, 135, 240);
   raGrain(1000, 300, 135, 240, 111, 'rgba(120,90,55,0.14)', 10);
   raBox(994, 292, 147, 10, '#A87D52', 2, 1.4); ctx.fillStyle = 'rgba(255,235,205,0.45)'; ctx.fillRect(996, 293, 143, 2);
-  // 櫃子上：筆筒、小盆栽、一個熱水瓶
-  raBox(1092, 266, 30, 28, '#5B7FB8', 4, 1.3);
-  ctx.lineCap = 'round'; ctx.strokeStyle = '#E8564A'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(1098, 268); ctx.lineTo(1094, 246); ctx.stroke();
-  ctx.strokeStyle = '#3B3B3B'; ctx.beginPath(); ctx.moveTo(1112, 268); ctx.lineTo(1116, 248); ctx.stroke();
+  // 櫃子上：小盆栽、社團實驗盒（筆記壓在盒底）、燒杯
   raBox(1018, 272, 24, 22, '#C46A5A', [2, 2, 5, 5], 1.2);
   ctx.beginPath(); ctx.arc(1030, 262, 12, 0, 7); ctx.fillStyle = raVG(250, 274, '#7FAE6A', '#5E8C4E'); ctx.fill(); raInk(1.2);
-  raBox(1052, 250, 30, 44, '#F2F0E8', [8, 8, 3, 3], 1.3); ctx.fillStyle = '#E8786E'; ctx.fillRect(1052, 268, 30, 6); raBox(1060, 244, 14, 8, '#9AA6AE', 2, 1);
+  labKit3(R, true);
   // 高處的合照（要墊腳才拿得到；拿走後留一根釘子和一塊較亮的壁紙）
   ctx.strokeStyle = '#8C6A4A'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(1063, 96); ctx.lineTo(1063, 104); ctx.stroke();
   ctx.beginPath(); ctx.arc(1063, 96, 3, 0, 7); ctx.fillStyle = '#8C6A4A'; ctx.fill(); raInk(0.8);
@@ -877,7 +874,7 @@ function raStory3Base(R) {
   raBox(-25, -30, 50, 62, PAL.milk, 1, 1.2);
   ctx.fillStyle = '#C9C2B0'; for (let i = 0; i < 6; i++) ctx.fillRect(-19, -20 + i * 9, 30, 3);
   ctx.beginPath(); ctx.arc(0, -30, 5, 0, 7); ctx.fillStyle = '#E8564A'; ctx.fill(); raInk(1);
-  if (R.sealOpen) { ctx.fillStyle = '#6E6878'; ctx.font = `italic 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('不錯', 14, 12); }
+  if (R.sealOpen) { ctx.fillStyle = '#6E6878'; ctx.font = `italic 10px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('不錯', 15, 26); } // 第 6 列：化學
   ctx.restore();
   // 冰箱旁的電鍋（在冰箱上方）
   raBox(1162, 162, 56, 34, '#F4F1EA', [12, 12, 4, 4], 1.4); ctx.fillStyle = '#E8786E'; ctx.fillRect(1162, 182, 56, 5); raBox(1182, 154, 16, 8, '#9AA6AE', 3, 1);
@@ -901,20 +898,14 @@ function raStory3Base(R) {
   // 湯碗
   ctx.beginPath(); ctx.moveTo(778, 414); ctx.lineTo(822, 414); ctx.quadraticCurveTo(820, 431, 800, 431); ctx.quadraticCurveTo(780, 431, 778, 414); ctx.fillStyle = '#FFFFFF'; ctx.fill(); raInk(1.3);
   ctx.beginPath(); ctx.ellipse(800, 414, 22, 4, 0, 0, 7); ctx.fillStyle = '#E8C27A'; ctx.fill(); raInk(1);
-  // 科系手冊（撕破的）
-  ctx.save(); ctx.translate(630, 420); ctx.rotate(-0.06);
-  raBox(-38, -10, 76, 18, R.bookSolved ? '#4F7CB8' : '#7FA3CF', 3, 1.3);
-  if (!R.bookSolved) { ctx.beginPath(); [[10, -10], [24, -10], [16, 2], [28, 8], [12, 8]].forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, p[0], p[1])); ctx.closePath(); ctx.fillStyle = '#F2E6CB'; ctx.fill(); raInk(1); }
-  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-30, -6, 30, 3);
-  ctx.restore();
-  // 補習班傳單
-  if (!R.clues.flyer) { ctx.save(); ctx.translate(768, 418); ctx.rotate(0.12); raBox(-30, -10, 54, 20, '#F6E27A', 1, 1.2); ctx.fillStyle = '#C0392B'; ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('+30', -4, 1); ctx.restore(); }
+  // 修課路徑圖（撕剩的標題頁；排好後是整張）
+  roadmap3(R, true);
 
   raNightLight(R.lampOn ? P.lamp : { x: P.lamp.x, y: P.lamp.y, r: 280 }, P.win);
   raFrame();
 }
 
-/** 劇情 3 會動的那一層：照片牆、時鐘、椅子、書包、抽屜鎖、垃圾桶、湯的熱氣、碎片、灰塵、爸爸 */
+/** 劇情 3 會動的那一層：照片牆、時鐘、椅子、書包、抽屜、垃圾桶、湯的熱氣、灰塵、爸爸 */
 function raStory3Live(R, t) {
   const P = ROOM_PLUS.story3, rm = RM();
   drawPhotoWall(R, t);
@@ -923,17 +914,11 @@ function raStory3Live(R, t) {
   ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(950, 152); ctx.lineTo(950 + Math.cos(hA) * 10, 152 + Math.sin(hA) * 10); ctx.stroke();
   ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(950, 152); ctx.lineTo(950 + Math.cos(mA) * 15, 152 + Math.sin(mA) * 15); ctx.stroke();
   if (!rm) { const sA = -Math.PI / 2 + t * Math.PI / 30; ctx.strokeStyle = '#D2493C'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(950, 152); ctx.lineTo(950 + Math.cos(sA) * 18, 152 + Math.sin(sA) * 18); ctx.stroke(); }
-  // 櫃子的三格抽屜（中間那格有密碼鎖，會搖）
+  // 櫃子的三格抽屜
   for (let i = 0; i < 3; i++) {
-    const open = i === 1 && R.cabinetOpen, dx = open ? 10 : 0, dy = open ? 8 : 0, y = 316 + i * 72;
-    if (open) { ctx.fillStyle = '#5E4430'; ctx.fillRect(1010, y, 115, 62); }
-    raBox(1010 - dx, y + dy, 115 + dx * 2, 62, '#E3CDA8', 2, 1.4); raPanel(1016 - dx, y + 6 + dy, 103 + dx * 2, 50);
-    raBox(1058, y + 26 + dy, 20, 6, '#B5862D', 2, 1);
-  }
-  if (!R.cabinetOpen) {
-    const lx = 1068, ly = 372 + (R.lockShake2 || 0);
-    ctx.strokeStyle = '#8C6A2D'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(lx, ly, 6, Math.PI, 0); ctx.stroke();
-    raBox(lx - 9, ly, 18, 15, '#E8C27A', 3, 1.2); ctx.fillStyle = '#6E5238'; ctx.fillRect(lx - 1, ly + 5, 2, 6);
+    const y = 316 + i * 72;
+    raBox(1010, y, 115, 62, '#E3CDA8', 2, 1.4); raPanel(1016, y + 6, 103, 50);
+    raBox(1058, y + 26, 20, 6, '#B5862D', 2, 1);
   }
   // 垃圾桶（翻倒前看不到裡面的東西）
   ctx.save(); ctx.translate(993, 540); ctx.rotate(-(R.trashTip || 0) * 1.25);
@@ -953,15 +938,6 @@ function raStory3Live(R, t) {
   ctx.strokeStyle = '#2F4677'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -32, 12, Math.PI, 0); ctx.stroke();
   raBox(-14, -40, 22, 12, PAL.paper, 1, 1);
   ctx.restore();
-  // 隱藏的手冊碎片
-  for (const h of HOTSPOTS) if (h.frag && !R.found[h.id.slice(5)]) {
-    const cx = h.x + h.w / 2, cy = h.y + h.h / 2;
-    if (R.fragHint) glow(cx, cy, 30, 0.35 + 0.25 * Math.sin(t * 5));
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(0.3 + h.x * 0.01);
-    ctx.beginPath(); [[-10, -6], [9, -8], [11, 5], [-6, 8]].forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, p[0], p[1])); ctx.closePath(); ctx.fillStyle = '#EEF2F8'; ctx.fill(); raInk(1);
-    ctx.fillStyle = '#7FA3CF'; ctx.fillRect(-6, -3, 9, 2);
-    ctx.restore();
-  }
   if (R.chairMoved && !R.moneyGot.s3_chair) floorCoin(920, 596, t);
   // 燈的光、灰塵（關燈時沒有灰塵）
   glow(P.lamp.x, 200, 260, 0.2 * (R.lampOn ? 1 : 0.45));
@@ -997,7 +973,7 @@ ROOM_PLUS.story3.fg = function (R, t, hx) {
   ctx.globalAlpha = 1; ctx.restore();
 };
 ROOM_PLUS.story3.draw = function (R, t) {
-  const key = ['s3', R.lampOn, R.hasPhoto, R.sealOpen, R.bookSolved, R.clues.flyer, R.doorReady].join('|');
+  const key = ['s3', R.lampOn, R.hasPhoto, R.sealOpen, R.bookSolved, R.titrationDone, R.doorReady].join('|');
   raCached(key, () => raStory3Base(R));
   raStory3Live(R, t);
 };

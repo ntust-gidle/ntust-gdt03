@@ -85,8 +85,14 @@ window.CONFIG = {
   // ---- 房間 ----
   room_walk_speed: { value: 520, min: 100, max: 1200, step: 10 }, // px per second
   text_speed: { value: 38, min: 5, max: 200, step: 1 },           // characters per second in the dialogue box
-  snap_distance: { value: 46, min: 10, max: 120, step: 2 },        // px within which a puzzle piece snaps
-  lock_digits: { value: 4, min: 3, max: 6, step: 1 },              // digits on the bag lock
+  // 劇情 3 的滴定實驗：一個數值 0–100，色階段落在 story3.js 的 puzzles.titration.bands
+  titr_start: { value: 20, min: 0, max: 100, step: 1 },           // 開始和倒掉重配後的數值（桃紅，偏酸）
+  titr_soda: { value: 7, min: 1, max: 30, step: 1 },              // 滴一次小蘇打水加多少（突躍區以外）
+  titr_soda_jump: { value: 13, min: 1, max: 40, step: 1 },        // 突躍區裡滴一次小蘇打水加多少（接近當量點顏色跳很快）
+  titr_jump_from: { value: 45, min: 0, max: 100, step: 1 },       // 突躍區從這個數值開始（含）
+  titr_jump_to: { value: 67, min: 0, max: 100, step: 1 },         // 突躍區到這個數值為止（含）；預設從 20 連滴 6 次剛好停在 74
+  titr_vinegar: { value: 5, min: 1, max: 30, step: 1 },           // 滴一次白醋減多少（微調拉回）
+  titr_drop_time: { value: 0.35, min: 0.1, max: 1, step: 0.05 },  // 液滴落下的秒數（減少動態效果時不播）
   route_draw_time: { value: 1.6, min: 0.3, max: 4, step: 0.1 },   // seconds to draw the house-hunting route on the story 2 map
   scale_tilt_max: { value: 16, min: 4, max: 30, step: 1 },        // degrees the story 2 budget scale tilts when far off balance
   scale_tilt_min: { value: 3, min: 0, max: 10, step: 0.5 },       // smallest visible tilt while the story 2 scale is off by any amount

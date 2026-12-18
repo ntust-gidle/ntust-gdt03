@@ -1016,20 +1016,17 @@ function drawStyled(cx, fy, w, h, fn, tint = '255,200,150', opt = {}) {
   if (o > 0) for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4; ctx.drawImage(b, 0, 0, pw, ph, x0 + Math.cos(an) * o, y0 + Math.sin(an) * o, cw, ch); }
   ctx.drawImage(a, 0, 0, pw, ph, x0, y0, cw, ch);
 }
-/** 劇情 3（側面剖開的餐桌）的可點物件（邏輯座標的方框）。walk＝阿澄走到哪裡調查；frag＝散落的碎片；money＝藏錢 */
+/** 劇情 3（側面剖開的餐桌）的可點物件（邏輯座標的方框）。walk＝阿澄走到哪裡調查；money＝藏錢。
+ *  book＝桌上的修課路徑圖標題頁；cabinet 連櫃子上的社團實驗盒一起算；補習班傳單在垃圾桶裡（翻倒時一起拿到） */
 HOTSPOT_SETS.story3 = [
   { id: 'door', x: 70, y: 300, w: 100, h: 240, walk: 150 },
   { id: 'window', x: 220, y: 130, w: 160, h: 170, walk: 300 },
-  { id: 'frag_sill', x: 330, y: 296, w: 34, h: 22, walk: 340, frag: true },
   { id: 'wall', x: 420, y: 112, w: 300, h: 180, walk: 560 },
   { id: 'bag', x: 430, y: 420, w: 70, h: 64, walk: 400 },
-  { id: 'frag_chair', x: 440, y: 590, w: 34, h: 22, walk: 400, frag: true },
   { id: 'book', x: 590, y: 396, w: 80, h: 34, walk: 600 },
-  { id: 'flyer', x: 735, y: 400, w: 70, h: 30, walk: 760 },
-  { id: 'frag_table', x: 680, y: 594, w: 34, h: 22, walk: 700, frag: true },
   { id: 'calendar', x: 770, y: 140, w: 120, h: 150, walk: 830 },
   { id: 'trash', x: 950, y: 480, w: 48, h: 62, walk: 930 },
-  { id: 'cabinet', x: 1000, y: 300, w: 135, h: 240, walk: 1060 },
+  { id: 'cabinet', x: 1000, y: 240, w: 135, h: 300, walk: 1060 },
   { id: 'frame', x: 1025, y: 100, w: 76, h: 92, walk: 1065 },
   { id: 'dadchair', x: 885, y: 380, w: 70, h: 160, walk: 860, chair: true },
   { id: 'report', x: 1170, y: 270, w: 52, h: 62, walk: 1120 },
@@ -1123,31 +1120,21 @@ ROOM_DRAW.story3 = function (R, t) {
   ctx.fillStyle = '#E8786E'; ctx.fillRect(-58, -74, 116, 26);
   ctx.fillStyle = '#FFFFFF'; ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('10 月', 0, -61);
   for (let i = 0; i < 35; i++) { const cx = -50 + (i % 7) * 16.5, cy = -38 + Math.floor(i / 7) * 21; ctx.fillStyle = '#D9D2C2'; ctx.fillRect(cx - 4, cy - 4, 8, 8); }
-  [[6, '#C0392B'], [8, '#2F4677'], [15, '#8E44AD'], [27, '#1D9E75'], [31, '#B5862D']].forEach(([d, c]) => { const i = d + 3, cx = -50 + (i % 7) * 16.5, cy = -38 + Math.floor(i / 7) * 21; ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, 7); ctx.stroke(); });
+  calendarMarks3();
   ctx.restore();
 
-  // 櫃子（4 位數密碼鎖在中間抽屜）
+  // 櫃子（三格抽屜；最下層藏著舊紅包）
   ctx.fillStyle = '#D9C29C'; ctx.fillRect(1000, 300, 135, 240);
   ctx.strokeStyle = '#A88A62'; ctx.lineWidth = 2; ctx.strokeRect(1000, 300, 135, 240);
   for (let i = 0; i < 3; i++) {
-    const open = i === 1 && R.cabinetOpen, dx = open ? 10 : 0, dy = open ? 8 : 0;
-    if (open) { ctx.fillStyle = '#8C6A4A'; ctx.fillRect(1010, 316 + i * 72, 115, 62); }
-    ctx.fillStyle = '#D9C29C'; ctx.fillRect(1010 - dx, 316 + i * 72 + dy, 115 + dx * 2, 62);
-    ctx.strokeStyle = '#A88A62'; ctx.strokeRect(1010 - dx, 316 + i * 72 + dy, 115 + dx * 2, 62);
-    ctx.fillStyle = '#8C6A4A'; ctx.fillRect(1058, 342 + i * 72 + dy, 20, 6);
-  }
-  if (!R.cabinetOpen) { // 掛鎖
-    const lx = 1068, ly = 372 + (R.lockShake2 || 0);
-    ctx.strokeStyle = '#B5862D'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(lx, ly, 6, Math.PI, 0); ctx.stroke();
-    ctx.fillStyle = '#E8C27A'; rr(lx - 9, ly, 18, 15, 3); ctx.fill();
-    ctx.fillStyle = '#6E5238'; ctx.fillRect(lx - 1, ly + 5, 2, 6);
+    ctx.fillStyle = '#D9C29C'; ctx.fillRect(1010, 316 + i * 72, 115, 62);
+    ctx.strokeStyle = '#A88A62'; ctx.strokeRect(1010, 316 + i * 72, 115, 62);
+    ctx.fillStyle = '#8C6A4A'; ctx.fillRect(1058, 342 + i * 72, 20, 6);
   }
   ctx.fillStyle = '#B38655'; ctx.fillRect(994, 294, 147, 8);
-  // 櫃子上：筆筒與小盆栽
-  ctx.fillStyle = '#5B7FB8'; rr(1092, 266, 30, 30, 4); ctx.fill();
-  ctx.strokeStyle = '#E8564A'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(1098, 268); ctx.lineTo(1094, 246); ctx.stroke();
-  ctx.strokeStyle = '#3B3B3B'; ctx.beginPath(); ctx.moveTo(1112, 268); ctx.lineTo(1116, 248); ctx.stroke();
+  // 櫃子上：小盆栽、社團實驗盒、燒杯（調好後是湖水藍綠）
   ctx.fillStyle = '#C46A5A'; rr(1018, 272, 24, 22, 4); ctx.fill(); ctx.fillStyle = '#5E8C4E'; ctx.beginPath(); ctx.arc(1030, 264, 11, 0, 7); ctx.fill();
+  labKit3(R, false);
   // 高處的合照（要墊腳才拿得到）
   ctx.strokeStyle = '#8C6A4A'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(1063, 96); ctx.lineTo(1063, 104); ctx.stroke();
   ctx.fillStyle = '#8C6A4A'; ctx.beginPath(); ctx.arc(1063, 96, 3, 0, 7); ctx.fill();
@@ -1168,7 +1155,7 @@ ROOM_DRAW.story3 = function (R, t) {
   ctx.fillStyle = PAL.milk; ctx.fillRect(-25, -30, 50, 62);
   ctx.fillStyle = '#C9C2B0'; for (let i = 0; i < 6; i++) ctx.fillRect(-19, -20 + i * 9, 30, 3);
   ctx.fillStyle = '#E8564A'; ctx.beginPath(); ctx.arc(0, -30, 5, 0, 7); ctx.fill();
-  if (R.sealOpen) { ctx.fillStyle = '#6E6878'; ctx.font = `italic 11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('不錯', 14, 12); }
+  if (R.sealOpen) { ctx.fillStyle = '#6E6878'; ctx.font = `italic 10px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('不錯', 15, 27); }
   ctx.restore();
   sealGlow(R, t, 1166, 264, 60, 72);
 
@@ -1187,14 +1174,8 @@ ROOM_DRAW.story3 = function (R, t) {
   ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(800, 424, 22, 7, 0, 0, Math.PI); ctx.fill();
   ctx.fillRect(778, 414, 44, 10);
   if (R.steam) for (let i = 0; i < 3; i++) { ctx.strokeStyle = `rgba(255,255,255,${0.5 - i * 0.12})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(792 + i * 8, 408); ctx.quadraticCurveTo(786 + i * 8 + Math.sin(t * 2 + i) * 5, 394, 794 + i * 8, 380); ctx.stroke(); }
-  // 科系手冊（撕破的）
-  ctx.save(); ctx.translate(630, 420); ctx.rotate(-0.06);
-  ctx.fillStyle = R.bookSolved ? '#4F7CB8' : '#7FA3CF'; rr(-38, -10, 76, 18, 3); ctx.fill();
-  if (!R.bookSolved) { ctx.fillStyle = PAL.cream; poly([[10, -10], [24, -10], [16, 2], [28, 8], [12, 8]], PAL.cream); }
-  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-30, -6, 30, 3);
-  ctx.restore();
-  // 補習班傳單
-  if (!R.clues.flyer) { ctx.save(); ctx.translate(768, 418); ctx.rotate(0.12); ctx.fillStyle = '#F6E27A'; ctx.fillRect(-30, -10, 54, 20); ctx.fillStyle = '#C0392B'; ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('+30', -4, 1); ctx.restore(); }
+  // 修課路徑圖（撕剩的標題頁；排好後是五色的整張）
+  roadmap3(R, false);
 
   // 椅子：阿澄這邊（書包在上面）、爸爸的座位
   drawChair(465, 1); drawChair(chairX(R), -1);
@@ -1205,16 +1186,6 @@ ROOM_DRAW.story3 = function (R, t) {
   ctx.strokeStyle = '#2F4677'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -32, 12, Math.PI, 0); ctx.stroke();
   ctx.fillStyle = PAL.paper; ctx.fillRect(-14, -40, 22, 12); // 露出一角的選組單
   ctx.restore();
-
-  // 隱藏的手冊碎片
-  for (const h of HOTSPOTS) if (h.frag && !R.found[h.id.slice(5)]) {
-    const cx = h.x + h.w / 2, cy = h.y + h.h / 2;
-    if (R.fragHint) glow(cx, cy, 30, 0.35 + 0.25 * Math.sin(t * 5));
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(0.3 + h.x * 0.01);
-    poly([[-10, -6], [9, -8], [11, 5], [-6, 8]], '#EEF2F8', 'rgba(110,130,170,0.6)', 1);
-    ctx.fillStyle = '#7FA3CF'; ctx.fillRect(-6, -3, 9, 2);
-    ctx.restore();
-  }
 
   // 爸爸的椅子搬走後，原本擋住的地方露出一枚硬幣
   if (R.chairMoved && !R.moneyGot.s3_chair) floorCoin(920, 596, t);
@@ -1308,23 +1279,88 @@ function drawPhotoWall(R, t) {
 /** 真實照片的快取（story3.js 的 timeline 填了 img 時才會用到） */
 const PHOTO_IMGS = {};
 function photoImg(src) { if (!PHOTO_IMGS[src]) { const im = new Image(); im.src = src; PHOTO_IMGS[src] = im; } return PHOTO_IMGS[src]; }
-/** 時間軸照片的小插圖：k=0..4 對應從小到大；s 縮放 */
+/**
+ * 五個實驗室瞬間的小插圖：k=0..4 從小三到高一科展（個子一張比一張高）；s 縮放，畫在 -48..48 × -50..50。
+ * 0 小三：小學制服、塑膠杯的紫高麗菜汁＋半顆檸檬　1 小六：畢旅帽、護目鏡、彩色火焰演示台
+ * 2 國二：運動服、排水集氣瓶＋實驗單　3 高一：制服外的實驗衣、微量滴定管、社團攤位　4 高一：最高、數據海報＋獎狀
+ */
 function drawTimelinePhoto(x, y, s, k) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  const bgs = ['#CFE6D8', '#D6E2F4', '#F4E1C8', '#E5D6F2', '#F8E4B0'];
+  const bgs = ['#F6E7C9', '#26335A', '#DCEBF2', '#E5D6F2', '#F8E4B0'];
   ctx.fillStyle = bgs[k]; ctx.fillRect(-48, -50, 96, 100);
-  const hgt = [44, 52, 62, 70, 76][k], uni = ['#E86A5A', '#F2C230', '#4E8C6A', '#2F4677', '#2F4677'][k];
-  // 小孩
-  ctx.fillStyle = uni; rr(-30, 46 - hgt * 0.55, 22, hgt * 0.55, 6); ctx.fill();
-  ctx.fillStyle = PAL.skin; ctx.beginPath(); ctx.arc(-19, 46 - hgt * 0.55 - 12, 12, 0, 7); ctx.fill();
-  ctx.fillStyle = PAL.hair; ctx.beginPath(); ctx.arc(-19, 46 - hgt * 0.55 - 16, 12, Math.PI, 0); ctx.fill();
-  if (k === 1) { ctx.fillStyle = '#F2C230'; ctx.beginPath(); ctx.ellipse(-19, 46 - hgt * 0.55 - 24, 15, 5, 0, 0, 7); ctx.fill(); }
-  // 道具
-  if (k === 0) { ctx.fillStyle = '#9B59B6'; rr(8, 10, 22, 30, 4); ctx.fill(); ctx.fillStyle = '#E58BD0'; ctx.fillRect(8, 10, 22, 10); }
-  if (k === 1) { ctx.fillStyle = '#8FA3C0'; ctx.beginPath(); ctx.arc(22, 20, 22, Math.PI, 0); ctx.fill(); ctx.fillRect(0, 20, 44, 26); }
-  if (k === 2) { ctx.fillStyle = '#E8EEF2'; poly([[12, -10], [24, -10], [24, 6], [36, 38], [0, 38], [12, 6]], '#E8EEF2', '#7A8590', 2); ctx.fillStyle = '#5DCAA5'; poly([[6, 26], [30, 26], [36, 38], [0, 38]], '#5DCAA5'); }
-  if (k === 3) { ctx.fillStyle = '#C0392B'; ctx.fillRect(4, -30, 4, 76); poly([[8, -30], [40, -22], [8, -12]], '#E8564A'); ctx.fillStyle = '#F7EFD9'; ctx.fillRect(0, 22, 44, 24); }
-  if (k === 4) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(2, -20, 42, 32); ctx.strokeStyle = '#C9A43B'; ctx.lineWidth = 3; ctx.strokeRect(5, -17, 36, 26); star5(23, -4, 7, '#F2C230'); }
+  if (k === 0) { ctx.fillStyle = '#E8D2A6'; ctx.fillRect(-48, 30, 96, 20); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(14, -40, 26, 20); ctx.fillStyle = '#BFD8EC'; ctx.fillRect(16, -38, 22, 16); } // 廚房的流理台與小窗
+  if (k === 3) { ctx.fillStyle = '#9B59B6'; ctx.fillRect(-48, -50, 96, 14); ctx.fillStyle = '#FFFFFF'; ctx.font = `bold 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('化學社', 0, -43); } // 招生攤位的布條
+  const hgt = [42, 52, 62, 70, 78][k], top = 46 - hgt * 0.55, hx = -21;
+  const uni = ['#FFFFFF', '#5B7FB8', '#3E8C5E', '#2F4677', '#2F4677'][k];
+  // 身體（小學是白上衣紅領巾、國中是綠運動服、高中是深藍制服；高一社團外面再套白色實驗衣）
+  ctx.fillStyle = uni; rr(hx - 11, top, 22, hgt * 0.55, 6); ctx.fill();
+  if (k === 0) { ctx.strokeStyle = '#C9C2B0'; ctx.lineWidth = 1.5; rr(hx - 11, top, 22, hgt * 0.55, 6); ctx.stroke(); poly([[hx - 5, top + 2], [hx + 5, top + 2], [hx, top + 9]], '#E8564A'); }
+  if (k === 2) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(hx - 11, top + 8, 22, 3); }
+  if (k === 3) { ctx.fillStyle = '#FFFFFF'; rr(hx - 13, top, 9, hgt * 0.55, 3); ctx.fill(); rr(hx + 4, top, 9, hgt * 0.55, 3); ctx.fill(); }
+  ctx.fillStyle = PAL.skin; ctx.beginPath(); ctx.arc(hx, top - 12, 12, 0, 7); ctx.fill();
+  ctx.fillStyle = PAL.hair; ctx.beginPath(); ctx.arc(hx, top - 16, 12, Math.PI, 0); ctx.fill();
+  if (k === 1) { // 畢旅帽＋護目鏡
+    ctx.fillStyle = '#F2C230'; ctx.beginPath(); ctx.arc(hx, top - 18, 12, Math.PI, 0); ctx.fill(); ctx.fillRect(hx - 2, top - 20, 18, 4);
+    ctx.fillStyle = 'rgba(140,200,240,0.85)'; rr(hx - 10, top - 15, 20, 7, 3); ctx.fill(); ctx.strokeStyle = '#2F4677'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  if (k === 0) { // 塑膠杯（紫高麗菜汁滴到檸檬水變粉紅）＋半顆檸檬
+    poly([[4, 6], [26, 6], [23, 34], [7, 34]], 'rgba(255,255,255,0.75)', '#9AA6AE', 1.5); poly([[6, 16], [24, 16], [23, 34], [7, 34]], '#D94A6A');
+    ctx.fillStyle = '#F2D84A'; ctx.beginPath(); ctx.arc(36, 34, 9, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#FFF6B0'; ctx.beginPath(); ctx.arc(36, 34, 6, Math.PI, 0); ctx.fill();
+  }
+  if (k === 1) { // 演示台上的彩色火焰
+    ctx.fillStyle = '#8FA3C0'; ctx.fillRect(4, 26, 40, 20); ctx.fillStyle = '#5A6280'; ctx.fillRect(20, 14, 8, 12);
+    [['#E8564A', 0, 26], ['#3BB273', 6, 20], ['#9B4DCA', 12, 14]].forEach(([c, dx, h]) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(14 + dx, 14); ctx.quadraticCurveTo(10 + dx, 14 - h * 0.5, 17 + dx, 14 - h); ctx.quadraticCurveTo(24 + dx, 14 - h * 0.5, 20 + dx, 14); ctx.closePath(); ctx.fill(); });
+  }
+  if (k === 2) { // 排水集氣：水槽裡倒放的集氣瓶，冒著泡泡；旁邊一張實驗單
+    ctx.fillStyle = 'rgba(120,180,220,0.6)'; ctx.fillRect(2, 22, 42, 22); ctx.strokeStyle = '#5A6280'; ctx.lineWidth = 2; ctx.strokeRect(2, 22, 42, 22);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)'; rr(14, -6, 18, 40, 4); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(120,180,220,0.6)'; ctx.fillRect(15, 12, 16, 21);
+    ctx.fillStyle = '#FFFFFF'; [[22, 8, 2.5], [25, 2, 2], [20, -1, 1.6]].forEach(([bx, by, r]) => { ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill(); });
+    ctx.save(); ctx.translate(-40, 30); ctx.rotate(-0.12); ctx.fillStyle = '#FFFBF2'; ctx.fillRect(0, 0, 16, 18); ctx.fillStyle = '#C9C2B0'; ctx.fillRect(2, 4, 12, 2); ctx.fillRect(2, 9, 10, 2); ctx.restore();
+  }
+  if (k === 3) { // 鐵架上的微量滴定管與錐形瓶，攤位的桌子
+    ctx.fillStyle = '#F7EFD9'; ctx.fillRect(-2, 30, 50, 16); ctx.fillStyle = '#5A6280'; ctx.fillRect(34, -30, 3, 60); ctx.fillRect(24, -20, 14, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(22, -28, 5, 40); ctx.strokeStyle = '#5A6280'; ctx.lineWidth = 1; ctx.strokeRect(22, -28, 5, 40); ctx.fillStyle = '#9B4DCA'; ctx.fillRect(23, -8, 3, 19);
+    poly([[18, 16], [30, 16], [30, 20], [38, 30], [10, 30], [18, 20]], '#1FA69A', '#5A6280', 1.5);
+  }
+  if (k === 4) { // 數據海報（變色範圍的長條圖）＋獎狀
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(2, -40, 42, 46); ctx.strokeStyle = '#8C6A4A'; ctx.lineWidth = 1.5; ctx.strokeRect(2, -40, 42, 46);
+    ['#D94A6A', '#9B4DCA', '#5B5FC7', '#1FA69A', '#A8C256'].forEach((c, i) => { const h = [10, 16, 22, 30, 18][i]; ctx.fillStyle = c; ctx.fillRect(7 + i * 7, 2 - h, 5, h); });
+    ctx.fillStyle = '#FFFBF2'; ctx.fillRect(4, 14, 30, 22); ctx.strokeStyle = '#C9A43B'; ctx.lineWidth = 2.5; ctx.strokeRect(6, 16, 26, 18); star5(19, 25, 5, '#F2C230');
+  }
+  ctx.restore();
+}
+/** 劇情 3 月曆縮圖的標記圈（讀 story3.js 的 calendar，和打開的月曆一致）。畫在已經移到月曆中心的座標裡 */
+function calendarMarks3() {
+  const C = STORY3.puzzles.calendar, cell = d => { const i = C.firstWeekday + d - 1; return [-50 + (i % 7) * 16.5, -38 + Math.floor(i / 7) * 21]; };
+  if (C.today) { const [cx, cy] = cell(C.today); ctx.fillStyle = 'rgba(242,194,48,0.45)'; ctx.fillRect(cx - 7, cy - 7, 14, 14); }
+  C.marks.forEach(m => { const [cx, cy] = cell(m.day); ctx.strokeStyle = m.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, 7); ctx.stroke(); });
+}
+/** 劇情 3 櫃子上的社團實驗盒與燒杯。ink＝描邊（強化版美術才有） */
+function labKit3(R, ink) {
+  const o = (w) => { if (ink) { ctx.strokeStyle = '#3A3340'; ctx.lineWidth = w; ctx.stroke(); } };
+  // 實驗盒：白底藍蓋，貼著燒瓶圖案和「化學社」
+  ctx.beginPath(); ctx.roundRect(1048, 262, 40, 32, 3); ctx.fillStyle = '#F4F1EA'; ctx.fill(); o(1.3);
+  ctx.beginPath(); ctx.roundRect(1046, 256, 44, 9, 2); ctx.fillStyle = '#4F7CB8'; ctx.fill(); o(1.2);
+  ctx.fillStyle = '#4F7CB8'; ctx.font = `bold 8px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('化學社', 1068, 286);
+  ctx.beginPath(); ctx.moveTo(1065, 268); ctx.lineTo(1071, 268); ctx.lineTo(1071, 272); ctx.lineTo(1075, 280); ctx.lineTo(1061, 280); ctx.lineTo(1065, 272); ctx.closePath(); ctx.fillStyle = '#9B4DCA'; ctx.fill();
+  // 燒杯：一開始是紫高麗菜汁（桃紅，偏酸），調好後是湖水藍綠
+  const c = R.titrationDone ? STORY3.puzzles.titration.card.color : STORY3.puzzles.titration.bands[0].color;
+  ctx.beginPath(); ctx.moveTo(1097, 278); ctx.lineTo(1098, 292); ctx.lineTo(1118, 292); ctx.lineTo(1119, 278); ctx.closePath(); ctx.fillStyle = c; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(1095, 266); ctx.lineTo(1097, 293); ctx.lineTo(1119, 293); ctx.lineTo(1121, 266); ctx.fillStyle = 'rgba(235,245,250,0.3)'; ctx.fill(); ctx.strokeStyle = ink ? '#3A3340' : '#7A8590'; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(1100, 270, 2, 18);
+}
+/** 劇情 3 桌上的修課路徑圖：排好前是只剩標題、留著膠帶痕的空白頁；排好後是五色的整張路徑圖 */
+function roadmap3(R, ink) {
+  ctx.save(); ctx.translate(630, 420); ctx.rotate(-0.05);
+  ctx.beginPath(); ctx.roundRect(-36, -12, 72, 18, 2); ctx.fillStyle = '#FFFDF6'; ctx.fill(); if (ink) { ctx.strokeStyle = '#3A3340'; ctx.lineWidth = 1.2; ctx.stroke(); } else { ctx.strokeStyle = '#C9BFA8'; ctx.lineWidth = 1; ctx.stroke(); }
+  if (R.bookSolved) {
+    ['#4F7CB8', '#4F7CB8', '#1D9E75', '#1D9E75', '#B5862D'].forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(-33 + i * 13.4, -9, 11, 4); ctx.fillStyle = 'rgba(90,98,128,0.35)'; ctx.fillRect(-33 + i * 13.4, -3, 11, 2); });
+    ctx.strokeStyle = '#E8564A'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, -2, 22, 5, 0, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#FFE27A'; ctx.fillRect(4, 0, 14, 5);
+  } else {
+    ctx.fillStyle = '#4F7CB8'; ctx.fillRect(-28, -9, 34, 4); // 標題
+    ctx.fillStyle = 'rgba(240,220,140,0.75)'; ctx.fillRect(-36, -13, 9, 5); ctx.fillRect(27, -13, 9, 5); ctx.fillRect(-36, 2, 9, 5); ctx.fillRect(27, 2, 9, 5); // 殘留的膠帶
+  }
   ctx.restore();
 }
 /** 社團合照縮圖 */

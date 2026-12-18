@@ -14,12 +14,14 @@
 const ROOM_LOGIC = {};
 
 // ---------------------------------------------------------------------------------------------
-// 劇情 3：餐桌（合照 → 月曆 → 密碼鎖、手冊碎片 → 拼圖、照片牆排序）
+// 劇情 3：餐桌（搬椅子拿合照 → 合照背面的色卡 → 滴定實驗；翻垃圾桶的紙條 → 修課路徑圖；照片牆排序）
+// 狀態對照文字稿附錄：hasSeenColorCard（合照翻面過）、titrationDone、hasStrips、bookSolved（roadmapDone）、wallSolved（photoWallDone）
 ROOM_LOGIC.story3 = {
   init(R, solved) {
-    Object.assign(R, { steam: true, hasPhoto: solved, photoSeen: solved, calendarSeen: solved, cabinetOpen: solved, chairMoved: solved, chairDrag: null,
-      trashTip: solved ? 1 : 0, lockShake2: 0, bookSolved: solved, wallSolved: solved, wallMess: [3, 0, 4, 1, 2] });
-    if (solved) { ['sill', 'chair', 'table', 'trash', 'cabinet'].forEach(k => R.found[k] = true); R.inv = [{ id: 'photo' }]; }
+    Object.assign(R, { steam: true, hasPhoto: solved, photoSeen: solved, hasSeenColorCard: solved, calendarSeen: solved,
+      titrOpened: solved, titrationDone: solved, titrVal: tune.titr_start, chairMoved: solved, chairDrag: null,
+      trashTip: solved ? 1 : 0, hasStrips: solved, stripOrder: null, bookSolved: solved, wallSolved: solved, wallMess: [3, 0, 4, 1, 2] });
+    if (solved) R.inv = [{ id: 'photo' }];
   },
   visible(s, R) {
     if (s.id === 'dadchair') return !R.chairMoved;
@@ -28,7 +30,11 @@ ROOM_LOGIC.story3 = {
   },
   interact(id, h, R, L) {
     switch (id) {
-      case 'cabinet': R.cabinetOpen ? catSay(L.cabinetOpen, 2) : openLock(); return;
+      case 'cabinet':
+        if (R.titrationDone) catSay(L.cabinetOpen, 2);
+        else if (!R.titrOpened) say([{ who: '阿澄（心裡）', text: L.cabinet }], openTitration); // 第一次：先說為什麼要做這個實驗
+        else openTitration();
+        return;
       case 'calendar': openCalendar(); return;
       case 'frame':
         if (R.hasPhoto) catSay(L.frameOpen, 2);
@@ -37,37 +43,260 @@ ROOM_LOGIC.story3 = {
         return;
       case 'book':
         if (R.bookSolved) showClue('redpen');
-        else if (R.frags < ST.frag.count) catSay(L.book + `<small>${L.bookNeed}（${R.frags}/${ST.frag.count}）</small>`, 4);
-        else openPuzzle();
+        else if (R.hasStrips) openStrips();
+        else catSay(L.book, 4);
         return;
       case 'wall': R.wallSolved ? openWallView() : openSort(); return;
       case 'trash':
-        if (!R.found.trash) { SFX.thump(1); gs.to(R, { trashTip: 1, duration: D(0.5), ease: 'bounce.out', onComplete: () => findFrag('trash', h) }); }
-        else catSay(L.trash, 2);
+        if (R.hasStrips) catSay(L.trashAgain, 2);
+        else if (!R.trashTip) { SFX.thump(1); gs.to(R, { trashTip: 1, duration: D(0.5), ease: 'bounce.out', onComplete: () => tipTrash3(h) }); }
         return;
-      case 'dadchair': catSay(R.chairMoved ? '椅子已經搬到櫃子前面了。' : L.chairDrag + '<small>按住椅子拖曳。</small>', 3); return;
+      case 'dadchair': catSay(R.chairMoved ? L.chairDone : L.chairDrag + `<small>${L.chairDragSub}</small>`, 3); return;
     }
     return false;
   },
   combine(item, id, R) {
-    if (item === 'photo') { if (id === 'cabinet') { openLock(); return; } if (id === 'calendar') { openCalendar(); return; } openPhoto(); return; }
-    if (item === 'frags' && id === 'book') { R.frags >= ST.frag.count ? openPuzzle() : catSay(`碎片還不夠（${R.frags}/${ST.frag.count}）。`, 3); return; }
+    if (item === 'photo') {
+      if (id === 'cabinet') { R.titrationDone ? catSay(ST.look.cabinetOpen, 2) : openTitration(); return; }
+      if (id === 'calendar') { openCalendar(); return; }
+      openPhoto(); return;
+    }
+    if (item === 'strips' && id === 'book') { R.bookSolved ? showClue('redpen') : R.hasStrips ? openStrips() : catSay(ST.look.stripsNeed, 3); return; }
     return false;
   },
   itemClick(id) { if (id === 'photo') { openPhoto(); return true; } return false; },
-  onUnlock() { openCabinet(); },
   pointerDown(s, e, x) { if (s.id === 'dadchair' && !state.room.chairMoved) { startChairDrag(e, x); return true; } return false; },
   objective(R) {
     if (!R.hasPhoto) return 'chair';
-    if (!R.photoSeen) return 'photo';
-    if (!R.cabinetOpen && !R.calendarSeen) return 'calendar';
-    if (!R.cabinetOpen) return 'lock';
-    if (R.frags < ST.frag.count) return 'frags';
+    if (!R.hasSeenColorCard) return 'photo';
+    if (!R.titrationDone) return R.titrOpened ? 'titrate' : 'lab';
+    if (!R.hasStrips) return 'strips';
     if (!R.bookSolved) return 'book';
     if (!R.wallSolved) return 'wall';
     return 'door';
   },
 };
+/** 劇情 3：垃圾桶翻倒後，一次撿到 5 條紙條，底下還有補習班傳單（誤導線索，不算進 3/3） */
+function tipTrash3(h) {
+  const R = state.room, L = ST.look; if (R.hasStrips) return;
+  R.hasStrips = true; SFX.snap(); addItem('strips', h);
+  catSay(L.trash);
+  giveClue(ST.misleadId, h.x + h.w / 2, h.y + h.h / 2);
+  catSay(L.stripsGot + `<small>${L.stripsGotSub}</small>`);
+}
+
+// ---- 劇情 3 機關 1：重現滴定變色實驗 ----
+/** 滴一次（純函式）：a = 'soda' 小蘇打水、'vinegar' 白醋、'reset' 倒掉重配。突躍區裡小蘇打水一次加比較多 */
+function titrStep(v, a) {
+  if (a === 'reset') return tune.titr_start;
+  if (a === 'vinegar') return Math.max(0, v - tune.titr_vinegar);
+  const jump = v >= tune.titr_jump_from && v <= tune.titr_jump_to;
+  return Math.min(100, v + (jump ? tune.titr_soda_jump : tune.titr_soda));
+}
+/** 數值落在哪一段色階（bands 照 max 由小到大） */
+function titrBand(v, bands = ST.puzzles.titration.bands) { return bands.find(b => v <= b.max) || bands[bands.length - 1]; }
+
+/**
+ * 劇情 3：重現變色實驗。左邊是燒杯和色階條（顏色同時有文字和游標，不必靠辨色），右邊是目標色卡。
+ * 合照還沒翻面時，色卡是虛線空框，「對照色卡完成」鎖住。調錯不扣分，可以滴白醋拉回或倒掉重配。
+ */
+function openTitration() {
+  const T = ST.puzzles.titration, R = state.room, card = R.hasSeenColorCard, bands = T.bands;
+  R.titrOpened = true;
+  const tgt = bands.find(b => b.target), tgtFrom = bands[bands.indexOf(tgt) - 1].max;
+  let prev = 0;
+  const segs = bands.map(b => { const w = b.max - prev; prev = b.max; return `<i style="flex:${w};background:${b.color}"></i>`; }).join('');
+  const html = `<h2>${T.title}</h2><p class="sub">${T.sub}</p>
+    <div class="ti">
+      <div class="ti-l">
+        <div class="ti-stage" id="tiStage">${titrStageSVG(titrBand(R.titrVal, bands).color)}</div>
+        <div class="ti-name">目前：<b id="tiName"></b></div>
+        <div class="ti-scale" aria-hidden="true">
+          ${card ? `<div class="ti-tgt" style="left:${tgtFrom}%;width:${tgt.max - tgtFrom}%"><span>目標</span></div>` : ''}
+          <div class="ti-bar">${segs}</div><div class="ti-cur" id="tiCur"></div>
+          <div class="ti-ends"><span>偏酸</span><span>偏鹼</span></div>
+        </div>
+      </div>
+      <div class="ti-r">${card
+        ? `<div class="ti-card"><div class="sw" style="background:${T.card.color}"></div><b>${T.card.name}</b></div>`
+        : `<div class="ti-card none"><span>${T.noCard}</span></div>`}</div>
+    </div>
+    <div class="ti-msg" id="tiMsg" role="status"></div>
+    <div class="row ti-btns">
+      <button class="btn ghost" data-a="vinegar">${T.btn.vinegar}</button><button class="btn ghost" data-a="soda">${T.btn.soda}</button>
+      <button class="btn ghost" data-a="reset">${T.btn.reset}</button><button class="btn warm" id="tiOk"${card ? '' : ' disabled title="還沒有目標色卡"'}>${T.btn.check}</button>
+    </div>`;
+  const m = openModal(html, { style: 'width:820px' });
+  const liq = m.querySelector('#tiLiq'), stage = m.querySelector('#tiStage'), msg = m.querySelector('#tiMsg');
+  let busy = false;
+  const line = b => b.target && !card ? b.lineNoCard : b.line;
+  function paint() {
+    const b = titrBand(R.titrVal, bands);
+    if (liq) liq.style.fill = b.color;
+    m.querySelector('#tiName').textContent = b.name;
+    m.querySelector('#tiCur').style.left = R.titrVal + '%';
+    msg.textContent = line(b);
+  }
+  function wobble() { const g = m.querySelector('#tiBeaker'); if (g && !RM()) gs.fromTo(g, { rotation: -2.5 }, { rotation: 0, duration: 0.5, ease: 'elastic.out(1,0.35)', transformOrigin: '50% 100%' }); }
+  /** 液滴從滴管落進燒杯，落下後才變色（減少動態效果：不播液滴，直接淡入新顏色） */
+  function drop(a) {
+    sfxTone(a === 'soda' ? 1180 : 980, 0.06, 'sine', 0.1);
+    if (RM()) { paint(); return; }
+    const d = document.createElement('div'); d.className = 'ti-drop ' + a; stage.append(d);
+    gs.fromTo(d, { y: 0, opacity: 1 }, { y: 104, duration: tune.titr_drop_time, ease: 'power2.in', onComplete: () => { d.remove(); sfxTone(620, 0.08, 'sine', 0.08); paint(); wobble(); } });
+  }
+  m.querySelectorAll('[data-a]').forEach(btn => btn.onclick = () => {
+    if (busy) return; const a = btn.dataset.a;
+    R.titrVal = titrStep(R.titrVal, a);
+    if (a === 'reset') {
+      SFX.water(); setTimeout(() => SFX.water(), 140);
+      if (liq && !RM()) gs.fromTo(liq, { opacity: 0.15 }, { opacity: 1, duration: 0.6, ease: 'power1.out' });
+      paint();
+    } else drop(a);
+  });
+  m.querySelector('#tiOk').onclick = () => {
+    if (busy || !card) return;
+    const b = titrBand(R.titrVal, bands);
+    if (!b.target) {
+      SFX.wrong(); msg.textContent = line(b);
+      if (!RM()) gs.fromTo(m.querySelector('.ti-card'), { x: -8 }, { x: 0, duration: 0.4, ease: 'elastic.out(1,0.3)' });
+      return;
+    }
+    busy = true; R.titrationDone = true; SFX.chime();
+    m.querySelectorAll('.ti-btns button').forEach(x => x.disabled = true);
+    m.querySelector('.ti').classList.add('ok');
+    setTimeout(() => { closeModal(m); say(T.done, () => giveClue(T.clue, ...T.at)); }, 900);
+  };
+  paint();
+}
+/** 實驗台：白醋、燒杯（id="tiLiq" 是液體，c 是打開時的顏色）、小蘇打水。300×230 */
+function titrStageSVG(c) {
+  return `<svg viewBox="0 0 300 230" width="300" height="230" style="display:block;overflow:visible">
+    <ellipse cx="150" cy="222" rx="140" ry="7" fill="rgba(60,50,40,0.12)"/>
+    <g><rect x="14" y="132" width="42" height="86" rx="8" fill="#F3EBC8" stroke="#8C6A4A" stroke-width="2"/><rect x="24" y="116" width="22" height="18" rx="3" fill="#C9B38A" stroke="#8C6A4A" stroke-width="2"/>
+      <rect x="18" y="160" width="34" height="30" rx="3" fill="#fff"/><text x="35" y="180" font-size="13" text-anchor="middle" fill="#8A5A1E" font-weight="bold">白醋</text></g>
+    <g><rect x="244" y="132" width="42" height="86" rx="8" fill="#FFFFFF" stroke="#7A8590" stroke-width="2"/><rect x="254" y="116" width="22" height="18" rx="3" fill="#9AA6AE" stroke="#7A8590" stroke-width="2"/>
+      <rect x="246" y="156" width="38" height="40" rx="3" fill="#E8EEF2"/><text x="265" y="173" font-size="12" text-anchor="middle" fill="#2F4677" font-weight="bold">小蘇打</text><text x="265" y="189" font-size="12" text-anchor="middle" fill="#2F4677" font-weight="bold">水</text></g>
+    <g id="tiBeaker">
+      <path d="M86 64 L92 206 Q94 220 108 220 L192 220 Q206 220 208 206 L214 64 Z" fill="rgba(235,245,250,0.5)"/>
+      <path id="tiLiq" d="M92 128 L94 206 Q95 216 106 216 L194 216 Q205 216 206 206 L208 128 Z" fill="${c}" style="fill:${c};transition:fill .6s ease"/>
+      <path d="M86 64 L92 206 Q94 220 108 220 L192 220 Q206 220 208 206 L214 64" fill="none" stroke="#5A6280" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M80 62 Q86 58 92 62 M208 62 Q214 58 220 62" stroke="#5A6280" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <g stroke="#5A6280" stroke-width="2" opacity=".55"><path d="M196 100 h10 M198 130 h8 M196 160 h10 M198 190 h8"/></g>
+      <path d="M100 76 L102 124" stroke="rgba(255,255,255,0.8)" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g><rect x="140" y="-6" width="20" height="30" rx="6" fill="#E8786E" stroke="#8C4A3E" stroke-width="2"/><path d="M144 24 L156 24 L152 46 L148 46 Z" fill="rgba(235,245,250,0.85)" stroke="#5A6280" stroke-width="2"/></g>
+  </svg>`;
+}
+
+// ---- 劇情 3 機關 2：重組被撕碎的自然組修課路徑圖 ----
+/** 交換兩格（純函式，回傳新陣列） */
+function stripSwap(order, a, b) { const o = order.slice(); [o[a], o[b]] = [o[b], o[a]]; return o; }
+/** 幾格放對了：第 i 格放的正好是第 i 條 */
+function stripsRight(order) { return order.filter((k, i) => k === i).length; }
+
+const STRIP_W = 120, STRIP_GAP = 10;
+/**
+ * 修課路徑圖整頁（600×400），每條紙條只露出自己那 120 px。
+ * 紅筆圈跨第 1～3 條、便利貼被撕成第 2、3 條兩半、底部箭頭貫穿五條：排對時接縫會對齊。
+ * class="arw" 是箭頭：所在的紙條放對時變亮。
+ */
+function stripsPageSVG(S) {
+  const ink = '#26304F', W = STRIP_W;
+  const chip = (cx, y, t, c, strong) => `<rect x="${cx - 44}" y="${y}" width="88" height="28" rx="6" fill="#fff" stroke="${c}" stroke-width="2"/><text x="${cx}" y="${y + 19}" font-size="14" fill="${ink}" text-anchor="middle"${strong ? ' font-weight="bold"' : ''}>${t}</text>`;
+  const filler = (x0, y0, n) => Array.from({ length: n }, (_, j) => `<rect x="${x0 + 16}" y="${y0 + j * 14}" width="${W - 32 - (j % 2) * 18}" height="5" rx="2" fill="#E4DCCB"/>`).join('');
+  const cols = S.cols.map((c, i) => {
+    const x0 = i * W, cx = x0 + W / 2;
+    let g = `<rect x="${x0 + 8}" y="14" width="${W - 16}" height="32" rx="6" fill="${c.color}"/><text x="${cx}" y="35" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">${c.head}</text>`;
+    c.items.forEach((t, j) => g += chip(cx, 62 + j * 42, t, c.color));
+    if (c.ring) g += chip(cx, 176, c.ring, c.color, true);
+    if (!c.items.length) g += filler(x0, 70, 5);
+    if (!c.ring && c.items.length <= 2) g += filler(x0, 162, 4);
+    return g;
+  }).join('');
+  const [nl, nr] = S.note, hand = `font-family="'Kaiti TC','BiauKai',serif" font-size="17" fill="#5A4410"`;
+  return `<svg viewBox="0 0 600 400" width="600" height="400" style="display:block">
+    <rect width="600" height="400" fill="#FFFDF6"/>
+    ${cols}
+    <ellipse cx="300" cy="190" rx="172" ry="36" fill="none" stroke="#E8564A" stroke-width="4"/>
+    <ellipse cx="301" cy="191" rx="168" ry="33" fill="none" stroke="#E8564A" stroke-width="2.2" transform="rotate(-1.4 300 190)" opacity=".85"/>
+    <g transform="rotate(-2 360 286)"><rect x="250" y="246" width="220" height="80" fill="#FFE27A"/><rect x="250" y="246" width="220" height="12" fill="#F5D45E"/>
+      <text x="258" y="282" ${hand}>${nl[0]}</text><text x="258" y="310" ${hand}>${nl[1]}</text>
+      <text x="366" y="282" ${hand}>${nr[0]}</text><text x="366" y="310" ${hand}>${nr[1]}</text></g>
+    <g class="arw" fill="none" stroke-width="4" stroke-linecap="round"><path d="M48 366 H288 M342 366 H576"/></g>
+    <g class="arwf"><path d="M288 356 L304 366 L288 376 Z M576 356 L592 366 L576 376 Z"/>
+      <text x="12" y="371" font-size="15" font-weight="bold">${S.arrow[0]}</text><text x="308" y="371" font-size="15" font-weight="bold">${S.arrow[1]}</text></g>
+  </svg>`;
+}
+/** 撕過的紙邊：左右兩邊鋸齒，每一條的齒都不一樣（固定的，不用亂數） */
+function stripTorn(k) {
+  const L = [], Rr = [];
+  for (let j = 0; j <= 20; j++) { const y = j * 20; L.push(`${1 + ((k * 31 + j * 17) % 4)}px ${y}px`); Rr.unshift(`${STRIP_W - 1 - ((k * 23 + j * 11) % 4)}px ${y}px`); }
+  return `polygon(${L.join(',')},${Rr.join(',')})`;
+}
+/**
+ * 劇情 3：把 5 條紙條排回原樣。點一條選取、再點另一條互換（再點同一條取消）；也可以左右拖曳；
+ * 鍵盤 ←／→ 移動、Enter 選取或交換。放對的那條底部箭頭會亮；五條都對了自動完成（沒有送出鈕）。
+ * 排到一半關掉，下次打開還是原來的樣子（state.room.stripOrder）。
+ */
+function openStrips() {
+  const S = ST.puzzles.strips, R = state.room, n = S.cols.length;
+  let order = (R.stripOrder || S.start).slice(), sel = null, cur = 0, kb = false, done = false; // kb：用過方向鍵才顯示鍵盤游標
+  const page = stripsPageSVG(S), slotX = i => 4 + i * (STRIP_W + STRIP_GAP), wrapW = slotX(n) - STRIP_GAP + 4;
+  const m = openModal(`<h2>${S.title}</h2><p class="sub">${S.sub}</p>
+    <div class="stw" id="stw" style="width:${wrapW}px">${S.cols.map((_, k) => `<div class="rstrip" data-k="${k}" data-drag="1"><div class="stc" style="clip-path:${stripTorn(k)}"><div style="margin-left:${-k * STRIP_W}px">${page}</div></div></div>`).join('')}</div>
+    <p class="sub" style="text-align:center;margin-top:6px">${S.keys}</p><div class="err" id="stMsg" style="text-align:center"></div>`,
+  { style: `width:${wrapW + 80}px`, onClose: () => removeEventListener('keydown', key, true) });
+  const wrap = m.querySelector('#stw'), el = k => wrap.querySelector(`.rstrip[data-k="${k}"]`), msg = m.querySelector('#stMsg');
+  function layout(animate) {
+    order.forEach((k, i) => {
+      const e = el(k), x = done ? (wrapW - n * STRIP_W) / 2 + i * STRIP_W : slotX(i);
+      if (animate && !RM()) gs.to(e, { left: x, duration: D(0.25), ease: 'power2.out' }); else e.style.left = x + 'px';
+      e.classList.toggle('ok', k === i); e.classList.toggle('sel', sel === i); e.classList.toggle('cur', kb && cur === i && !done);
+    });
+  }
+  function swap(a, b) {
+    order = stripSwap(order, a, b); R.stripOrder = order.slice(); SFX.snap(); layout(true);
+    if (stripsRight(order) === n) { done = true; setTimeout(finish, 600); }
+  }
+  function pick(i) {
+    if (done) return;
+    if (sel == null) { sel = i; SFX.click(); }
+    else if (sel === i) { sel = null; SFX.click(); }
+    else { const a = sel; sel = null; swap(a, i); return; }
+    layout(false);
+  }
+  S.cols.forEach((_, k) => {
+    const e = el(k);
+    e.addEventListener('pointerdown', ev => {
+      if (done) return; ev.preventDefault(); ev.stopPropagation();
+      const [sx] = toLogical(ev.clientX, ev.clientY), from = order.indexOf(k), x0 = slotX(from); let moved = false;
+      const mv = e2 => { const [x] = toLogical(e2.clientX, e2.clientY); if (!moved && Math.abs(x - sx) > 6) { moved = true; e.classList.add('drag'); } if (moved) e.style.left = (x0 + x - sx) + 'px'; };
+      const up = e2 => {
+        removeEventListener('pointermove', mv); removeEventListener('pointerup', up); e.classList.remove('drag');
+        if (!moved) { cur = from; pick(from); return; }
+        const [x] = toLogical(e2.clientX, e2.clientY), to = Math.max(0, Math.min(n - 1, Math.round((x0 + x - sx - 4) / (STRIP_W + STRIP_GAP))));
+        sel = null; cur = to;
+        if (to === from) layout(true); else swap(from, to);
+      };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    });
+  });
+  function key(e) {
+    if (!m.isConnected || done) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (kb) cur = Math.max(0, Math.min(n - 1, cur + (e.key === 'ArrowLeft' ? -1 : 1))); kb = true; layout(false); }
+    else if (e.key === 'Enter' || e.key === ' ') { kb = true; pick(cur); }
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  }
+  addEventListener('keydown', key, true);
+  function finish() {
+    SFX.chime(); wrap.classList.add('done'); layout(true);
+    msg.innerHTML = `<span style="color:#26304F">${S.done}</span>`;
+    setTimeout(() => { closeModal(m); R.bookSolved = true; removeItem('strips'); giveClue(S.clue, ...S.from); }, 2000);
+  }
+  layout(false);
+}
 
 // ---------------------------------------------------------------------------------------------
 // 劇情 1：阿澄的房間。爸爸關了燈，房間很暗：先拿到床上的手機，打開手電筒，光跟著游標或手指走，

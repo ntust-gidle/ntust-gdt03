@@ -70,6 +70,7 @@ const ICON = {
   cutter: '<svg viewBox="0 0 40 40"><rect x="8" y="16" width="22" height="9" rx="2" fill="#F2C230" transform="rotate(-30 20 20)"/><path d="M27 9 l8 -5 l-3 8z" fill="#CFD5DC"/></svg>',
   photo: '<svg viewBox="0 0 40 40"><rect x="4" y="8" width="32" height="24" rx="2" fill="#fff" stroke="#8C6A4A" stroke-width="2"/><rect x="7" y="11" width="26" height="15" fill="#BCD9EE"/><circle cx="13" cy="18" r="3" fill="#F2C9A5"/><circle cx="20" cy="17" r="3" fill="#F2C9A5"/><circle cx="27" cy="18" r="3" fill="#F2C9A5"/></svg>',
   frags: '<svg viewBox="0 0 40 40"><path d="M6 10 l14 -3 l3 12 l-15 4z" fill="#EEF2F8" stroke="#7FA3CF" stroke-width="2"/><path d="M20 22 l14 -2 l-1 13 l-12 1z" fill="#EEF2F8" stroke="#7FA3CF" stroke-width="2"/></svg>',
+  strips: '<svg viewBox="0 0 40 40"><g stroke="#8C6A4A" stroke-width="1.5"><path d="M5 6 h6 l-1 28 h-6z" fill="#FFFDF6"/><path d="M12 7 h6 l1 27 h-6z" fill="#FFFDF6"/><path d="M20 6 h6 l-1 28 h-6z" fill="#FFFDF6"/><path d="M27 7 h7 l1 27 h-7z" fill="#FFFDF6"/></g><path d="M9 20 q12 -9 22 0 q-10 9 -22 0" stroke="#E8564A" stroke-width="2" fill="none"/><rect x="19" y="24" width="12" height="8" fill="#FFE27A"/><path d="M6 31 h28" stroke="#F2A93B" stroke-width="2"/></svg>',
   cat: '<svg viewBox="0 0 80 80"><path d="M14 66 q-10-6-6-20" stroke="#E8A35C" stroke-width="6" fill="none" stroke-linecap="round"/><ellipse cx="38" cy="56" rx="20" ry="18" fill="#E8A35C"/><ellipse cx="44" cy="60" rx="8" ry="12" fill="#FFF3E2"/><circle cx="42" cy="30" r="16" fill="#E8A35C"/><path d="M28 24 l2-16 l9 9z M56 24 l-2-16 l-9 9z" fill="#E8A35C"/><path d="M31 21 l1-8 l5 5z M53 21 l-1-8 l-5 5z" fill="#F2B8A0"/><path d="M33 31 q3-4 6 0 M45 31 q3-4 6 0" stroke="#3A2A1E" stroke-width="2.4" fill="none"/><path d="M40 36 l4 0 l-2 2.5z" fill="#C0605A"/></svg>',
   pause: '<svg viewBox="0 0 32 32"><rect x="8" y="7" width="5" height="18" rx="2" fill="#5A6280"/><rect x="19" y="7" width="5" height="18" rx="2" fill="#5A6280"/></svg>',
   coin: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="#E8B04A"/><circle cx="15" cy="15" r="8.5" fill="#FAD27A"/><path d="M12 11 h6 M15 11 v9 M11.5 15.5 h7" stroke="#B5862D" stroke-width="2.2" stroke-linecap="round"/></svg>',
@@ -538,7 +539,7 @@ function enterStory(id = SID) {
     if (prog.doneBy[SID]) {
       state.replay = true; state.room = makeRoom(true); state.mode = 'room'; state.usedHint = true;
       setMusic('room'); buildInv();
-      setTimeout(() => catSay(state.room.hasMirror && !state.room.sealOpen ? `學會了「傾聽之鏡」，房間裡好像有什麼不一樣了。<small>${ST.seal.glowHint}點技能欄的鏡子，再點它。</small>` : '房間還是老樣子。點門可以再談一次，看看不一樣的結局。', 8), 600);
+      setTimeout(() => catSay(state.room.hasMirror && !state.room.sealOpen ? ((ST.lines && ST.lines.reenterMirror) || `學會了「傾聽之鏡」，房間裡好像有什麼不一樣了。<small>${ST.seal.glowHint}點技能欄的鏡子，再點它。</small>`) : '房間還是老樣子。點門可以再談一次，看看不一樣的結局。', 8), 600);
     } else {
       state.replay = false; state.room = makeRoom(false); state.mode = 'intro'; state.usedHint = false; state.hintTier = {};
       setMusic('quiet');
@@ -614,7 +615,7 @@ function openEmotion() {
     state.emotions = picks.slice(); closeModal(m);
     const lines = picks.map(id => { const e = ST.emotions.find(x => x.id === id); return { who: '阿澄（心裡）', text: `（${e.name}）${e.line}` }; });
     if (picks.length === 2) lines.push({ who: '阿澄（心裡）', text: ST.mixedLine });
-    lines.push({ who: '', text: '先看看這個房間吧。也許藏著那句話沒說完的部分。' });
+    lines.push({ who: '', text: (ST.lines && ST.lines.enterRoom) || '先看看這個房間吧。也許藏著那句話沒說完的部分。' });
     say(lines, startRoom);
   });
 }
@@ -782,22 +783,22 @@ function takePhoto() {
   const R = state.room; state.busy = true;
   gs.to(R, { heroLift: 62, duration: D(0.35), ease: 'power2.out', onComplete: () => {
     R.hasPhoto = true; SFX.snap(); addItem('photo', HOTSPOTS.find(o => o.id === 'frame'));
-    catSay(ST.look.frameChair + '<small>點背包裡的合照，仔細看看。</small>', 5);
+    catSay(ST.look.frameChair + `<small>${ST.look.frameChairSub || '點背包裡的合照，仔細看看。'}</small>`, 5);
     gs.to(R, { heroLift: 0, duration: D(0.35), delay: D(0.3), ease: 'power2.in', onComplete: () => { state.busy = false; } });
   } });
 }
-/** 家裡的月曆：好幾個標記，只有一個和合照對得上 */
+/** 家裡的月曆：每個人寫的行程（劇情 3 的環境細節；today 是故事發生的那一天，底色淡淡標出來） */
 function openCalendar() {
-  const C = ST.puzzles.calendar, R = state.room; R.calendarSeen = true;
+  const C = ST.puzzles.calendar, R = state.room, first = !R.calendarSeen; R.calendarSeen = true;
   const cells = [];
   ['日', '一', '二', '三', '四', '五', '六'].forEach(d => cells.push(`<div style="font-weight:bold;color:#8A5A1E;text-align:center">${d}</div>`));
   for (let i = 0; i < C.firstWeekday; i++) cells.push('<div></div>');
   for (let d = 1; d <= C.days; d++) {
     const mk = C.marks.find(m => m.day === d);
-    cells.push(`<div style="height:62px;border:1px solid #E2D3B5;border-radius:6px;padding:3px 5px;position:relative;background:#fff"><span style="font-size:15px">${d}</span>${mk ? `<div style="position:absolute;inset:0;border:2.5px solid ${mk.color};border-radius:50%;margin:4px 8px;opacity:.75"></div><div style="font-size:${mk.small ? 13 : 15}px;color:${mk.color};font-weight:bold;text-align:center;font-family:'Kaiti TC','BiauKai',serif">${mk.text}</div>` : ''}</div>`);
+    cells.push(`<div style="height:62px;border:1px solid #E2D3B5;border-radius:6px;padding:3px 5px;position:relative;background:${d === C.today ? '#FFF3D0' : '#fff'}"><span style="font-size:15px">${d}</span>${mk ? `<div style="position:absolute;inset:0;border:2.5px solid ${mk.color};border-radius:50%;margin:4px 8px;opacity:.75"></div><div style="font-size:${mk.small ? 12 : 15}px;line-height:1.15;color:${mk.color};font-weight:bold;text-align:center;font-family:'Kaiti TC','BiauKai',serif">${mk.small ? mk.text.replace('：', '：<br>') : mk.text}</div>` : ''}</div>`);
   }
   openModal(`<h2>2026 年 10 月</h2><p class="sub">${ST.look.calendar}</p><div style="display:grid;grid-template-columns:repeat(7,78px);gap:5px;margin-top:8px">${cells.join('')}</div>`, { style: 'width:620px' });
-  if (R.photoSeen && !R.cabinetOpen) setTimeout(() => catSay('好多縮寫……哪一個跟合照有關？', 3), 500);
+  if (first && C.cat) setTimeout(() => catSay(C.cat, 3), 500);
 }
 /** 找到房間裡藏的錢（和解謎分開，只拿得到一次） */
 function findMoney(m, h) {
@@ -962,7 +963,7 @@ function flyClue(id, x, y) {
   }
   toast(`得到線索卡：<b>${clueData(id).name}</b>`);
 }
-function showClue(id) { const m = openModal(`<div style="display:flex;gap:20px;align-items:center">${cardHTML(id)}<div style="max-width:380px"><h2>${clueData(id).name}</h2><p>${clueData(id).text}</p>${clueData(id).mislead ? '<p class="sub">這張線索好像跟其他線索說的不太一樣……</p>' : ''}</div></div>`); }
+function showClue(id) { const m = openModal(`<div style="display:flex;gap:20px;align-items:center">${cardHTML(id)}<div style="max-width:380px"><h2>${clueData(id).name}</h2><p>${clueData(id).text}</p>${clueData(id).mislead ? `<p class="sub">${(ST.lines && ST.lines.misleadNote) || '這張線索好像跟其他線索說的不太一樣……'}</p>` : ''}</div></div>`); }
 function flyIcon(svg, x, y, toSel) {
   if (RM()) return;
   const el = document.createElement('div'); el.innerHTML = svg; el.style.cssText = `position:absolute;left:${x - 24}px;top:${y - 24}px;width:48px;height:48px;z-index:30`;
@@ -986,116 +987,30 @@ function bumpTool(id, plus) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 機關：密碼鎖（文字與密碼在 storyN.js 的 puzzles.lock；打開後交給 ROOM_LOGIC.onUnlock）
-function openLock() {
-  const K = ST.puzzles.lock, n = tune.lock_digits, code = K.code.padStart(n, '0').slice(-n), digits = new Array(n).fill(0);
-  const html = `<h2>${K.title}</h2><p class="sub">${n} 位數。${K.sub}也可以直接用鍵盤打數字。</p>
-    <div class="lockrow">${digits.map((_, i) => `<div class="dial"><button class="arrow" data-u="${i}" aria-label="加一"></button><div class="d" id="d${i}">0</div><button class="arrow dn" data-d="${i}" aria-label="減一"></button></div>`).join('')}</div>
-    <div class="err" id="lockErr" style="text-align:center"></div><div class="row" style="justify-content:center"><button class="btn warm" id="lockTry">打開看看</button></div>`;
-  const m = openModal(html); let cursor = 0;
-  const draw = () => digits.forEach((v, i) => m.querySelector('#d' + i).textContent = v);
-  m.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { const i = +b.dataset.u; digits[i] = (digits[i] + 1) % 10; draw(); SFX.click(); });
-  m.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const i = +b.dataset.d; digits[i] = (digits[i] + 9) % 10; draw(); SFX.click(); });
-  const key = e => { if (/^\d$/.test(e.key)) { digits[cursor] = +e.key; cursor = (cursor + 1) % n; draw(); SFX.click(); } if (e.key === 'Enter') tryIt(); };
-  addEventListener('keydown', key); m._close = () => removeEventListener('keydown', key);
-  const tryIt = () => {
-    if (digits.join('') === code) {
-      SFX.unlock(); state.shake = 0.3; removeEventListener('keydown', key);
-      m.querySelector('.lockrow').style.filter = 'drop-shadow(0 0 12px #FFD27A)';
-      setTimeout(() => { closeModal(m); LG().onUnlock(); }, 500);
-    } else {
-      SFX.wrong(); m.querySelector('#lockErr').textContent = K.fail;
-      if (!RM()) gs.fromTo(m.querySelector('.lockrow'), { x: -10 }, { x: 0, duration: 0.4, ease: 'elastic.out(1,0.3)' });
-    }
-  };
-  m.querySelector('#lockTry').onclick = tryIt;
-}
-
-function openCabinet() {
-  const R = state.room; R.cabinetOpen = true; SFX.open();
-  say([{ who: '阿澄（心裡）', text: ST.puzzles.cabinetLine }], () => {
-    giveClue('notes', 1068, 400);
-    setTimeout(() => findFrag('cabinet', HOTSPOTS.find(o => o.id === 'cabinet')), 2400);
-  });
-}
-
-// ---------------------------------------------------------------------------------------------
 // 翻看合照
 function withCtx(c2, fn) { const keep = ctx; ctx = c2; try { fn(); } finally { ctx = keep; } }
+/** 劇情 3 的社團合照：點照片翻面。背面夾著老師畫的目標色卡，第一次翻到背面就記住（滴定實驗才對照得了） */
 function openPhoto() {
-  const m = openModal(`<h2>化學實驗社的合照</h2><p class="sub">點照片翻面。</p><div class="flip"><div class="in"><div class="f"><canvas width="400" height="280" style="width:100%;height:100%"></canvas></div><div class="b"><div style="font-size:28px">${ST.puzzles.photoBack}</div><div style="font-size:18px;margin-top:14px;color:#8C6A4A">（沒有寫日期）</div></div></div></div>`);
+  const P = ST.puzzles, sw = P.titration.card.color;
+  const m = openModal(`<h2>${P.photoTitle}</h2><p class="sub">${P.photoSub}</p><div class="flip"><div class="in"><div class="f"><canvas width="400" height="280" style="width:100%;height:100%"></canvas></div><div class="b"><div style="font-size:28px">${P.photoBack}</div><div class="cardclip"><i style="background:${sw}"></i><span>${P.titration.card.name}</span></div><div style="font-size:16px;margin-top:8px;color:#8C6A4A">${P.photoCard}</div></div></div></div>`);
   const cv = m.querySelector('canvas'), c2 = cv.getContext('2d');
   withCtx(c2, () => { c2.fillStyle = '#BCD9EE'; c2.fillRect(0, 0, 400, 280); c2.fillStyle = '#9FC3E0'; c2.fillRect(0, 180, 400, 100); c2.fillStyle = '#F7EFD9'; c2.fillRect(70, 26, 260, 46); c2.strokeStyle = '#1D9E75'; c2.lineWidth = 3; c2.strokeRect(70, 26, 260, 46); c2.fillStyle = '#1D9E75'; c2.font = `bold 28px ${FONT}`; c2.textAlign = 'center'; c2.fillText(ST.puzzles.photoBanner, 200, 60); drawGroupPhotoMini(200, 170, 4); });
-  let flipped = false;
-  if (!state.room.photoSeen) { state.room.photoSeen = true; setTimeout(() => catSay('布條上寫著「CSF 2026」……這個縮寫，好像在家裡哪裡看過？', 5), 500); }
+  let flipped = false; state.room.photoSeen = true;
   m.querySelector('.flip').onclick = () => {
     flipped = !flipped; SFX.page();
     gs.to(m.querySelector('.in'), { rotationY: flipped ? 180 : 0, duration: D(0.6), ease: 'power2.inOut' });
-    
+    if (flipped && !state.room.hasSeenColorCard) { state.room.hasSeenColorCard = true; setTimeout(() => catSay(P.photoCat, 5), 600); }
   };
 }
 
 // ---------------------------------------------------------------------------------------------
-// 機關 2：隱藏物件已在房間裡；機關 3：拼圖（科系手冊）
-const PIECES = [
-  [[0, 0], [170, 0], [150, 120], [0, 140]],
-  [[170, 0], [300, 0], [300, 150], [150, 120]],
-  [[0, 140], [150, 120], [160, 250], [0, 260]],
-  [[150, 120], [300, 150], [300, 270], [160, 250]],
-  [[0, 260], [160, 250], [300, 270], [300, 380], [0, 380]],
-];
-function openPuzzle() {
-  const P = ST.puzzles.jigsaw, slot = [600, 10];
-  const m = openModal(`<h2>${P.title}</h2><p class="sub">把左邊的碎片拖到右邊的框裡，靠近對的位置就會吸住。</p><div class="pz" style="width:920px"><div class="page" style="left:600px"></div></div><div class="err" id="pzMsg"></div>`);
-  const pz = m.querySelector('.pz'); let placed = 0;
-  const taken = [];
-  PIECES.forEach((pts, i) => {
-    const minx = Math.min(...pts.map(p => p[0])), maxx = Math.max(...pts.map(p => p[0])), miny = Math.min(...pts.map(p => p[1])), maxy = Math.max(...pts.map(p => p[1]));
-    const bw = maxx - minx, bh = maxy - miny;
-    let best = null, bestO = 1e9; // 散開擺放：試幾個位置，挑重疊最少的
-    for (let k = 0; k < 40; k++) {
-      const x = 4 + rng() * (560 - bw), y = 4 + rng() * (400 - bh);
-      const o = taken.reduce((s, r) => s + Math.max(0, Math.min(x + bw, r[0] + r[2]) - Math.max(x, r[0])) * Math.max(0, Math.min(y + bh, r[1] + r[3]) - Math.max(y, r[1])), 0);
-      if (o < bestO) { bestO = o; best = [x, y]; }
-    }
-    taken.push([best[0], best[1], bw, bh]);
-    const px = best[0] - minx, py = best[1] - miny;
-    const d = document.createElement('div'); d.className = 'piece'; d.style.left = px + 'px'; d.style.top = py + 'px';
-    d.innerHTML = `<div class="pc" style="clip-path:polygon(${pts.map(p => `${p[0]}px ${p[1]}px`).join(',')})">${P.page}</div>`;
-    pz.append(d);
-    let pos = [px, py], done = false;
-    d.querySelector('.pc').addEventListener('pointerdown', e => {
-      if (done) return; e.preventDefault(); e.stopPropagation();
-      const [sx, sy] = toLogical(e.clientX, e.clientY), start = pos.slice(); pz.append(d); SFX.click();
-      const mv = ev => { const [x, y] = toLogical(ev.clientX, ev.clientY); pos = [start[0] + x - sx, start[1] + y - sy]; d.style.left = pos[0] + 'px'; d.style.top = pos[1] + 'px'; };
-      const up = () => {
-        removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
-        if (Math.hypot(pos[0] - slot[0], pos[1] - slot[1]) < tune.snap_distance) {
-          done = true; pos = slot.slice(); SFX.snap(); placed++;
-          gs.to(d, { left: slot[0], top: slot[1], duration: D(0.18), ease: 'power2.out' });
-          d.querySelector('.pc').style.filter = 'none'; d.querySelector('.pc').style.cursor = 'default';
-          if (placed === PIECES.length) finish();
-        }
-      };
-      addEventListener('pointermove', mv); addEventListener('pointerup', up);
-    });
-  });
-  function finish() {
-    SFX.chime();
-    const pg = m.querySelector('.page'); pg.style.border = '3px solid #FFD27A'; pg.style.boxShadow = '0 0 30px 10px rgba(255,210,122,.6)';
-    m.querySelector('#pzMsg').innerHTML = `<span style="color:#26304F">${P.done}</span>`;
-    setTimeout(() => { closeModal(m); const R = state.room; R.bookSolved = true; removeItem('frags'); giveClue(P.clue, ...P.from); }, 1600);
-  }
-}
-
-// ---------------------------------------------------------------------------------------------
-// 機關 4：時間排序（照片牆）
+// 機關：時間排序（照片牆）
 function openSort() {
   const P = ST.puzzles.sort, items = P.items.slice(), order = items.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   if (order.every((v, i) => v === i)) order.reverse();
   const slots = new Array(items.length).fill(null);
-  const m = openModal(`<h2>${P.title}</h2><p class="sub">${P.sub}拖曳到下面的格子（或點一下再點格子）。</p>
+  const m = openModal(`<h2>${P.title}</h2><p class="sub">${P.sub}${P.drag || '拖曳到下面的格子（或點一下再點格子）。'}</p>
     <div class="sortrow" id="pool"></div><div style="text-align:center;color:#B5862D;font-size:15px">${P.from} ───────────────────────────────▶ ${P.to}</div>
     <div class="sortrow" id="tl">${slots.map((_, i) => `<div class="tslot" data-slot="${i}" data-drop="1"><span class="lab">${i + 1}</span></div>`).join('')}</div>
     <div class="err" id="sortMsg" style="text-align:center;margin-top:20px"></div><div class="row" style="justify-content:center"><button class="btn warm" id="sortOk">排好了</button></div>`, { style: 'width:900px' });
@@ -1125,14 +1040,14 @@ function openSort() {
   order.forEach(k => pool.append(photoEl(k)));
   m.querySelectorAll('.tslot').forEach(t => t.addEventListener('click', () => { if (sel) place(sel, +t.dataset.slot); }));
   m.querySelector('#sortOk').onclick = () => {
-    if (slots.some(s => s == null)) { m.querySelector('#sortMsg').textContent = '還有格子是空的。'; return; }
+    if (slots.some(s => s == null)) { m.querySelector('#sortMsg').textContent = P.empty || '還有格子是空的。'; return; }
     let right = 0;
     m.querySelectorAll('.tslot').forEach((t, i) => { if (slots[i] === i) { t.classList.add('ok'); right++; } });
     if (right === items.length) {
       SFX.chime(); m.querySelector('#sortMsg').innerHTML = `<span style="color:#26304F">${P.done}</span>`;
       setTimeout(() => { closeModal(m); state.room.wallSolved = true; giveClue(P.clue, ...P.at); }, 1400);
     } else {
-      SFX.wrong(); m.querySelector('#sortMsg').textContent = `有 ${right} 個放對了（亮起來的那幾格）。其他的再想想。`;
+      SFX.wrong(); m.querySelector('#sortMsg').textContent = (P.wrong || '有 {n} 個放對了（亮起來的那幾格）。其他的再想想。').replace('{n}', right);
       m.querySelectorAll('.tslot').forEach((t, i) => { if (slots[i] !== i) { const p = t.querySelector('.photo'); if (p) { pool.append(p); slots[i] = null; } } });
     }
   };
@@ -2199,8 +2114,8 @@ function startChairDrag(e, sx) {
   const up = () => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
     if (!moved) { R.chairDrag = null; SFX.click(); goTo('dadchair'); return; }
-    if (R.chairDrag > 990) { R.chairMoved = true; SFX.snap(); state.shake = 0.15; catSay('椅子搬到櫃子前面了。站上去，應該搆得到合照。', 4); }
-    else { SFX.wrong(); catSay('放在這裡好像沒什麼用。', 2); }
+    if (R.chairDrag > 990) { R.chairMoved = true; SFX.snap(); state.shake = 0.15; catSay(ST.look.chairPlaced || '椅子搬到櫃子前面了。站上去，應該搆得到合照。', 4); }
+    else { SFX.wrong(); catSay(ST.look.chairWrong || '放在這裡好像沒什麼用。', 2); }
     R.chairDrag = null;
   };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);

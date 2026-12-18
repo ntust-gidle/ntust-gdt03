@@ -4,6 +4,7 @@
 // 卡丁車場：主街左段（劇情 2、3 中間）的路口往河邊走。到出租亭付零用錢租一台車，在場地裡自由開；
 // 轉彎時按住甩尾集氣，火花變色再放開就加速。時間到或按 Esc 下車（離出租亭太遠時，阿姨開接駁車載回來）。
 // 賽道照麗寶卡丁車賽道的地圖描成 15 個彎；開車時鏡頭往前看一點，左下角有賽道小地圖。
+// 也可以選計時賽：從起點線原地起步跑幾圈，取最快一圈；四輪全出界一次那圈加秒，抄捷徑那圈不算（規則在 city.js CITY.kart.tt）。
 // 場地配置與文字在 city.js 的 CITY.kart，價格、時間、手感在 config.js 的 kart_*。
 // 物理用小城的格子座標算（和走路同一套），畫的時候才投影成等角；全部在固定步長裡跑，不用計時器。
 // game.js、draw.js 只在幾個地方呼叫這裡（都用 typeof 檢查），拿掉這個檔案小城照常運作。
@@ -74,37 +75,59 @@ function kartClick(x, y) {
 // ---------------------------------------------------------------------------------------------
 // 租車、上車、下車
 
-/** 出租亭：選一台車、付錢 */
+/** 出租亭：選自由開或計時賽，再選一台車、付錢 */
 function openKartBooth() {
-  const C = KC(), price = tune.kart_price;
-  const m = openModal(`<div style="width:660px"><h2>${C.title}</h2><p>${C.greet.replace('{t}', tune.kart_ride_time)}</p>
+  const C = KC(), X = C.tt;
+  let mode = 'free';
+  const price = () => mode === 'tt' ? tune.kart_tt_price : tune.kart_price;
+  const desc = () => mode === 'tt'
+    ? X.rules.replace('{n}', tune.kart_tt_laps).replace('{p}', tune.kart_tt_penalty) + '<br>' + (prog.kartBest != null ? X.best.replace('{t}', kartFmt(prog.kartBest)) : X.noBest)
+    : C.greet.replace('{t}', tune.kart_ride_time);
+  const m = openModal(`<div style="width:700px"><h2>${C.title}</h2>
+    <div class="row">${[['free', X.modeFree.replace('{t}', tune.kart_ride_time)], ['tt', X.modeTT.replace('{n}', tune.kart_tt_laps)]].map(([k, s]) => `<button class="btn kmode${k === mode ? ' on' : ''}" data-m="${k}">${s}</button>`).join('')}</div>
+    <p id="kDesc">${desc()}</p>
     <p class="sub">${C.howto}</p>
     <p style="margin-top:12px"><b>${C.pick}</b></p>
-    <div class="row">${C.karts.map((k, i) => `<button class="btn warm kpick" data-k="${i}"><i style="background:${k.col}"></i>${k.name}（${price} 元）</button>`).join('')}<button class="btn ghost" id="kLeave">${C.leave}</button></div>
+    <div class="row">${C.karts.map((k, i) => `<button class="btn warm kpick" data-k="${i}"><i style="background:${k.col}"></i>${k.name}（<span class="kp">${price()}</span> 元）</button>`).join('')}<button class="btn ghost" id="kLeave">${C.leave}</button></div>
     <p class="sub" id="kMsg">${C.wallet.replace('{n}', prog.money)}</p></div>`);
+  const sync = () => {
+    m.querySelector('#kDesc').innerHTML = desc();
+    m.querySelectorAll('.kp').forEach(e => { e.textContent = price(); });
+    m.querySelectorAll('.kmode').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+  };
+  m.querySelectorAll('.kmode').forEach(b => b.onclick = () => { SFX.click(); mode = b.dataset.m; sync(); });
   m.querySelectorAll('.kpick').forEach(b => b.onclick = () => {
-    if (prog.money < price) { m.querySelector('#kMsg').textContent = C.notEnough.replace('{n}', price - prog.money); SFX.wrong(); shakeEl(b); return; }
-    if (price > 0) addMoney(-price);
-    closeModal(m); startKart(+b.dataset.k);
+    const p = price();
+    if (prog.money < p) { m.querySelector('#kMsg').textContent = C.notEnough.replace('{n}', p - prog.money); SFX.wrong(); shakeEl(b); return; }
+    if (p > 0) addMoney(-p);
+    closeModal(m); startKart(+b.dataset.k, mode);
   });
   m.querySelector('#kLeave').onclick = () => closeModal(m);
 }
-/** 上車：從停車格 i 出發，車頭朝場地 */
-function startKart(i) {
-  const C = KC(), T = state.town, L = C.lineup[i];
+/**
+ * 上車。mode 'free'：從停車格 i 出發，車頭朝場地。
+ * mode 'tt'（計時賽）：光圈收起來，阿姨把車推到起點線上、車頭朝出發方向，打開後亮起跑燈倒數
+ */
+function startKart(i, mode = 'free') {
+  if (mode === 'tt') { fadeThen(() => { kartBegin(i, 'tt'); state.camInit = false; }, 0.5, { from: irisTown(), to: irisTown }); return; }
+  kartBegin(i, 'free');
+}
+function kartBegin(i, mode) {
+  const C = KC(), T = state.town, L = C.lineup[i], tt = mode === 'tt', st = kartNearest(C.start[0], C.start[1]);
+  const [x, y, a] = tt ? [st.x, st.y, st.a] : [L.gx, L.gy, Math.PI];
   T.kartParked = null; // 上一台停在場上的車，阿姨已經牽回去了
-  T.kart = { i, col: C.karts[i].col, x: L.gx, y: L.gy, a: Math.PI, vx: 0, vy: 0, vf: 0, vr: 0, steer: 0, drift: 0, charge: 0, lvl: 0,
-    boost: 0, boostV: 0, hop: 0, time: tune.kart_ride_time, ending: false, exitAsk: false, ptr: null, ptrId: null,
-    sq: 0, bumpCd: 0, sayCd: 0, dir: -1, wheels: null, grass: false };
+  T.kart = { i, col: C.karts[i].col, x, y, a, vx: 0, vy: 0, vf: 0, vr: 0, steer: 0, drift: 0, charge: 0, lvl: 0,
+    boost: 0, boostV: 0, hop: 0, time: tt ? tune.kart_tt_time_limit : tune.kart_ride_time, ending: false, exitAsk: false, ptr: null, ptrId: null,
+    sq: 0, bumpCd: 0, sayCd: 0, dir: -1, wheels: null, grass: false, tt: tt ? kartTTNew(st) : null };
   kartResetCones();
   T.kartFx = [];
   T.target = null; T.path = []; T.pendingDoor = null; T.pendingNpc = null; T.pendingBooth = false; T.nearBooth = false;
-  T.p.gx = T.cat.gx = L.gx; T.p.gy = T.cat.gy = L.gy; T.p.moving = T.cat.moving = false;
+  T.p.gx = T.cat.gx = x; T.p.gy = T.cat.gy = y; T.p.moving = T.cat.moving = false;
   kartEngine(true); noise(0.4, 0.2, 260, 0, 900); // 發動
   catSay(C.cat.go);
-  events.push({ type: 'kart', what: 'start', kart: i });
+  events.push({ type: 'kart', what: 'start', kart: i, mode });
 }
-/** 下車：車子停在原地，阿澄站到駕駛座左手邊，貓從後座跳下來。why：exit 自己下車、time 時間到、quiet 不提示 */
+/** 下車：車子停在原地，阿澄站到駕駛座左手邊，貓從後座跳下來。why：exit 自己下車、time 時間到、finish 計時賽跑完、quiet 不提示 */
 function kartExit(why) {
   const T = state.town, K = T.kart, C = KC(); if (!K) return;
   const s = C.boothSpot;
@@ -115,7 +138,8 @@ function kartExit(why) {
   T.p.dir = K.dir; T.p.moving = T.cat.moving = false;
   T.kart = null; T.kartFx = []; KART_UI.drift = false;
   kartEngine(false);
-  if (why !== 'quiet') { SFX.close(); toast(why === 'time' ? C.timeUp : C.exitLine, 3.2); catSay(C.cat.end); }
+  const res = kartTTFinish(K, why);
+  if (why !== 'quiet') { SFX.close(); toast(why === 'finish' ? C.tt.doneLine : why === 'time' ? C.timeUp : C.exitLine, 3.2); catSay(res && res.record ? C.tt.catRecord : C.cat.end); }
   events.push({ type: 'kart', what: 'exit', why });
 }
 /** 離出租亭很遠才下車：車子先停住，光圈收起來；打開時阿澄和貓站在出租亭前面，車子停回停車格 */
@@ -130,7 +154,8 @@ function kartShuttle(why) {
     T.p.gx = s[0]; T.p.gy = s[1]; [T.cat.gx, T.cat.gy] = clampWalk(s[0] - 0.7, s[1] + 0.4);
     T.p.dir = T.cat.dir = -1; T.p.moving = T.cat.moving = false; T.target = null; T.path = [];
     state.camInit = false; // 鏡頭直接跳到出租亭
-    toast(why === 'time' ? C.shuttleTime : C.shuttleExit, 3.6); catSay(C.cat.end);
+    const res = kartTTFinish(K, why);
+    toast(why === 'finish' ? C.tt.shuttleDone : why === 'time' ? C.shuttleTime : C.shuttleExit, 3.6); catSay(res && res.record ? C.tt.catRecord : C.cat.end);
     events.push({ type: 'kart', what: 'exit', why, shuttle: true });
   }, 0.5, { from: irisTown(), to: irisTown });
 }
@@ -171,16 +196,28 @@ function kartLine() {
   if (out.length > 1 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) < 1e-6) out.pop();
   return (KART_LINE = out);
 }
-/** 點 (x, y) 離中心線最近的地方：d 距離、x/y 那一點、a 那一段的方向 */
+/** 中心線上每一點離第 0 點有多遠（沿著線量，格）；最後一個是一圈的長度 */
+let KART_AT = null;
+function kartArc() {
+  if (KART_AT) return KART_AT;
+  const L = kartLine(), n = L.length, at = [0];
+  for (let i = 1; i <= n; i++) { const a = L[i - 1], b = L[i % n]; at.push(at[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  return (KART_AT = at);
+}
+/** 一圈多長（格） */
+function kartLapLen() { return kartArc()[kartLine().length]; }
+/** 點 (x, y) 離中心線最近的地方：d 距離、x/y 那一點、a 那一段的方向（開的方向）、s 那一點在一圈的哪裡（從第 0 點沿著線量） */
 function kartNearest(x, y) {
-  const L = kartLine(), n = L.length; let best = { d: Infinity, x: 0, y: 0, a: 0 };
+  const L = kartLine(), at = kartArc(), n = L.length; let best = { d: Infinity, x: 0, y: 0, a: 0, s: 0 };
   for (let i = 0, j = n - 1; i < n; j = i++) {
     const [ax, ay] = L[j], [bx, by] = L[i], dx = bx - ax, dy = by - ay, ll = dx * dx + dy * dy;
     const f = ll ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / ll)) : 0, qx = ax + dx * f, qy = ay + dy * f, d = Math.hypot(x - qx, y - qy);
-    if (d < best.d) best = { d, x: qx, y: qy, a: Math.atan2(dy, dx) };
+    if (d < best.d) best = { d, x: qx, y: qy, a: Math.atan2(dy, dx), s: at[j] + f * Math.sqrt(ll) };
   }
   return best;
 }
+/** 四個輪子在車身上的位置 [往前, 往右]（格）：前輪兩個、後輪兩個。計時賽判斷出界和 drawKart 畫輪子都用這個 */
+const KART_WHEELS = [[0.36, 0.38], [0.36, -0.38], [-0.36, 0.4], [-0.36, -0.4]];
 /** 點在不在中心線圍起來的那一圈裡面（射線法） */
 function kartInside(x, y) {
   const L = kartLine(); let inside = false;
@@ -204,6 +241,7 @@ function kartInput(K) {
     const [tx, ty] = screenToGrid(K.ptr[0], K.ptr[1]), dx = tx - K.x, dy = ty - K.y;
     if (Math.hypot(dx, dy) > 0.5) { const d = Math.atan2(dy, dx) - K.a; steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(d), Math.cos(d)) * 2)); gas = true; }
   }
+  if (K.tt && K.tt.cd > 0) { gas = false; brake = false; steer = 0; } // 計時賽的起跑燈還沒變綠：車子不動
   if (K.ending) { gas = false; brake = true; steer = 0; }
   return { gas, brake, steer, drift };
 }
@@ -300,12 +338,14 @@ function updateKart(dt) {
   if (state.finale) { kartExit('quiet'); return; } // 全破演出要用鏡頭：先讓阿澄下車
   if (state.modalOpen || state.dialog || state.busy) { kartEngineTune(0, false, false); return; }
   if (pressed('Escape') || K.exitAsk) { kartExit('exit'); return; }
+  if (K.tt) kartTTCount(K, dt); // 計時賽：起跑燈倒數
   const inp = kartInput(K), lvBefore = K.drift ? kartLevel(K.charge) : 0;
   const ev = kartPhysics(K, inp, dt);
   kartCones(K, dt, ev);
-  K.time -= dt;
-  if (K.time <= 0 && !K.ending) K.ending = true; // 時間到：自動煞車，停下來就下車
-  if (K.ending && Math.hypot(K.vx, K.vy) < 0.4) { kartExit('time'); return; }
+  if (K.tt && K.tt.cd <= 0) kartTTStep(K, dt); // 計時賽：計圈、出界、抄捷徑
+  if (!K.tt || K.tt.cd <= 0) K.time -= dt;
+  if (K.time <= 0 && !K.ending) K.ending = true; // 時間到（計時賽是跑完了或開太久）：自動煞車，停下來就下車
+  if (K.ending && Math.hypot(K.vx, K.vy) < 0.4) { kartExit(K.tt && K.tt.done ? 'finish' : 'time'); return; }
   // 阿澄和貓跟著車（鏡頭、地名都看 T.p）
   T.p.gx = T.cat.gx = K.x; T.p.gy = T.cat.gy = K.y; T.p.moving = T.cat.moving = false;
   const sx = Math.cos(K.a) - Math.sin(K.a); if (Math.abs(sx) > 0.15) K.dir = sx > 0 ? 1 : -1;
@@ -350,6 +390,103 @@ function kartTrail(K, inp, lv, dt) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// 計時賽（規則寫在 city.js CITY.kart.tt 的註解；圈數、罰秒在 config.js 的 kart_tt_*）
+
+/** 計時賽的狀態。st＝起點線（中心線上最靠近 C.start 的那一點：x, y, a 開的方向, s 在一圈的哪裡），車子中心放在線上出發 */
+function kartTTNew(st) {
+  const L = kartLapLen(), N = Math.max(4, Math.round(L / KC().tt.gateGap));
+  return { cd: tune.kart_tt_countdown, lit: 0, t: 0, lap: 0, lapT0: 0, st, N, next: 1, sA: st.s, dA: 0, lapDist: 0, px: st.x, py: st.y, side: 0,
+    pen: 0, out: false, laps: [], done: false, flash: null };
+}
+/** a 除以 L 的餘數（0…L） */
+function kartMod(a, L) { return ((a % L) + L) % L; }
+/** 秒數寫成 52.34 */
+function kartFmt(t) { return t.toFixed(2); }
+/** 起跑燈：紅燈每秒多亮一顆（嗶一聲），亮滿以後變綠燈出發。畫面上的提示也在這裡倒數 */
+function kartTTCount(K, dt) {
+  const Q = K.tt, n = tune.kart_tt_countdown;
+  if (Q.flash && (Q.flash.t -= dt) <= 0) Q.flash = null;
+  if (Q.cd <= 0) return;
+  const lit = n - Math.ceil(Q.cd) + 1;
+  if (lit > Q.lit) { Q.lit = lit; sfxTone(659, 0.16, 'square', 0.05); }
+  Q.cd -= dt;
+  if (Q.cd <= 0) { Q.flash = { kind: 'go', t: 1 }; sfxTone(1318, 0.35, 'square', 0.06); events.push({ type: 'kart', what: 'tt-go' }); }
+}
+/**
+ * 計時賽的一步（車子動完以後）：
+ * 出界——四個輪子都超出路緣外緣（離中心線超過 half + curb）就算一次，開回賽道以前不重複算；
+ * 檢查點——沿著賽道每 gateGap 格一個（看不見），要照順序經過。車子中心離路面邊緣 band 以內時，最近的中心線位置 s 從上次記下的地方（sA）
+ *   往前了 f 格：f 不超過這段實際開的路（dA）加 kart_tt_cut_margin，就算一路開過來，中間的檢查點都算經過；
+ *   往前跳太多（抄捷徑）就不算，記下的地方停在原處。開出去又開回原本那段（例如衝出彎道、開到隔壁那段路再回來）照樣算；
+ * 過線——車子從起點線後面開過起點線（線的寬度＝路面加 band）就是跑完一圈，時間照這一步裡過線的位置內插；
+ *   檢查點沒全部經過的那一圈不算成績。剛起步就倒車又開回來那種過線不算（這圈開不到半圈、也沒經過一半的檢查點）
+ */
+function kartTTStep(K, dt) {
+  const C = KC(), R = C.track, X = C.tt, Q = K.tt, L = kartLapLen(), st = Q.st;
+  if (Q.done) return;
+  Q.t += dt;
+  const fx = Math.cos(K.a), fy = Math.sin(K.a), lim = R.half + X.curb;
+  const out = KART_WHEELS.every(([u, v]) => kartNearest(K.x + fx * u - fy * v, K.y + fy * u + fx * v).d > lim);
+  if (out && !Q.out) { Q.pen++; Q.flash = { kind: 'pen', t: 1.6 }; sfxTone(196, 0.3, 'square', 0.05); events.push({ type: 'kart', what: 'tt-out', lap: Q.lap + 1, pen: Q.pen }); }
+  Q.out = out;
+  const px = Q.px, py = Q.py, moved = Math.hypot(K.x - px, K.y - py); Q.px = K.x; Q.py = K.y; Q.dA += moved; Q.lapDist += moved;
+  const n = kartNearest(K.x, K.y);
+  if (n.d <= R.half + X.band) {
+    let f = kartMod(n.s - Q.sA, L); if (f > L / 2) f -= L;
+    const m = Q.dA + tune.kart_tt_cut_margin;
+    if (f > 0 && f <= m) {
+      const rA = kartMod(Q.sA - st.s, L);
+      while (Q.next < Q.N) { const dg = kartMod(Q.next * L / Q.N - rA, L); if (dg > 0 && dg <= f) Q.next++; else break; }
+      Q.sA = n.s; Q.dA = 0;
+    } else if (f <= 0 && f >= -m) { Q.sA = n.s; Q.dA = 0; } // 停著或倒車：一路退回來的
+  }
+  const tx = Math.cos(st.a), ty = Math.sin(st.a), prev = Q.side, side = (K.x - st.x) * tx + (K.y - st.y) * ty; Q.side = side;
+  if (prev < 0 && side >= 0) {
+    const k = prev / (prev - side), cx = px + (K.x - px) * k, cy = py + (K.y - py) * k, lat = Math.abs((cy - st.y) * tx - (cx - st.x) * ty);
+    if (lat <= R.half + X.band && (Q.next > Q.N / 2 || Q.lapDist > L / 2)) kartTTLap(K, Q.t - dt * (1 - k), n);
+  }
+}
+/** 跑完一圈（tc＝過線的時間、n＝過線時最近的中心線位置）：記下這圈的時間、出界次數、罰秒、有沒有漏掉檢查點；跑滿 kart_tt_laps 圈就結束（自動煞車、停下來下車） */
+function kartTTLap(K, tc, n) {
+  const Q = K.tt, add = Q.pen * tune.kart_tt_penalty, time = tc - Q.lapT0, cut = Q.next < Q.N;
+  const rec = { n: Q.lap + 1, time, pen: Q.pen, add, total: time + add, cut };
+  Q.laps.push(rec); Q.lap++; Q.lapT0 = tc; Q.pen = 0; Q.next = 1; Q.lapDist = 0; Q.sA = n.s; Q.dA = 0;
+  const best = kartTTBest(Q.laps) === rec && Q.laps.length > 1;
+  Q.flash = { kind: cut ? 'cut' : 'lap', rec, best, t: 2.6 };
+  sfxTone(cut ? 330 : 988, 0.18, 'triangle', 0.07); if (!cut) sfxTone(1318, 0.22, 'triangle', 0.06, 0.12);
+  if (cut) events.push({ type: 'kart', what: 'tt-cut', lap: rec.n });
+  events.push({ type: 'kart', what: 'tt-lap', n: rec.n, time: rec.time, pen: rec.pen, total: rec.total, cut });
+  if (Q.lap >= tune.kart_tt_laps) { Q.done = true; K.ending = true; Q.flash = { kind: 'done', rec, best, t: 3 }; }
+}
+/** 最快的一圈（抄捷徑的不算）；一圈都沒有就是 null */
+function kartTTBest(laps) { return laps.filter(r => !r.cut).reduce((b, r) => (!b || r.total < b.total ? r : b), null); }
+/** 下車時（跑完、時間到、自己下車）：算成績、更新最佳紀錄、打開成績單（quiet 時只記紀錄）。不是計時賽就回傳 null */
+function kartTTFinish(K, why) {
+  const Q = K.tt; if (!Q) return null;
+  K.tt = null;
+  const best = kartTTBest(Q.laps), prev = prog.kartBest, record = !!best && (prev == null || best.total < prev);
+  if (record) { prog.kartBest = best.total; saveProg(); }
+  events.push({ type: 'kart', what: 'tt-result', laps: Q.laps.length, best: best ? best.total : null, record });
+  if (why !== 'quiet') kartTTResult(Q.laps, best, record, prev);
+  return { best, record };
+}
+/** 成績單：每一圈的時間、出界罰秒、取哪一圈、最佳紀錄 */
+function kartTTResult(laps, best, record, prev) {
+  const X = KC().tt, p = tune.kart_tt_penalty;
+  const rows = laps.map(r => `<tr class="${r === best ? 'best' : ''}${r.cut ? ' cut' : ''}"><td>${X.resLap.replace('{n}', r.n)}</td>` +
+    (r.cut ? `<td colspan="3">${X.resCut}</td>` : `<td>${kartFmt(r.time)} 秒</td><td>${r.pen ? X.resPen.replace('{k}', r.pen).replace('{p}', r.add) : X.resClean}</td><td><b>${kartFmt(r.total)} 秒</b></td>`) + '</tr>').join('');
+  const main = best ? `<p class="kt-best">${X.resBest.replace('{t}', kartFmt(best.total)).replace('{n}', best.n)}${record ? `<span class="kt-new">${X.resRecord}</span>` : ''}</p>`
+    : `<p>${laps.length ? X.resAllCut : X.resNone}</p>`;
+  const sub = prev == null ? '' : record ? X.resPrev.replace('{t}', kartFmt(prev)) : X.best.replace('{t}', kartFmt(prev));
+  const m = openModal(`<div style="width:660px"><h2>${X.resTitle}</h2>${rows ? `<table class="kt-res">${rows}</table>` : ''}${main}
+    ${sub ? `<p class="sub">${sub}</p>` : ''}<p class="sub">${X.resRule.replace('{p}', p)}</p>
+    <div class="row"><button class="btn warm" id="ktOk">${X.resOk}</button></div></div>`);
+  m.querySelector('#ktOk').onclick = () => { SFX.click(); closeModal(m); };
+  if (record) { sfxTone(988, 0.15, 'triangle', 0.07); sfxTone(1318, 0.3, 'triangle', 0.07, 0.15); }
+  return m;
+}
+
+// ---------------------------------------------------------------------------------------------
 // 引擎聲（Web Audio 即時合成，跟著音效音量；暫停、開視窗、切到別的分頁時安靜）
 
 let KART_SND = null;
@@ -389,10 +526,11 @@ addEventListener('pointermove', e => { const K = state && state.town && state.to
 function kartPointerUp(e) { const K = state && state.town && state.town.kart; if (K && e.pointerId === K.ptrId) K.ptr = null; }
 addEventListener('pointerup', kartPointerUp); addEventListener('pointercancel', kartPointerUp);
 
-/** 開車時畫面下方的面板：剩下的秒數、甩尾集氣、甩尾鍵、下車鍵 */
+/** 開車時畫面下方的面板：剩下的秒數（計時賽是第幾圈、這圈的時間、罰秒、最快一圈）、甩尾集氣、甩尾鍵、下車鍵 */
 (function buildKartHud() {
   const el = $('#kartHud'), H = KC().hud; if (!el) return;
-  el.innerHTML = `<div class="kh-row"><span class="kh-time" id="khTimeBox">${H.time}<b id="khTime">0</b>${H.sec}</span>
+  el.innerHTML = `<div class="kh-row kh-ttrow hide" id="khTTRow"><span class="kh-time"><span id="khTTLab"></span><b id="khTTNum"></b><span id="khTTUnit"></span></span><span class="kh-tt hide" id="khTT"></span></div>
+    <div class="kh-row"><span class="kh-time" id="khTimeBox">${H.time}<b id="khTime">0</b>${H.sec}</span>
     <span class="kh-lab">${H.charge}</span><span class="kh-meter"><i id="khCharge"></i></span>
     <button class="kh-btn" id="khDrift">${H.drift}</button><button class="kh-btn ghost" id="khExit">${H.exit}</button></div>
     <div class="kh-help">${H.help}</div>`;
@@ -403,20 +541,39 @@ addEventListener('pointerup', kartPointerUp); addEventListener('pointercancel', 
 })();
 /** syncUI 呼叫：面板要不要顯示 */
 function kartHudSync(on) { const el = $('#kartHud'); if (el) el.classList.toggle('hide', !on); if (!on) KART_UI.drift = false; }
-const KHUD = { s: -1, w: -1, c: '' };
+const KHUD = { key: '', w: -1, c: '' };
 /** 每一格畫面呼叫一次（syncUI）：更新面板的數字；暫停或打開視窗時讓引擎安靜 */
 function kartFrame() {
   const K = state && state.town && state.town.kart;
-  if (!K) { if (KART_SND) kartEngine(false); KHUD.s = -1; return; }
+  if (!K) { if (KART_SND) kartEngine(false); KHUD.key = ''; return; }
   if (!(scene === 'play' && state.mode === 'town' && !state.modalOpen && !state.dialog && !state.busy)) kartEngineTune(0, false, false);
-  const s = Math.max(0, Math.ceil(K.time));
-  if (s !== KHUD.s) { KHUD.s = s; $('#khTime').textContent = s; $('#khTimeBox').classList.toggle('low', s <= 10); }
+  const Q = K.tt, X = KC().tt;
+  let key;
+  if (Q) { // 計時賽：上面一排是第幾圈、這圈的時間、罰秒、最快一圈（剩下的秒數不顯示）
+    const best = kartTTBest(Q.laps);
+    const lab = Q.cd > 0 ? X.hudReady : Q.done ? X.hudDone : X.hudLap.replace('{i}', Q.lap + 1).replace('{n}', tune.kart_tt_laps);
+    const num = Q.cd > 0 ? String(Math.ceil(Q.cd)) : Q.done ? (best ? kartFmt(best.total) : '—') : (Q.t - Q.lapT0).toFixed(1);
+    const unit = Q.cd > 0 || (Q.done && !best) ? '' : KC().hud.sec;
+    const tt = [Q.pen && !Q.done ? `<em>${X.hudPen.replace('{s}', Q.pen * tune.kart_tt_penalty)}</em>` : '', best && !Q.done ? X.hudBest.replace('{t}', kartFmt(best.total)) : ''].filter(Boolean).join('　');
+    key = ['tt', lab, num, unit, tt].join('|');
+    if (key !== KHUD.key) {
+      $('#khTTLab').textContent = lab; $('#khTTNum').textContent = num; $('#khTTUnit').textContent = unit;
+      const e = $('#khTT'); e.innerHTML = tt; e.classList.toggle('hide', !tt);
+    }
+  } else {
+    const s = Math.max(0, Math.ceil(K.time)); key = 'free|' + s;
+    if (key !== KHUD.key) { $('#khTime').textContent = s; $('#khTimeBox').classList.toggle('low', s <= 10); }
+  }
+  if (key !== KHUD.key) { KHUD.key = key; $('#khTTRow').classList.toggle('hide', !Q); $('#khTimeBox').classList.toggle('hide', !!Q); }
   const lv = K.drift ? kartLevel(K.charge) : 0, w = K.drift ? Math.round(Math.min(1, K.charge / tune.kart_drift_lv2) * 100) : K.boost > 0 ? 100 : 0;
   const c = K.boost > 0 && !K.drift ? 'boost' : lv ? 'l' + lv : '';
   if (w !== KHUD.w || c !== KHUD.c) { KHUD.w = w; KHUD.c = c; const i = $('#khCharge'); i.style.width = w + '%'; i.className = c; }
 }
 /** 左上角的地名 */
-function kartWhereHTML(driving) { const C = KC(); return `${C.name} <span class="tag">${driving ? C.whereDriving : C.whereTag.replace('{p}', tune.kart_price)}</span>`; }
+function kartWhereHTML(driving) {
+  const C = KC(), K = state.town && state.town.kart;
+  return `${C.name} <span class="tag">${driving ? (K && K.tt ? C.tt.whereTT : C.whereDriving) : C.whereTag.replace('{p}', tune.kart_price)}</span>`;
+}
 
 // ---------------------------------------------------------------------------------------------
 // 畫面
@@ -592,7 +749,7 @@ function drawKart(K, t, driver) {
   // 甩尾集氣：後輪下面的光（減少動態效果時沒有火花，就靠這個看段數）
   const lv = K.drift ? kartLevel(K.charge) : 0;
   if (lv) [-1, 1].forEach(v => { const p = at(-0.36, v * 0.4), [x, y] = iso(p[0], p[1], 2); glow(x, y, 18, 0.7, lv === 2 ? '255,170,70' : '130,205,255'); });
-  const wheels = [[0.36, 0.38, 1], [0.36, -0.38, 1], [-0.36, 0.4, 0], [-0.36, -0.4, 0]].map(([u, v, front]) => { const p = at(u, v); return { u, v, front, d: p[0] + p[1] }; });
+  const wheels = KART_WHEELS.map(([u, v], k) => { const p = at(u, v); return { u, v, front: k < 2, d: p[0] + p[1] }; });
   const mid = K.x + K.y, wheel = W2 => box(W2.u, W2.v, 0.3, W2.front ? 0.16 : 0.2, 0, 8, '#2B2D3C', '#16171F', '#1E2030', K.a + (W2.front ? (K.steer || 0) * 0.4 : 0));
   wheels.filter(W2 => W2.d < mid).forEach(wheel);
   box(0, 0, 1.08, 0.62, 3, 6, '#3A3D4C', '#24262F', '#2D3039');                                     // 底盤
@@ -707,6 +864,35 @@ function drawKartMap(T, t) {
   ctx.strokeStyle = '#FFFBF2'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(hx, hy); ctx.stroke(); // 車頭方向
   const pulse = RM() ? 0 : Math.sin(t * 6) * 1.2;
   ctx.fillStyle = K.col; ctx.beginPath(); ctx.arc(kx, ky, 5.5 + pulse, 0, 7); ctx.fill(); ctx.strokeStyle = '#FFFBF2'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+  drawKartTT(K);
+}
+/** 計時賽的提示（畫面上方正中）：起跑燈（紅燈一顆一顆亮、全亮後變綠燈）、出界、每一圈的時間、抄捷徑、完成 */
+function drawKartTT(K) {
+  const Q = K.tt; if (!Q) return;
+  const X = KC().tt, n = tune.kart_tt_countdown, cx = W / 2, top = 88;
+  const panel = (w, h, edge) => { ctx.fillStyle = 'rgba(27,37,71,0.92)'; rr(cx - w / 2, top, w, h, 16); ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = 2.5; ctx.stroke(); };
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (Q.cd > 0 || (Q.flash && Q.flash.kind === 'go')) {
+    const go = Q.cd <= 0, lit = go ? n : n - Math.ceil(Q.cd) + 1;
+    panel(n * 58 + 40, 106, go ? '#5BE27A' : '#4C5E98');
+    for (let i = 0; i < n; i++) {
+      const x = cx - (n - 1) * 29 + i * 58, y = top + 38, on = i < lit;
+      if (on) glow(x, y, 36, 0.55, go ? '91,226,122' : '255,90,74');
+      ctx.fillStyle = on ? (go ? '#5BE27A' : '#FF5A4A') : '#3A3F55'; ctx.beginPath(); ctx.arc(x, y, 20, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#151A30'; ctx.lineWidth = 3; ctx.stroke();
+    }
+    ctx.fillStyle = go ? '#5BE27A' : '#FFE7AE'; ctx.font = `bold 21px ${FONT}`; ctx.fillText(go ? X.go : X.hudReady, cx, top + 84);
+  } else if (Q.flash) {
+    const F = Q.flash, r = F.rec, warn = F.kind === 'pen' || F.kind === 'cut';
+    let s = F.kind === 'pen' ? X.penFlash.replace('{p}', tune.kart_tt_penalty) : F.kind === 'cut' ? X.cutFlash.replace('{n}', r.n)
+      : (r.pen ? X.lapFlashPen : X.lapFlash).replace('{n}', r.n).replace('{t}', kartFmt(r.total)).replace('{p}', r.add);
+    if (F.kind === 'done') s = X.doneFlash + '　' + s;
+    if (F.best && !warn) s += '　' + X.lapBest;
+    ctx.font = `bold 24px ${FONT}`;
+    panel(ctx.measureText(s).width + 64, 58, warn ? '#C8473B' : F.best || F.kind === 'done' ? '#FFD27A' : '#4C5E98');
+    ctx.fillStyle = warn ? '#FF9C8A' : '#FFFBF2'; ctx.fillText(s, cx, top + 30);
+  }
   ctx.restore();
 }
 /** 角色一覽（?scene=figures）裡的卡丁車：畫在螢幕 (sx, sy) */

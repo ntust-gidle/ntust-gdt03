@@ -56,6 +56,13 @@ window.CONFIG = {
   kart_engine_volume: { value: 0.6, min: 0, max: 1, step: 0.05 }, // 引擎聲大小（另外跟著設定裡的音效音量）
   kart_cam_lead: { value: 0.3, min: 0, max: 1, step: 0.05 },     // 開車時鏡頭往前看多遠：照車速往前移這麼多秒的距離（0 = 鏡頭一直對著車子），前面的彎才看得到
   kart_return_dist: { value: 14, min: 0, max: 120, step: 1 },    // 在離出租亭超過這麼多格的地方下車，阿姨開接駁車把人和車載回出租亭（場地很大，不用走回來）
+  // 計時賽：從起點線原地起步，跑 kart_tt_laps 圈，取最快的一圈（含那圈的罰秒）當成績
+  kart_tt_price: { value: 20, min: 0, max: 200, step: 5 },        // 計時賽租一次的錢（元）
+  kart_tt_laps: { value: 3, min: 1, max: 10, step: 1 },           // 跑幾圈
+  kart_tt_penalty: { value: 5, min: 0, max: 30, step: 1 },        // 出界一次（四個輪子都超出紅白路緣外緣，FIA 的賽道界線規則），那一圈加幾秒
+  kart_tt_countdown: { value: 3, min: 1, max: 5, step: 1 },       // 起跑燈：紅燈每秒亮一顆，亮滿這麼多顆後變綠燈出發
+  kart_tt_cut_margin: { value: 6, min: 2, max: 30, step: 0.5 },   // 抄捷徑：離開賽道再接回來時，跳過的賽道比實際開的路多出這麼多格，中間的檢查點就不算經過（那一圈不算成績）
+  kart_tt_time_limit: { value: 360, min: 60, max: 900, step: 10 }, // 計時賽最多開幾秒（時間到就結束，已經跑完的圈照樣算）
 
   // ---- 房間 ----
   room_walk_speed: { value: 520, min: 100, max: 1200, step: 10 }, // px per second

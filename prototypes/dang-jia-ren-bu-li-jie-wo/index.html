@@ -389,6 +389,18 @@
   #kartHud .kh-btn.ghost { background: #fff; border: 2px solid var(--line); }
   #kartHud .kh-help { color: #FFFBF2; font-size: calc(15px * var(--fs)); text-shadow: 0 1px 3px #000; }
   @media (prefers-reduced-motion: reduce) { #kartHud .kh-time.low b { animation: none; } }
+  .btn.kmode { background: #fff; color: var(--ink); border: 2px solid var(--line); }
+  .btn.kmode.on { background: var(--night); color: #FFE7AE; border-color: var(--night); }
+  #kartHud .kh-tt { color: #FFE7AE; font-size: calc(16px * var(--fs)); }
+  #kartHud .kh-ttrow { padding: 4px 18px; }
+  #kartHud .kh-time, #kartHud .kh-tt, #kartHud .kh-lab, #kartHud .kh-btn { white-space: nowrap; }
+  #kartHud .kh-tt em { font-style: normal; font-weight: bold; color: #FF9C8A; }
+  .kt-res { border-collapse: collapse; margin: 10px 0 6px; font-size: calc(17px * var(--fs)); color: var(--ink); }
+  .kt-res td { padding: 7px 14px; border-bottom: 1px solid rgba(20,28,60,.1); }
+  .kt-res tr.best td { background: #FFF1C9; }
+  .kt-res tr.cut td { color: var(--ink2); }
+  .modal p.kt-best { font-size: calc(21px * var(--fs)); }
+  .kt-new { margin-left: 12px; background: #E2574C; color: #fff; border-radius: 10px; padding: 2px 10px; font-size: calc(15px * var(--fs)); vertical-align: 2px; }
   .kpick i { display: inline-block; width: 16px; height: 16px; border-radius: 50%; margin-right: 6px; vertical-align: -2px; border: 2px solid rgba(0,0,0,.2); }
 </style>
 </head>

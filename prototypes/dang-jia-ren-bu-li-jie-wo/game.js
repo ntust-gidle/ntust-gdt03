@@ -27,7 +27,8 @@ function defProg() {
     money: 0, got: [], owned: [], catAcc: null, coinDay: null, fortune: null, slips: [], tied: 0, // 小廟：今天的籤、抽過的籤號、綁了幾支
     // 金錢：錢包、拿過的藏錢點、買過的配件、貓戴的配件、今天撿過的零錢
     endingsBy: {}, doneBy: {}, noHintBy: {}, // 每個劇情各自的結局紀錄、房間是否解完、是否沒用提示
-    parkItems: [], npcTalk: {}, parkSeen: false }; // 河堤公園：撿到的小東西、和每位路人聊過幾次、看過開放提示了沒 // 每個劇情各自的結局紀錄、房間是否解完、是否沒用提示
+    parkItems: [], npcTalk: {}, parkSeen: false, // 河堤公園：撿到的小東西、和每位路人聊過幾次、看過開放提示了沒
+    kartBest: null }; // 卡丁車計時賽的最佳成績（秒，含罰秒；還沒有就是 null）
 }
 let prog = defProg();
 /** 舊存檔只有劇情 3：endings / roomDone / noHint 搬進 story3 */

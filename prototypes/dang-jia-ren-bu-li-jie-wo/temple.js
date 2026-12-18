@@ -397,7 +397,7 @@ function drawTemple(s, t) {
   // 匾額
   poly([P(w / 2 - 0.8, 80), P(w / 2 + 0.8, 80), P(w / 2 + 0.8, 100), P(w / 2 - 0.8, 100)], '#2A1410', '#E8B860', 2);
   const [tx, ty] = P(w / 2, 90);
-  ctx.save(); ctx.translate(tx, ty); ctx.transform(1, -0.5, 0, 1, 0, 0); ctx.fillStyle = '#E8B860'; ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.name, 0, 1); ctx.restore();
+  ctx.save(); ctx.translate(tx, ty); ctx.transform(1, 0.5, 0, 1, 0, 0); ctx.fillStyle = '#E8B860'; ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.name, 0, 1); ctx.restore();
   // 屋頂：綠瓦＋往上翹的燕尾
   const R0 = h + 4, R1 = h + 46, o = 0.35;
   poly([iso(gx - o, gy1 + o, R0), iso(gx1 + o, gy1 + o, R0), iso(gx1 - 0.2, gy0 + d / 2, R1), iso(gx + 0.2, gy0 + d / 2, R1)], '#3F7A5A', '#24503A', 2);

@@ -803,10 +803,10 @@ function drawShop(s, t) {
     poly([P(u0, 84), P(u1, 84), P(u1, 76, 0.3), P(u0, 76, 0.3)], i % 2 ? '#FFF3E2' : s.awning);
   }
   for (let i = 0; i < n; i++) { const um = 0.05 + (w - 0.1) * (i + 0.5) / n, [x, y] = P(um, 76, 0.3); ctx.fillStyle = i % 2 ? '#FFF3E2' : s.awning; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI); ctx.fill(); }
-  // 招牌（字跟著牆面斜）
+  // 招牌（字跟著牆面斜：正面沿著 gx，往右下斜）
   poly([P(0.5, 92), P(w - 0.5, 92), P(w - 0.5, 112), P(0.5, 112)], '#F3E6CF', '#B5862D', 2);
   const [tx, ty] = P(w / 2, 102);
-  ctx.save(); ctx.translate(tx, ty); ctx.transform(1, -0.5, 0, 1, 0, 0);
+  ctx.save(); ctx.translate(tx, ty); ctx.transform(1, 0.5, 0, 1, 0, 0);
   ctx.fillStyle = PAL.ink; ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.name, 0, 1); ctx.restore();
   if (s.open) { const [lx, ly] = P(w / 2, 118); glow(lx, ly, 40, 0.3); }
 }
@@ -864,7 +864,7 @@ function drawStreetBanner(gx) {
   ctx.strokeStyle = '#B5862D'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(a[0], a[1] - H2 + 4); ctx.lineTo(c[0], c[1] - 18); ctx.moveTo(b[0], b[1] - H2 + 4); ctx.lineTo(d[0], d[1] - 18); ctx.stroke();
   const m = iso(gx, 2.2, H2 - 13);
-  ctx.save(); ctx.translate(m[0], m[1]); ctx.transform(1, 0.5, 0, 1, 0, 0);
+  ctx.save(); ctx.translate(m[0], m[1]); ctx.transform(1, -0.5, 0, 1, 0, 0); // 布條橫跨街道（沿著 gy），往右上斜
   ctx.fillStyle = PAL.ink; ctx.font = `bold 16px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('商　店　街', 0, 0); ctx.restore();
   [a, b].forEach(p => { ctx.fillStyle = PAL.lamp; ctx.beginPath(); ctx.arc(p[0], p[1] - H2, 4, 0, 7); ctx.fill(); glow(p[0], p[1] - H2, 26, 0.4); });
 }

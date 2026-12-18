@@ -28,7 +28,8 @@ function defProg() {
     // 金錢：錢包、拿過的藏錢點、買過的配件、貓戴的配件、今天撿過的零錢
     endingsBy: {}, doneBy: {}, noHintBy: {}, // 每個劇情各自的結局紀錄、房間是否解完、是否沒用提示
     parkItems: [], npcTalk: {}, parkSeen: false, // 河堤公園：撿到的小東西、和每位路人聊過幾次、看過開放提示了沒
-    kartBest: null }; // 卡丁車計時賽的最佳成績（秒，含罰秒；還沒有就是 null）
+    kartBest: null, // 卡丁車計時賽的最佳成績（秒，含罰秒；還沒有就是 null）
+    chessRec: { win: 0, lose: 0, draw: 0, noGive: 0, h: 'none', heard: [] } }; // 和阿公下暗棋：勝負和、不讓子贏了幾盤、上次選的讓子、聽過哪幾組新台詞
 }
 let prog = defProg();
 /** 舊存檔只有劇情 3：endings / roomDone / noHint 搬進 story3 */
@@ -382,12 +383,14 @@ function walkTo(x, y) {
 }
 /** 路人現在站的位置（慢跑的大哥沿著步道來回跑） */
 function npcPos(n) { if (!n.roam) return [n.gx, n.gy]; const k = 0.5 - 0.5 * Math.cos(n.clock * n.roam.speed); return [n.roam.x0 + (n.roam.x1 - n.roam.x0) * k, n.gy]; }
-/** 和路人聊天：每次換下一組台詞 */
+/** 和路人聊天：每次換下一組台詞。下棋的阿公（n.chess）下過棋以後會多出新的話，聊完問要不要下一盤 */
 function talkNpc(n) {
-  const c = prog.npcTalk[n.id] || 0, set = n.lines[c % n.lines.length];
-  prog.npcTalk[n.id] = c + 1; saveProg();
+  const extra = n.chess && typeof chessTalk === 'function' ? chessTalk() : null;
+  let set = extra && extra.fresh;
+  if (!set) { const pool = extra ? n.lines.concat(extra.lines) : n.lines, c = prog.npcTalk[n.id] || 0; set = pool[c % pool.length]; prog.npcTalk[n.id] = c + 1; }
+  saveProg();
   const [x] = npcPos(n); n.dir = x > state.town.p.gx ? -1 : 1; state.town.p.dir = -n.dir;
-  SFX.click(); say(set.map(text => ({ who: n.name, text })));
+  SFX.click(); say(set.map(text => ({ who: n.name, text })), n.chess && typeof openChessInvite === 'function' ? openChessInvite : undefined);
 }
 /** 走到藏起來的小東西旁邊就撿起來 */
 function pickParkItems() {

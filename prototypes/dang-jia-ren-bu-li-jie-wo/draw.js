@@ -695,7 +695,7 @@ function drawTown(T, t) {
     ctx.beginPath(); ctx.ellipse(x, y, 16 + Math.sin(t * 6) * 3, 7, 0, 0, 7); ctx.stroke();
   }
   // 路人旁的提示
-  if (T.nearNpc && !T.nearDoor && !state.dialog) { const [gx, gy] = npcPos(T.nearNpc), [x, y] = iso(gx, gy, 92); bubbleTag(x, y, `${T.nearNpc.name}・${PK.talkHint}`); }
+  if (T.nearNpc && !T.nearDoor && !state.dialog) { const [gx, gy] = npcPos(T.nearNpc), [x, y] = iso(gx, gy, 92); bubbleTag(x, y, `${T.nearNpc.name}・${T.nearNpc.hint || PK.talkHint}`); }
   if (typeof drawKartPrompt === 'function') drawKartPrompt(T); // 出租亭前的提示
   if (typeof drawKartMap === 'function') drawKartMap(T, t); // 開車時左下角的賽道小地圖
   // 門前提示

@@ -401,6 +401,13 @@
   .kt-res tr.cut td { color: var(--ink2); }
   .modal p.kt-best { font-size: calc(21px * var(--fs)); }
   .kt-new { margin-left: 12px; background: #E2574C; color: #fff; border-radius: 10px; padding: 2px 10px; font-size: calc(15px * var(--fs)); vertical-align: 2px; }
+  /* 公園棋桌（chess.js）：邀請視窗的規則、棋盤畫面的按鈕列 */
+  .ch-rules { margin: 6px 0 2px; padding-left: 22px; color: var(--ink); font-size: calc(16px * var(--fs)); line-height: 1.6; }
+  .ch-rules b { color: #A8372D; }
+  .slot-full .ch-bar { position: absolute; right: 22px; bottom: 16px; display: flex; gap: 6px; align-items: center; }
+  .slot-full .ch-end { position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .slot-full .ch-end .ch-again { color: #FFF4DC; font-size: calc(18px * var(--fs)); margin-top: 6px; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+  .slot-full .ch-bar .btn:disabled { opacity: .45; cursor: default; filter: none; }
   .kpick i { display: inline-block; width: 16px; height: 16px; border-radius: 50%; margin-right: 6px; vertical-align: -2px; border: 2px solid rgba(0,0,0,.2); }
 </style>
 </head>
@@ -584,6 +591,7 @@ const scenes = {
 <script src="temple.js"></script>
 <script src="arcade.js"></script>
 <script src="kart.js"></script>
+<script src="chess.js"></script>
 <script src="rooms.js"></script>
 <script>
 'use strict';

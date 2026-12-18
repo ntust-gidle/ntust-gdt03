@@ -64,6 +64,24 @@ window.CONFIG = {
   kart_tt_cut_margin: { value: 6, min: 2, max: 30, step: 0.5 },   // 抄捷徑：離開賽道再接回來時，跳過的賽道比實際開的路多出這麼多格，中間的檢查點就不算經過（那一圈不算成績）
   kart_tt_time_limit: { value: 360, min: 60, max: 900, step: 10 }, // 計時賽最多開幾秒（時間到就結束，已經跑完的圈照樣算）
 
+  // ---- 公園棋桌：和下棋的阿公下暗棋（chess.js）----
+  chess_quiet_limit: { value: 50, min: 10, max: 120, step: 2 },   // 連續幾步（兩人合計）沒人翻棋也沒人吃子，就算和棋
+  chess_ai_delay: { value: 0.8, min: 0.2, max: 2.5, step: 0.1 },  // 阿公每一步想幾秒才下
+  chess_ai_noise: { value: 4, min: 0, max: 30, step: 0.5 },       // 阿公的隨性：越大越常下不是最好的那步（0 = 每步都下他覺得最好的）
+  chess_give_noise: { value: 6, min: 0, max: 15, step: 0.5 },     // 讓子時阿公也下得放鬆：讓一匹馬多加 1 份、讓一台車多加 2 份隨性（模擬：拿掉一顆棋本身幾乎不影響勝負，隨性才會）
+  chess_ai_care: { value: 0.8, min: 0, max: 1.5, step: 0.05 },    // 阿公多怕被吃：下完以後會被你吃掉的分數，扣掉幾倍
+  chess_ai_threat: { value: 0.3, min: 0, max: 1, step: 0.05 },    // 阿公多想去吃你：下完以後下一步能吃到的分數，加上幾倍
+  chess_ai_chase: { value: 2, min: 0, max: 5, step: 0.1 },        // 沒棋可吃時，阿公多想靠近吃得到的棋（每近一格加幾分；太小會常常和棋）
+  chess_flip_bonus: { value: 1, min: -5, max: 5, step: 0.5 },     // 阿公翻棋的額外分數（越大越愛翻棋，越小越愛走棋）
+  chess_val_K: { value: 40, min: 1, max: 100, step: 1 },          // 阿公心裡每種棋值幾分（只影響阿公怎麼下）：帥／將
+  chess_val_A: { value: 24, min: 1, max: 100, step: 1 },          // 仕／士
+  chess_val_E: { value: 12, min: 1, max: 100, step: 1 },          // 相／象
+  chess_val_R: { value: 7, min: 1, max: 100, step: 1 },           // 俥／車
+  chess_val_H: { value: 5, min: 1, max: 100, step: 1 },           // 傌／馬
+  chess_val_C: { value: 10, min: 1, max: 100, step: 1 },          // 炮／包（隔一顆就能吃任何棋，所以值得比車馬多）
+  chess_val_P: { value: 3, min: 1, max: 100, step: 1 },           // 兵／卒（能吃帥）
+  chess_move_time: { value: 0.2, min: 0.05, max: 0.6, step: 0.01 }, // 棋子移動、翻面的動畫秒數
+
   // ---- 房間 ----
   room_walk_speed: { value: 520, min: 100, max: 1200, step: 10 }, // px per second
   text_speed: { value: 38, min: 5, max: 200, step: 1 },           // characters per second in the dialogue box

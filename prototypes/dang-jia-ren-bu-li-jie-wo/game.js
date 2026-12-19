@@ -543,13 +543,13 @@ function enterStory(id = SID) {
     } else {
       state.replay = false; state.room = makeRoom(false); state.mode = 'intro'; state.usedHint = false; state.hintTier = {};
       setMusic('quiet');
-      setTimeout(() => say(ST.intro, afterIntro), 500);
+      setTimeout(() => { if (state.mode === 'intro') say(ST.intro, afterIntro); }, 500); // 淡入這 0.5 秒內就離開劇情的話，不要再開場
     }
   }, 0.5, { from: irisTown(), to: irisRoom });
 }
 function afterIntro() { // 等開場的線索卡飛完，才打開情緒卡，避免互相擋住
   state.mode = 'emotion';
-  const go = () => { if ($('#fx').children.length || state.modalOpen) setTimeout(go, 150); else openEmotion(); };
+  const go = () => { if (state.mode !== 'emotion') return; if ($('#fx').children.length || state.modalOpen) setTimeout(go, 150); else openEmotion(); }; // 等待中離開劇情（暫停→今天先到這裡）就不再打開情緒卡
   setTimeout(go, 300);
 }
 function lineHooks(L) {
@@ -1574,6 +1574,10 @@ function openPauseSpace(forced) {
 function endStory(key) {
   const E = ST.endings[key];
   $('#conf').classList.add('hide'); $('#herosay') && $('#herosay').classList.add('hide');
+  // 劇情中途離開（開場或內心獨白還沒講完就按暫停→今天先到這裡）：丟掉沒講完的劇情對話和它講完後要做的事（打開情緒卡、開始房間），
+  // 也取消走向物品途中的調查；否則回到小城後，對話一講完又會被拉回劇情。正常對質結束時這些本來就是空的，不受影響
+  if (state.dialog) { state.dialog = null; $('#dialog').classList.add('hide'); }
+  if (state.room) { state.room.pending = null; state.room.heroAct = null; }
   state.mode = 'room'; setMusic('end');
   const first = !prog.lit[SID], ends = endingsOf(SID);
   if (!ends.includes(key)) ends.push(key);

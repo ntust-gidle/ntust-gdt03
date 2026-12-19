@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>課堂 demo 導演台｜當家人不理解我</title>
+<style>
+  :root { --bg: #111214; --panel: #1A1B1F; --line: #2C2E35; --ink: #EDEDED; --mute: #9A9CA5; --dim: #6C6E78; --hot: #FF6B5B; --hot-ink: #2A0A06; --ok: #5BD69A; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; overflow: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .app { display: flex; height: 100%; }
+  .stage { flex: 1; position: relative; min-width: 0; display: flex; align-items: center; justify-content: center; }
+  .view { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+  .view iframe { width: 1280px; height: 720px; border: 0; display: block; background: #000; }
+  /* 擋在遊戲上面：導演模式時擋住手動點擊（鍵盤留在這一頁）；手動模式時讓滑鼠穿過去 */
+  .shield { position: absolute; inset: 0; z-index: 5; }
+  .manual .shield { pointer-events: none; }
+  .cursor { position: absolute; left: 0; top: 0; width: 34px; height: 40px; z-index: 7; pointer-events: none; opacity: 0; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
+  .ripple { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 3px solid var(--hot); z-index: 6; pointer-events: none; opacity: 0; }
+  .tagline { position: absolute; left: 22px; top: 64px; z-index: 6; pointer-events: none; display: flex; gap: 10px; align-items: center; background: rgba(17,18,20,.92); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; font-size: 22px; opacity: 0; }
+  .tagline .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--hot); }
+  .tagline small { color: var(--mute); font-size: 15px; margin-left: 6px; }
+  .prep { position: absolute; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; background: rgba(10,10,12,.82); font-size: 28px; flex-direction: column; gap: 14px; }
+  .prep.on { display: flex; }
+  .prep small { color: var(--mute); font-size: 18px; }
+
+  /* ---- 控制台 ---- */
+  .panel { width: 400px; flex: none; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; padding: 18px 20px 14px; gap: 12px; overflow-y: auto; }
+  .hidepanel .panel { display: none; }
+  .console-only .stage { display: none; }
+  .console-only .panel { width: 100%; max-width: 760px; margin: 0 auto; border: 0; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; }
+  .live { font-size: 13px; letter-spacing: .12em; color: var(--mute); display: flex; align-items: center; gap: 8px; }
+  .live i { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); display: inline-block; }
+  .live.on i { background: var(--hot); }
+  .big { font-size: 54px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .big span { font-size: 22px; color: var(--dim); }
+  .clock { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--hot); text-align: right; }
+  .clock small { display: block; font-size: 13px; color: var(--mute); }
+  .bar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--hot); }
+  .title { font-size: 26px; line-height: 1.3; }
+  .mech { display: inline-block; font-size: 14px; color: var(--hot); border: 1px solid #5A2A24; border-radius: 6px; padding: 2px 8px; }
+  .status { font-size: 15px; color: var(--mute); min-height: 22px; }
+  .status.run { color: var(--ink); }
+  .status.done { color: var(--ok); }
+  .notes { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.6; color: #D5D6DB; }
+  .crowd { border: 1px solid var(--hot); border-radius: 10px; padding: 10px 12px; font-size: 15px; line-height: 1.55; }
+  .crowd b { color: var(--hot); }
+  .next { font-size: 14px; color: var(--dim); letter-spacing: .04em; }
+  .next b { color: var(--mute); font-weight: normal; }
+  .ctl { display: flex; gap: 10px; }
+  .btn { border: 1px solid #4A4C55; background: transparent; border-radius: 10px; padding: 12px 14px; font-size: 16px; }
+  .btn:hover { border-color: #777; }
+  .btn.go { flex: 1; background: var(--hot); color: var(--hot-ink); border-color: var(--hot); font-size: 20px; }
+  .btn.go:hover { filter: brightness(1.08); }
+  .btn.small { padding: 7px 10px; font-size: 13px; border-radius: 8px; color: var(--mute); }
+  .btn.small.on { color: var(--hot); border-color: var(--hot); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .steps li { display: flex; gap: 10px; align-items: center; padding: 7px 4px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--mute); cursor: pointer; }
+  .steps li:hover { color: var(--ink); }
+  .steps li .n { width: 24px; font-variant-numeric: tabular-nums; color: var(--dim); }
+  .steps li .s { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .steps li.cur { color: var(--ink); }
+  .steps li.cur .n { color: var(--hot); }
+  .steps li.past { color: var(--dim); }
+  .keys { font-size: 12px; color: var(--dim); line-height: 1.6; }
+  .keys kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-family: inherit; color: var(--mute); }
+
+  /* 收合時：底部細條 */
+  .strip { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; z-index: 9; display: none; align-items: center; gap: 16px; padding: 0 16px; background: rgba(17,18,20,.9); border-top: 1px solid var(--line); font-size: 16px; }
+  .hidepanel .strip { display: flex; }
+  .remote .strip { display: none !important; }
+  .strip .num { color: var(--hot); font-variant-numeric: tabular-nums; }
+  .strip .t { color: var(--mute); font-variant-numeric: tabular-nums; margin-left: auto; }
+  .strip .btn { padding: 5px 12px; font-size: 14px; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="stage" id="stage">
+    <div class="view" id="view">
+      <iframe id="game" title="遊戲畫面" tabindex="-1"></iframe>
+      <div class="shield" id="shield"></div>
+      <div class="ripple" id="ripple"></div>
+      <svg class="cursor" id="cursor" viewBox="0 0 34 40" aria-hidden="true"><path d="M3 2 L3 32 L11 25 L16.5 37 L22 34.5 L16.5 23 L27 23 Z" fill="#fff" stroke="#111" stroke-width="2.2" stroke-linejoin="round"/></svg>
+      <div class="tagline" id="tagline"><i class="dot"></i><span id="tagText"></span></div>
+      <div class="prep" id="prep"><div id="prepText">準備中…</div><small id="prepSub"></small></div>
+    </div>
+    <div class="strip" id="strip">
+      <span class="num" id="sNum">00/13</span><span id="sTitle"></span><span id="sState" style="color:var(--mute);font-size:14px"></span>
+      <span class="t" id="sClock">00:00</span>
+      <button class="btn" data-cmd="redo" title="重做這一步（←）">↺</button>
+      <button class="btn go" data-cmd="next" style="flex:none">下一步 →</button>
+      <button class="btn small" data-cmd="panel" title="展開控制台（H）">展開</button>
+    </div>
+  </div>
+  <aside class="panel" id="panel" aria-label="demo 控制台">
+    <div class="top">
+      <div>
+        <div class="live" id="live"><i></i><span id="liveText">待命</span></div>
+        <div class="big" id="num">00<span> / 13</span></div>
+      </div>
+      <div class="clock" id="clock">00:00<small>目標 08:00</small></div>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div>
+      <div class="title" id="title">按「下一步」開始</div>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="mech" id="mech">劇情 3｜我想試試看這條路</span><span class="status" id="status">遊戲載入中…</span></div>
+    </div>
+    <ul class="notes" id="notes"><li>demo 從「已完成劇情 1、2」的存檔開始：小城已經亮了 2 扇窗，也學會了傾聽之鏡。</li><li>翻頁筆的「下一頁」就是下一步。</li></ul>
+    <div class="crowd" id="crowd" hidden></div>
+    <div class="next" id="next">NEXT　<b>01 標題 → 小城</b></div>
+    <div class="ctl">
+      <button class="btn" data-cmd="redo" title="重做這一步（←）">↺ 重做</button>
+      <button class="btn go" data-cmd="next" id="goBtn">開始 →</button>
+    </div>
+    <div class="row">
+      <button class="btn small" data-cmd="manual" id="manualBtn" title="M">手動玩</button>
+      <button class="btn small" data-cmd="panel" id="panelBtn" title="H">收合</button>
+      <button class="btn small" data-cmd="popout" id="popBtn">開控制台視窗</button>
+      <button class="btn small" data-cmd="restart">從頭開始</button>
+    </div>
+    <ul class="steps" id="steps"></ul>
+    <div class="keys"><kbd>→</kbd> <kbd>空白</kbd> <kbd>PageDown</kbd> 下一步（播放中按＝快轉）　<kbd>←</kbd> <kbd>PageUp</kbd> 重做這一步<br><kbd>1</kbd>–<kbd>9</kbd> 跳到那一段（或點上面的清單）　<kbd>M</kbd> 手動玩　<kbd>H</kbd> 收合／展開<br>會覆蓋這台瀏覽器裡的遊戲存檔。</div>
+  </aside>
+</div>
+
+<script src="vendor/gsap.min.js"></script>
+<script>
+'use strict';
+// =============================================================================================
+// 課堂 demo 導演台：左邊是真的遊戲（iframe），右邊是控制台。每按一次「下一步」，
+// 假游標就自己把這一段玩完、停下來，等講者講解。可以重做、跳段、改成手動玩，
+// 也可以另開一個控制台視窗（筆電螢幕看講稿，投影只放遊戲），兩個視窗用 BroadcastChannel 同步。
+// =============================================================================================
+
+const STEPS = [
+  { title: '標題 → 小城', mech: '小城｜五扇暗窗', sec: 30,
+    notes: ['五扇窗＝五個家庭衝突的場景，劇情 1、2 已經亮了。', '主角阿澄，旁邊的貓是引導角色。', '今天走進劇情 3：選組的晚上。'] },
+  { title: '開場：晚餐的衝突', mech: '衝突情境｜沒說完的話', sec: 40,
+    notes: ['紅字是衝突的那句：「數學從國小就不好」。', '爸爸說到一半吞回去的話，會自動變成線索卡。', '對話結束，門鎖上：「得先把房間裡藏著的事想清楚」。'] },
+  { title: '情緒命名', mech: 'SEL｜自我覺察', sec: 40, crowd: '請台下舉手：如果你是阿澄，現在是什麼感覺？<br>（按下一步會選「委屈」；也可以按 <b>M</b> 改點台下選的那張）',
+    notes: ['八張情緒卡沒有對錯，只會改變阿澄的內心獨白。', '先替感覺命名，再往下解謎。'] },
+  { title: '房間探索：搬椅子拿合照', mech: '環境解謎', sec: 30,
+    notes: ['合照掛太高，要把爸爸的椅子拖到櫃子前面。', '椅子底下有零錢：探索有小獎勵。', '合照背面夾著目標色卡，下一關要用。'] },
+  { title: '重現變色實驗', mech: '情緒調節的比喻｜滴定', sec: 50,
+    notes: ['一滴一滴加小蘇打水，故意加過頭變翠綠。', '過頭了就滴白醋拉回來：情緒也可以慢慢調回來。', '完成後拿到「實驗筆記」：老師寫「你很適合」。'] },
+  { title: '拼回修課路徑圖', mech: '看見家人的努力', sec: 40,
+    notes: ['垃圾桶裡的紙條拼回去，是爸爸查過的修課路徑圖。', '紅筆圈住「選修物理、微積分、物理化學」。', '一起掉出來的補習班傳單是誤導線索。'] },
+  { title: '照片排序', mech: '肯定自己的熱情', sec: 30,
+    notes: ['從小三的紫高麗菜汁到高一科展。', '證明這不是一時衝動，是喜歡了好幾年的事。'] },
+  { title: '傾聽之鏡', mech: '技能系統', sec: 20,
+    notes: ['點亮第一扇窗學會的技能：照出看不見的字。', '成績單「化學 93」旁邊有爸爸寫的「不錯」。'] },
+  { title: '推理板', mech: '推理｜需求與擔心', sec: 50,
+    notes: ['兩題：阿澄需要什麼？爸爸可能在擔心什麼？', '先放證據、再選結論；干擾卡（學費試算表）會被退回並說明。', '結論：阿澄要「先被理解」，爸爸「怕孩子辛苦」。'] },
+  { title: '對質：打開心門', mech: '非暴力溝通｜心門', sec: 90, crowd: '請台下投票：爸爸這句話，要出哪一張卡回應？<br>第一張會<b>故意出錯</b>，讓大家看到心門關一格、爸爸換句話說。',
+    notes: ['出對的線索卡，心門開一格；出錯關一格，不會失敗。', '關鍵句要同時出「需求卡＋擔心卡」。', '心門開到 3 格，才解鎖「提出具體請求」。'] },
+  { title: '換位視角：爸爸的書桌', mech: '換位思考', sec: 30,
+    notes: ['選「提出具體請求」：一起看課表、查資料再決定。', '翻開爸爸書桌上的三樣東西：手機、老花眼鏡、舊照片。', '每一張都標「可能」：我們只能猜，不能替家人下定論。'] },
+  { title: '結局 → 亮窗', mech: '結局｜修復的可能', sec: 30,
+    notes: ['「一道縫」：不是和好如初，是願意先一起了解。', '三種結局沒有好壞，都留下修復的可能。', '回到小城，第三扇窗亮起來，天亮慢慢擴散。'] },
+  { title: '全破演出 → 製作團隊', mech: '全破演出', sec: 20,
+    notes: ['（直接跳到五扇窗都亮的樣子）', '天亮了，小城醒過來，片尾是製作團隊。'] },
+];
+const TOTAL = STEPS.reduce((a, s) => a + s.sec, 0);
+const q = new URLSearchParams(location.search);
+const IS_CONSOLE = q.get('view') === 'console';
+const ch = 'BroadcastChannel' in window ? new BroadcastChannel('djr-demo') : null;
+const $ = s => document.querySelector(s);
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+
+// 要同步到另一個視窗的狀態
+const S = { step: 0, running: false, prep: '', manual: false, t0: 0, stepT0: 0, ready: false, err: '', panel: true, remote: false };
+
+// ---------------------------------------------------------------------------------------------
+// 控制台畫面（兩個視窗共用）
+const fmt = ms => { const t = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+const pad = n => String(n).padStart(2, '0');
+function buildSteps() {
+  $('#steps').innerHTML = STEPS.map((s, i) => `<li data-k="${i + 1}"><span class="n">${pad(i + 1)}</span><span>${s.title}</span>${s.crowd ? '<span style="color:var(--hot)">★</span>' : ''}<span class="s">${s.sec}s</span></li>`).join('');
+  $('#steps').querySelectorAll('li').forEach(li => li.onclick = () => send('jump', +li.dataset.k));
+}
+function render() {
+  const k = S.step, st = STEPS[k - 1], nx = STEPS[k];
+  $('#num').innerHTML = `${pad(k)}<span> / ${STEPS.length}</span>`;
+  $('#live').classList.toggle('on', S.running || !!S.prep);
+  $('#liveText').textContent = S.prep ? '準備中' : S.manual ? '手動模式' : S.running ? 'LIVE 播放中' : k ? '等你講解' : '待命';
+  $('#title').textContent = st ? st.title : '按「開始」進入第 1 步';
+  $('#mech').textContent = st ? st.mech : '劇情 3｜我想試試看這條路';
+  const stt = $('#status');
+  stt.className = 'status ' + (S.running ? 'run' : k ? 'done' : '');
+  stt.textContent = S.err ? '⚠ ' + S.err : S.prep ? S.prep : !S.ready ? '遊戲載入中…' : S.running ? '播放中…（再按一次下一步＝快轉）' : k ? (k === STEPS.length ? '全部完成' : '這一段完成，講完按下一步') : '準備好了';
+  if (st) $('#notes').innerHTML = st.notes.map(n => `<li>${n}</li>`).join('');
+  $('#crowd').hidden = !(st && st.crowd); if (st && st.crowd) $('#crowd').innerHTML = '<b>★ 台下互動</b><br>' + st.crowd;
+  $('#next').innerHTML = nx ? `NEXT　<b>${pad(k + 1)} ${nx.title}</b>` : k ? 'NEXT　<b>（結束）</b>' : '';
+  $('#goBtn').textContent = !k ? '開始 →' : S.running ? '快轉 ⏩' : k === STEPS.length ? '結束' : '下一步 →';
+  $('#manualBtn').classList.toggle('on', S.manual);
+  $('#popBtn').textContent = S.remote ? '控制台視窗已連線' : '開控制台視窗';
+  $('#steps').querySelectorAll('li').forEach((li, i) => { li.classList.toggle('cur', i + 1 === k); li.classList.toggle('past', i + 1 < k); });
+  $('#barFill').style.width = (k / STEPS.length * 100) + '%';
+  $('#sNum').textContent = `${pad(k)}/${STEPS.length}`; $('#sTitle').textContent = st ? st.title : '準備開始';
+  $('#sState').textContent = S.prep ? '準備中' : S.manual ? '手動' : S.running ? '● 播放中' : '';
+  tickClock();
+}
+function tickClock() {
+  const now = Date.now(), all = S.t0 ? now - S.t0 : 0, st = STEPS[S.step - 1];
+  const one = S.stepT0 ? now - S.stepT0 : 0;
+  $('#clock').innerHTML = `${fmt(all)}<small>${st ? `這段 ${fmt(one)} / ${fmt(st.sec * 1000)}　` : ''}目標 ${fmt(TOTAL * 1000)}</small>`;
+  $('#clock').style.color = st && one > st.sec * 1000 + 15000 ? '#FFB020' : '';
+  $('#sClock').textContent = fmt(all);
+}
+setInterval(tickClock, 500);
+buildSteps();
+
+// ---------------------------------------------------------------------------------------------
+// 指令：控制台視窗只送指令，遊戲那一頁執行
+function send(cmd, arg) {
+  if (IS_CONSOLE) { if (ch) ch.postMessage({ type: 'cmd', cmd, arg }); return; }
+  doCmd(cmd, arg);
+}
+document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('click', e => { e.currentTarget.blur(); send(b.dataset.cmd); }));
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'Enter') send('next');
+  else if (k === 'ArrowLeft' || k === 'PageUp') send('redo');
+  else if (/^[1-9]$/.test(k)) send('jump', +k);
+  else if (k === 'm' || k === 'M') send('manual');
+  else if (k === 'h' || k === 'H') send('panel');
+  else return;
+  e.preventDefault();
+});
+
+if (IS_CONSOLE) {
+  document.body.classList.add('console-only');
+  $('#popBtn').hidden = true; $('#panelBtn').hidden = true;
+  if (ch) {
+    ch.onmessage = e => { if (e.data.type === 'state') { Object.assign(S, e.data.s); render(); } };
+    ch.postMessage({ type: 'hello' });
+    setInterval(() => ch.postMessage({ type: 'ping' }), 1500); // 讓遊戲那一頁知道這個視窗還開著
+    addEventListener('beforeunload', () => ch.postMessage({ type: 'bye' }));
+  } else S.err = '這個瀏覽器不支援雙視窗同步';
+  render();
+} else {
+  if (ch) ch.onmessage = e => {
+    const d = e.data;
+    if (d.type === 'cmd') doCmd(d.cmd, d.arg);
+    else if (d.type === 'hello' || d.type === 'ping') { lastPing = Date.now(); if (!S.remote) { S.remote = true; setPanel(false); } }
+    else if (d.type === 'bye') dropRemote();
+  };
+  // 控制台視窗關掉時不一定送得出 bye：5 秒沒收到消息，就把控制台放回這一頁
+  setInterval(() => { if (S.remote && Date.now() - lastPing > 5000) dropRemote(); }, 1000);
+}
+let lastPing = 0;
+function dropRemote() { if (!S.remote) return; S.remote = false; setPanel(true); }
+function publish() { render(); if (ch && !IS_CONSOLE) ch.postMessage({ type: 'state', s: Object.assign({}, S) }); }
+function setPanel(on) { S.panel = on; document.body.classList.toggle('hidepanel', !on); document.body.classList.toggle('remote', S.remote && !on); fit(); publish(); }
+
+// ---------------------------------------------------------------------------------------------
+// 遊戲畫面縮放
+const frame = $('#game');
+function fit() {
+  const st = $('#stage'), bar = document.body.classList.contains('hidepanel') && !S.remote ? 46 : 0; // 收合時底部細條不蓋住遊戲
+  const h = st.clientHeight - bar, s = Math.min(st.clientWidth / 1280, h / 720);
+  const v = $('#view'); v.style.transform = `scale(${s})`;
+  v.style.left = (st.clientWidth - 1280 * s) / 2 + 'px'; v.style.top = (h - 720 * s) / 2 + 'px';
+}
+addEventListener('resize', fit);
+
+// =============================================================================================
+// 以下只在遊戲那一頁執行：操作遊戲
+// =============================================================================================
+let w, doc, run = 0, speed = 1, turbo = false;
+const G = src => w.eval(src);
+class Abort extends Error {}
+const sleepRaw = ms => new Promise(r => setTimeout(r, ms));
+/** 等一下（快轉時縮短）；換段或重做時丟出 Abort，結束目前的腳本 */
+async function wait(ms, token) {
+  const end = performance.now() + ms / speed;
+  while (performance.now() < end) { if (token !== run) throw new Abort(); await sleepRaw(Math.min(40, end - performance.now())); }
+  if (token !== run) throw new Abort();
+}
+async function until(fn, what, token, ms = 20000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    if (token !== run) throw new Abort();
+    try { const v = fn(); if (v) return v; } catch (e) { /* 還沒準備好 */ }
+    await sleepRaw(50);
+  }
+  throw new Error('等太久：' + what);
+}
+const gq = s => doc.querySelector(s);
+const gqa = s => [...doc.querySelectorAll(s)];
+
+// ---- 假游標 ----
+const cur = $('#cursor'), rip = $('#ripple');
+let cx = 640, cy = 400;
+function showCursor(on) { gsap.to(cur, { opacity: on ? 1 : 0, duration: 0.25 }); }
+async function moveTo(x, y, token, dur) {
+  const d = Math.hypot(x - cx, y - cy), t = turbo || RM.matches ? 0 : (dur != null ? dur : Math.min(0.9, 0.3 + d / 1400)) / speed;
+  cx = x; cy = y; showCursor(!turbo);
+  if (!t) { gsap.set(cur, { x: x - 3, y: y - 2 }); return; }
+  gsap.to(cur, { x: x - 3, y: y - 2, duration: t, ease: 'power2.inOut' });
+  await wait(t * 1000 * speed + 60, token);
+}
+function ripple() {
+  if (turbo) return;
+  gsap.set(rip, { left: cx, top: cy });
+  if (RM.matches) { gsap.fromTo(rip, { opacity: 0.9, scale: 1 }, { opacity: 0, duration: 0.4 }); return; }
+  gsap.fromTo(rip, { opacity: 0.95, scale: 0.4 }, { opacity: 0, scale: 1.25, duration: 0.5, ease: 'power2.out' });
+  gsap.fromTo(cur, { scale: 0.86 }, { scale: 1, duration: 0.25, transformOrigin: '10% 10%' });
+}
+// 遊戲畫布的邏輯座標（1280×720）→ iframe 裡的螢幕座標
+const scr = (x, y) => { const V = G('VIEW'); return [V.left + x * V.s, V.top + y * V.s]; };
+const mid = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+const pe = (type, x, y, extra) => new w.PointerEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, isPrimary: true, button: 0 }, extra));
+
+/** 移過去，點一下按鈕（onclick 型） */
+async function clickEl(el, token, pause = 250) {
+  if (typeof el === 'string') el = await until(() => gq(el), el, token);
+  const [x, y] = mid(el); await moveTo(x, y, token); ripple(); el.click(); await wait(pause, token);
+}
+/** 移過去，用 pointerdown／pointerup 點（遊戲卡片、技能、紙條） */
+async function tapEl(el, token, pause = 250) {
+  if (typeof el === 'string') el = await until(() => gq(el), el, token);
+  const [x, y] = mid(el); await moveTo(x, y, token); ripple();
+  el.dispatchEvent(pe('pointerdown', x, y)); w.dispatchEvent(pe('pointerup', x, y));
+  await wait(pause, token);
+}
+/** 點畫布上的位置（邏輯座標） */
+async function tapCanvas(lx, ly, token, pause = 250) {
+  quietCat(); // 貓還有話時，點畫面只會跳下一句；先收起來
+  const [x, y] = scr(lx, ly); await moveTo(x, y, token); ripple();
+  gq('canvas').dispatchEvent(pe('pointerdown', x, y)); w.dispatchEvent(pe('pointerup', x, y));
+  await wait(pause, token);
+}
+/** 按住拖曳：from 元素或座標 → to 座標（iframe 螢幕座標） */
+async function drag(target, x0, y0, x1, y1, token, sec = 0.9) {
+  await moveTo(x0, y0, token); ripple();
+  target.dispatchEvent(pe('pointerdown', x0, y0));
+  const n = turbo ? 4 : Math.max(8, Math.round(sec * 40));
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e;
+    w.dispatchEvent(pe('pointermove', x, y, { buttons: 1 })); cx = x; cy = y; if (!turbo) gsap.set(cur, { x: x - 3, y: y - 2 });
+    await wait(sec * 1000 / n, token);
+  }
+  w.dispatchEvent(pe('pointerup', x1, y1));
+  await wait(200, token);
+}
+
+/** 貓的話：收起來，免得擋住畫面 */
+function quietCat() { try { G('hideCat()'); } catch (e) {} }
+
+// ---- 房間 ----
+const doorAt = id => G(`(() => { const b = state.town.buildings.find(b => b.id === '${id}'); const [gx, gy] = doorPoint(b); return iso(gx, gy + 0.5); })()`);
+const hot = id => G(`(syncChairHot(), HOTSPOTS.find(o => o.id === '${id}'))`);
+const roomIdle = () => G('state.mode === "room" && !state.dialog && !state.modalOpen && !state.busy && !state.room.pending && !state.room.heroAct');
+/** 點房間裡的物件（主角會走過去、做動作再調查）；快轉時直接把主角放到物件前 */
+async function tapHot(id, token, pause = 300) {
+  const h = hot(id); if (!h) throw new Error('找不到物件 ' + id);
+  if (turbo) G(`state.room.hero.x = state.room.hero.tx = ${h.walk}`);
+  await tapCanvas(h.x + h.w / 2, h.y + h.h / 2, token, 100);
+  await until(() => !G('state.room.pending') && !G('state.room.heroAct'), '走到 ' + id, token);
+  await wait(pause, token);
+}
+/** 講完正在播的對話（每句停一下讓人看得到） */
+async function talk(token, per = 1) {
+  while (G('!!state.dialog')) {
+    const len = G('state.dialog.lines[state.dialog.i].text.length');
+    await until(() => !G('state.dialog') || G('state.dialog.shown >= state.dialog.lines[state.dialog.i].text.length'), '對話字跑完', token, 15000);
+    if (!G('state.dialog')) break;
+    await wait((700 + len * 55) * per, token);
+    if (!G('state.dialog')) break;
+    const box = gq('#dialog'); const [x, y] = mid(box);
+    if (!turbo) { await moveTo(x + 420, y + 30, token, 0.35); ripple(); }
+    G('advanceDialog()');
+    await wait(150, token);
+  }
+}
+async function waitIdle(token, what = '畫面空閒') { await until(roomIdle, what, token); }
+/** 關掉最上層視窗（遊戲自己的關閉） */
+async function closeTop(token) { const x = gqa('#modal .modal-back').pop(); if (x) { G('closeTopModal()'); await wait(300, token); } }
+
+
+// ---------------------------------------------------------------------------------------------
+// 13 段腳本：每一段從上一段結束的樣子開始，結束時停在要講解的畫面
+const SCRIPT = [
+  // 1 標題 → 小城：點標題畫面開始；游標指一指亮著的兩扇窗，停在劇情 3 的門口
+  async t => {
+    await until(() => G('scene') === 'title', '標題畫面', t);
+    await wait(1800, t);
+    await tapCanvas(640, 520, t, 100);
+    await until(() => G('scene') === 'play' && G('state.mode') === 'town', '進到小城', t);
+    await wait(1800, t);
+    quietCat();
+    for (const id of ['story1', 'story2', 'story3']) {
+      const [dx, dy] = doorAt(id);
+      await moveTo(...scr(dx, dy - (id === 'story3' ? 40 : 150)), t, 0.8); await wait(id === 'story3' ? 300 : 1300, t);
+    }
+  },
+  // 2 開場對話：走進劇情 3 的門，逐句播到門鎖上，情緒卡出現
+  async t => {
+    const [dx, dy] = doorAt('story3');
+    await tapCanvas(dx, dy - 40, t, 100);
+    await until(() => G('state.mode') === 'intro' && G('!!state.dialog'), '進入劇情 3', t, 30000);
+    await talk(t, 1.1);
+    await until(() => gq('#emoOk'), '情緒卡', t);
+  },
+  // 3 情緒命名：選「委屈」，講完內心獨白，進房間
+  async t => {
+    await wait(600, t);
+    const emos = gqa('.emo');
+    for (const k of ['sad', 'angry']) { const e = emos.find(b => b.dataset.e === k); if (e) { await moveTo(...mid(e), t, 0.5); await wait(450, t); } }
+    const pick = emos.find(b => b.dataset.e === 'wronged') || emos[0];
+    await clickEl(pick, t, 600);
+    await clickEl('#emoOk', t, 500);
+    await talk(t);
+    await waitIdle(t, '進到房間');
+  },
+  // 4 房間探索：拖椅子到櫃子前，撿椅子下的硬幣，站上去拿合照，翻到背面的色卡
+  async t => {
+    quietCat();
+    await tapHot('dadchair', t, 1400);
+    quietCat();
+    const h = hot('dadchair'), [x0, y0] = scr(h.x + h.w / 2, h.y + h.h / 2), [x1] = scr(h.x + h.w / 2 + (1050 - G('chairX(state.room)')), 0);
+    await drag(gq('canvas'), x0, y0, x1, y0, t, 1.4);
+    await until(() => G('state.room.chairMoved'), '椅子搬到櫃子前', t);
+    await wait(1200, t); quietCat();
+    if (hot('money_chair') && !G('state.room.moneyGot.s3_chair')) { await tapHot('money_chair', t, 1300); quietCat(); }
+    await tapHot('frame', t, 200);
+    await until(() => G('state.room.hasPhoto') && !G('state.busy'), '拿到合照', t);
+    await wait(900, t); quietCat();
+    await tapEl(await until(() => gq('#inv .item[data-item="photo"]'), '背包裡的合照', t), t, 900);
+    await clickEl('.flip', t, 1200);
+    showCursor(false); // 停在合照背面的色卡，下一段開始才關
+  },
+  // 5 滴定：滴小蘇打水到過頭，再滴白醋拉回湖水藍綠，對照色卡完成
+  async t => {
+    while (G('state.modalOpen')) await closeTop(t);
+    quietCat(); await wait(400, t);
+    await tapHot('cabinet', t, 200);
+    await talk(t);
+    await until(() => gq('#tiOk'), '實驗視窗', t);
+    await wait(900, t);
+    const band = () => G('titrBand(state.room.titrVal)');
+    for (let i = 0; i < 12 && !(band().max > 76); i++) await clickEl('[data-a="soda"]', t, 900);
+    await wait(1400, t);
+    for (let i = 0; i < 8 && !band().target; i++) await clickEl('[data-a="vinegar"]', t, 900);
+    await wait(900, t);
+    await clickEl('#tiOk', t, 300);
+    await until(() => G('!!state.dialog'), '實驗完成的獨白', t);
+    await talk(t);
+    await until(() => G('!!state.room.clues.notes'), '拿到實驗筆記', t);
+    await waitIdle(t); await wait(800, t); quietCat();
+  },
+  // 6 路徑圖：翻垃圾桶拿紙條（掉出補習班傳單），在桌上把紙條排回去
+  async t => {
+    await tapHot('trash', t, 200);
+    await until(() => G('state.room.hasStrips'), '撿到紙條', t);
+    await wait(2600, t); quietCat();
+    await waitIdle(t);
+    await tapHot('book', t, 200);
+    await until(() => gq('#stw .rstrip'), '紙條視窗', t);
+    await wait(1200, t);
+    let order = G('state.room.stripOrder || ST.puzzles.strips.start').slice();
+    for (let i = 0; i < order.length; i++) {
+      if (order[i] === i) continue;
+      const j = order.indexOf(i);
+      await tapEl(gq(`.rstrip[data-k="${order[i]}"]`), t, 350);
+      await tapEl(gq(`.rstrip[data-k="${order[j]}"]`), t, 700);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    await until(() => G('state.room.bookSolved'), '路徑圖排好', t);
+    await until(() => G('!!state.room.clues.redpen'), '拿到紅筆圈', t);
+    await waitIdle(t); await wait(900, t); quietCat();
+  },
+  // 7 照片排序：照時間把五張照片放進格子
+  async t => {
+    await tapHot('wall', t, 200);
+    await until(() => gq('#sortOk'), '照片牆', t);
+    await wait(1000, t);
+    for (let k = 0; k < 5; k++) {
+      await tapEl(gq(`#pool .photo[data-k="${k}"]`), t, 250);
+      await clickEl(gq(`.tslot[data-slot="${k}"]`), t, 350);
+    }
+    await clickEl('#sortOk', t, 300);
+    await until(() => G('!!state.room.clues.journey'), '拿到一路的興趣', t);
+    await waitIdle(t); await wait(900, t); quietCat();
+  },
+  // 8 傾聽之鏡：選技能，照冰箱上的成績單，拖鏡子到看不見的字
+  async t => {
+    await tapEl('#skills .skill', t, 900);
+    await tapHot(G('ST.seal.hot'), t, 200);
+    const mir = await until(() => gq('#mir'), '鏡子視窗', t);
+    await wait(900, t);
+    const [x0, y0] = mid(mir), [x1, y1] = mid(gq('#hiddenTxt'));
+    await drag(mir, x0, y0, (x0 + x1) / 2, y0 - 20, t, 0.7);
+    await drag(mir, ...mid(mir), x1, y1, t, 0.8);
+    await until(() => G('state.room.sealOpen'), '照出小字', t);
+    await wait(600, t); showCursor(false); // 停在照出來的小字，下一段開始才關
+  },
+  // 9 推理板：干擾卡先放錯被退回，再兩題都放證據、選結論；停在「其實可能在說」
+  async t => {
+    while (G('state.modalOpen')) await closeTop(t);
+    quietCat(); await waitIdle(t);
+    await tapHot('door', t, 200);
+    await until(() => gq('.bd'), '推理板', t);
+    await wait(1200, t);
+    const B = G('ST.board'), decoy = Object.keys(B.decoys || {})[0];
+    const card = k => gqa('#bhand .card').find(c => c.dataset.card === k);
+    const put = async (k, qq) => { await tapEl(card(k), t, 500); await clickEl(gq(`#bdetail [data-to="${qq}"]`), t, 500); };
+    const pick = async (qq, a) => clickEl(gqa(`#${qq} .bd-opt`).find(b => b.dataset.a === a), t, 400);
+    if (decoy) {
+      await put(decoy, 'q2'); await put(B.q2.evidence[0], 'q2'); await pick('q2', B.q2.solution);
+      await clickEl(`#q2 .bd-ok`, t, 3200);
+    }
+    for (const qq of ['q1', 'q2']) {
+      for (const e of B[qq].evidence) if (!G(`state.room.bd.slots.${qq}.includes('${e}')`)) await put(e, qq);
+      if (G(`state.room.bd.pick.${qq}`) !== B[qq].solution) await pick(qq, B[qq].solution);
+      await clickEl(`#${qq} .bd-ok`, t, 1200);
+    }
+    await until(() => gq('#rgo'), '推理成立', t, 10000);
+  },
+  // 10 對質：先故意出錯一張，之後都出對；關鍵句出需求卡＋擔心卡；停在「最後的話」
+  async t => {
+    await clickEl('#rgo', t, 300);
+    await until(() => G('state.mode') === 'confront' && G('!!state.conf') && gq('#btext') && gq('#btext').textContent.length, '對質開始', t);
+    let wrongDone = false, guard = 0;
+    while (G('state.mode') !== 'final') {
+      if (++guard > 300) throw new Error('對質跑不完');
+      if (G('!!(state.conf && state.conf.wait)')) {
+        await wait(1500, t);
+        const nx = gq('#cnext'); if (nx && !nx.classList.contains('hide')) { await moveTo(...mid(nx), t, 0.4); ripple(); }
+        G('confContinue()'); await wait(300, t); continue;
+      }
+      if (G('state.conf.busy')) { await wait(80, t); continue; }
+      const L = G('curLine()');
+      await wait(1600, t);
+      const tap = async k => { const c = gqa('#chand .card').find(x => x.dataset.card === k); if (!c) throw new Error('手牌沒有 ' + k); await tapEl(c, t, 600); await clickEl('#bubble', t, 900); };
+      if (L.key) { for (const k of L.answer) { if (G(`state.conf.keyPut.includes('${k}')`)) continue; await tap(k); if (G('state.conf.wait')) break; } continue; }
+      if (!wrongDone) {
+        wrongDone = true;
+        const k = G(`state.conf.hand.find(x => !x.startsWith('k_') && x !== ST.misleadId && !curLine().answer.includes(x))`);
+        if (k) { await tap(k); continue; }
+      }
+      await tap(L.answer[0]);
+    }
+    await until(() => gq('[data-f]'), '最後的話', t);
+  },
+  // 11 選「提出具體請求」→ 爸爸的書桌，翻開三樣東西
+  async t => {
+    await wait(600, t);
+    const f = gqa('[data-f]').find(b => !b.dataset.locked && b.dataset.f === 'f1') || gqa('[data-f]').find(b => !b.dataset.locked);
+    await clickEl(f, t, 300);
+    await until(() => G('!!(state.conf && state.conf.wait)') || gq('.dcard'), '阿澄說出口', t);
+    if (!gq('.dcard')) { await wait(2600, t); G('confContinue()'); }
+    await until(() => gq('.dcard'), '爸爸的書桌', t);
+    await wait(1400, t);
+    for (const c of gqa('.dcard')) await clickEl(c, t, 3200);
+  },
+  // 12 結局 → 回顧 → 回小城亮窗
+  async t => {
+    await clickEl(await until(() => { const b = gq('#dNext'); return b && !b.classList.contains('hide') && b; }, '書桌的繼續', t), t, 300);
+    await until(() => gq('#eNext'), '結局', t);
+    await wait(5000, t);
+    await clickEl('#eNext', t, 1500);
+    for (let i = 0; i < 6 && gq('#rvNext'); i++) await clickEl('#rvNext', t, 2200);
+    await until(() => G('state.mode') === 'town' && G(`!!prog.lit.story3`), '回到小城亮窗', t, 30000);
+    showCursor(false);
+    await wait(6000, t);
+  },
+  // 13 全破：直接當作五扇窗都亮了，播全破演出到製作團隊
+  async t => {
+    while (G('state.modalOpen')) await closeTop(t);
+    showCursor(false);
+    G(`['story4', 'story5'].forEach(id => { prog.lit[id] = true; prog.doneBy[id] = true; endingsOf(id).includes('crack') || endingsOf(id).push('crack'); }); prog.finaleSeen = false; saveProg(); refreshTown(); playFinale();`);
+    await until(() => { const c = gq('#finCard'); return c && !c.classList.contains('hide'); }, '片尾卡', t, 180000);
+    const n = gqa('#finCard .fin-credits span').length;
+    await wait(3800 + 700 * n + 1500, t); // 等製作團隊名單一行一行淡入完
+  },
+];
+
+// ---------------------------------------------------------------------------------------------
+// 開遊戲：已完成劇情 1、2 的存檔（小城亮 2 扇窗，學會傾聽之鏡），停在標題畫面
+const loadSrc = src => new Promise(res => { frame.onload = res; frame.src = `${src}${src.includes('?') ? '&' : '?'}t=${Date.now()}`; });
+async function loadGame() {
+  S.ready = false; publish();
+  await loadSrc('index.html?fresh=1&scene=play');
+  w = frame.contentWindow;
+  await until(() => w.game && w.eval('state.mode') === 'town', '遊戲載入', run, 30000);
+  w.eval(`(() => {
+    const keep = Object.assign({}, prog.settings);
+    ['story1', 'story2'].forEach((id, i) => {
+      const S = STORIES[id], end = ['crack', 'lamps'][i];
+      prog.lit[id] = true; prog.doneBy[id] = true; prog.endingsBy[id] = [end];
+      (prog.lastEnd || (prog.lastEnd = {}))[id] = end;
+      prog.got.push(id + '_allow'); prog.money += S.allowanceAmount || 0;
+    });
+    prog.skills.push('mirror'); prog.settings = keep; saveProg();
+  })()`);
+  await loadSrc('index.html');
+  w = frame.contentWindow; doc = w.document;
+  await until(() => w.game && w.eval('scene') === 'title', '標題畫面', run, 30000);
+  w.gsap.ticker.lagSmoothing(0);
+  // 這一頁要拿到鍵盤：遊戲 iframe 拿到焦點時還給這一頁（手動模式除外）
+  w.addEventListener('focus', () => { if (!S.manual) window.focus(); });
+  S.ready = true; publish();
+}
+
+/** 跑第 k 段。fast：快轉（準備跳段時用，不顯示游標） */
+async function runStep(k, fast = false) {
+  const t = run;
+  speed = fast ? 6 : 1; turbo = fast;
+  if (fast) G('prog.settings.reduce = true; applySettings();');
+  try { await SCRIPT[k - 1](t); }
+  finally { if (fast) { G(`prog.settings.reduce = ${JSON.stringify(baseReduce)}; applySettings();`); } speed = 1; turbo = false; }
+}
+let baseReduce = null;
+
+/** 開始第 k 段（從上一段結束的樣子開始）；要跳過去時，先重開遊戲快轉前面幾段 */
+async function goStep(k, { prepare = false } = {}) {
+  const t = ++run; S.err = ''; S.manual = false; document.body.classList.remove('manual');
+  try {
+    if (prepare) {
+      gsap.to('#tagline', { opacity: 0, duration: 0.2 }); $('#prep').classList.add('on');
+      S.prep = '準備中…'; publish();
+      $('#prepText').textContent = `準備第 ${k} 段：${STEPS[k - 1].title}`;
+      await loadGame(); if (t !== run) return;
+      baseReduce = G('prog.settings.reduce');
+      for (let i = 1; i < k; i++) {
+        S.prep = `準備中 ${i}/${k - 1}`; $('#prepSub').textContent = `快轉第 ${i} 段：${STEPS[i - 1].title}`; publish();
+        await runStep(i, true); if (t !== run) return;
+      }
+      $('#prep').classList.remove('on'); S.prep = '';
+    }
+    S.step = k; S.running = true; S.stepT0 = Date.now(); if (!S.t0) S.t0 = Date.now(); publish();
+    showTag(k);
+    if (baseReduce == null) baseReduce = G('prog.settings.reduce');
+    await runStep(k);
+    if (t !== run) return;
+    S.running = false; publish();
+    if (k < STEPS.length) showCursor(false);
+  } catch (e) {
+    if (e instanceof Abort) return;
+    console.error(e); S.running = false; S.prep = ''; $('#prep').classList.remove('on');
+    S.err = e.message + '（可以按 M 手動完成，或按 ← 重做）'; publish();
+  }
+}
+function showTag(k) {
+  const st = STEPS[k - 1]; $('#tagText').innerHTML = `${pad(k)}　${st.mech}<small>${st.title}</small>`;
+  gsap.killTweensOf('#tagline');
+  if (RM.matches) { gsap.set('#tagline', { opacity: 1, y: 0 }); gsap.to('#tagline', { opacity: 0, delay: 4, duration: 0.2 }); return; }
+  gsap.timeline().fromTo('#tagline', { opacity: 0, y: -14 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' }).to('#tagline', { opacity: 0, y: -8, duration: 0.4, delay: 3.6 });
+}
+
+function doCmd(cmd, arg) {
+  if (!w && cmd !== 'panel' && cmd !== 'popout') return;
+  if (cmd === 'next') {
+    if (S.prep || !S.ready) return;
+    if (S.running) { speed = 4; return; } // 播放中再按一次：快轉這一段
+    if (S.step >= STEPS.length) return;
+    goStep(S.step + 1);
+  } else if (cmd === 'redo') {
+    if (S.prep || !S.step) return;
+    goStep(S.step, { prepare: true });
+  } else if (cmd === 'jump') {
+    if (!(arg >= 1 && arg <= STEPS.length)) return;
+    goStep(arg, { prepare: true });
+  } else if (cmd === 'restart') {
+    run++; S.step = 0; S.t0 = 0; S.stepT0 = 0; S.running = false; S.err = ''; S.prep = ''; $('#prep').classList.remove('on');
+    showCursor(false); loadGame();
+  } else if (cmd === 'manual') {
+    S.manual = !S.manual;
+    if (S.manual) { run++; S.running = false; showCursor(false); }
+    document.body.classList.toggle('manual', S.manual);
+    if (S.manual) frame.focus(); else window.focus();
+    publish();
+  } else if (cmd === 'panel') {
+    if (IS_CONSOLE) return;
+    setPanel(!S.panel);
+  } else if (cmd === 'popout') {
+    if (S.remote) return;
+    window.open('demo.html?view=console', 'djr-demo-console', 'width=520,height=900');
+  }
+}
+
+if (!IS_CONSOLE) {
+  fit(); render();
+  if (!ch) $('#popBtn').hidden = true;
+  addEventListener('beforeunload', () => { if (ch) ch.postMessage({ type: 'state', s: Object.assign({}, S, { err: '遊戲那一頁已關閉' }) }); });
+  loadGame().catch(e => { S.err = '遊戲載入失敗：' + e.message; publish(); });
+  // 另一個視窗晚一點才打開時，讓它拿到目前狀態
+  setInterval(() => { if (S.remote && ch) ch.postMessage({ type: 'state', s: Object.assign({}, S) }); }, 2000);
+}
+</script>
+</body>
+</html>

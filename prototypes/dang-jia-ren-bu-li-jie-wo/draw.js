@@ -367,12 +367,14 @@ function drawBuilding(b, litAmt, flash) {
   const du0 = w / 2 - 0.32, du1 = w / 2 + 0.32;
   poly([P(du0, 0), P(du1, 0), P(du1, 48), P(du0, 48)], dc('#22305A'));
   poly([P(du0 + 0.05, 0), P(du1 - 0.05, 0), P(du1 - 0.05, 44), P(du0 + 0.05, 44)], b.story ? '#7A5536' : dc('#3A3550'));
-  const [lx, ly] = P(du1 + 0.12, 56);
+  const [lx, ly] = P(du1 + 0.12, 40); // 門燈在門邊（門牌在門上方，不擋到）
   ctx.fillStyle = PAL.lamp; ctx.beginPath(); ctx.arc(lx, ly, 3, 0, 7); ctx.fill(); glow(lx, ly, 22, 0.35);
-  // 招牌（劇情編號）
-  const [sx, sy] = P(w / 2, 62);
-  ctx.fillStyle = dc('#F3E6CF'); ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(b.label, sx, sy);
+  // 門牌（劇情編號、阿澄家）：釘在門上方的牆面，字跟著牆面斜（和商店招牌一樣，正面沿著 gx 往右下斜）
+  const pu0 = w / 2 - 0.72, pu1 = w / 2 + 0.72; // 1 格寬 40 px：門牌約 58 px，放得下「劇情 5」「阿澄家」；上緣 67 不碰到一樓窗戶（70）
+  poly([P(pu0, 51), P(pu1, 51), P(pu1, 67), P(pu0, 67)], '#F3E6CF', '#B5862D', 1.5); // 和商店招牌一樣不跟著晝夜變色（dc 在白天會把米色變深，字就看不清）
+  const [sx, sy] = P(w / 2, 59);
+  ctx.save(); ctx.translate(sx, sy); ctx.transform(1, 0.5, 0, 1, 0, 0);
+  ctx.fillStyle = PAL.ink; ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.label, 0, 0.5); ctx.restore();
   if (b.story && litAmt > 0) drawBuildingLife(b, litAmt);
 }
 /** 破關後每棟樓的生活感：窗內換成那個劇情的場景剪影、曬衣繩、門口盆栽（劇情 5 加春聯）。a＝點亮程度 0–1，跟著窗光一起浮現 */
@@ -863,7 +865,7 @@ function drawStreetBanner(gx) {
   poly([[c[0], c[1] - 22], [d[0], d[1] - 22], [d[0], d[1] + 8], [c[0], c[1] + 8]], '#F3E6CF', '#B5862D', 2);
   ctx.strokeStyle = '#B5862D'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(a[0], a[1] - H2 + 4); ctx.lineTo(c[0], c[1] - 18); ctx.moveTo(b[0], b[1] - H2 + 4); ctx.lineTo(d[0], d[1] - 18); ctx.stroke();
-  const m = iso(gx, 2.2, H2 - 13);
+  const m = iso(gx, 2.2, H2 + 1); // 布條的上下緣是 H2-6 往上 22、往下 8，中心在 H2+1（原本 H2-13 會掉到布條下緣）
   ctx.save(); ctx.translate(m[0], m[1]); ctx.transform(1, -0.5, 0, 1, 0, 0); // 布條橫跨街道（沿著 gy），往右上斜
   ctx.fillStyle = PAL.ink; ctx.font = `bold 16px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('商　店　街', 0, 0); ctx.restore();
   [a, b].forEach(p => { ctx.fillStyle = PAL.lamp; ctx.beginPath(); ctx.arc(p[0], p[1] - H2, 4, 0, 7); ctx.fill(); glow(p[0], p[1] - H2, 26, 0.4); });

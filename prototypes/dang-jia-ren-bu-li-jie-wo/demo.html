@@ -70,6 +70,15 @@
   .extras h3 { margin: 0 0 6px; font-size: 13px; font-weight: normal; color: var(--mute); letter-spacing: .06em; }
   .extras .row .btn { padding: 8px 10px; font-size: 14px; }
   .extras .btn.on { border-color: var(--hot); color: var(--hot); }
+  /* 控制台視窗裡的同步畫面 */
+  .mirror { display: none; flex: none; position: relative; aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .console-only .mirror { display: block; }
+  .mirror video, .mirror img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .mirror .mtag { position: absolute; left: 8px; top: 8px; font-size: 12px; color: var(--mute); background: rgba(17,18,20,.85); border-radius: 6px; padding: 2px 8px; }
+  .mirror .mmodal { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%; text-align: center; font-size: 15px; background: rgba(17,18,20,.9); border: 1px solid var(--hot); border-radius: 8px; padding: 8px 12px; }
+  .mirror .mline { position: absolute; left: 6%; right: 6%; bottom: 8px; font-size: 14px; line-height: 1.4; background: rgba(17,18,20,.85); border-radius: 6px; padding: 6px 10px; }
+  .mirror .mshare { position: absolute; right: 8px; top: 8px; padding: 6px 10px; font-size: 13px; background: rgba(17,18,20,.85); }
+  .mirror .mdot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--hot); border: 2px solid #fff; display: none; }
   .keys { font-size: 12px; color: var(--dim); line-height: 1.6; }
   .keys kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-family: inherit; color: var(--mute); }
 
@@ -104,6 +113,12 @@
     </div>
   </div>
   <aside class="panel" id="panel" aria-label="demo 控制台">
+    <div class="mirror" id="mirror">
+      <img id="mImg" alt="遊戲畫面（截圖同步）"><video id="mVid" muted autoplay playsinline hidden></video>
+      <i class="mdot" id="mDot"></i><span class="mtag" id="mTag">等遊戲那一頁…</span>
+      <div class="mmodal" id="mModal" hidden></div><div class="mline" id="mLine" hidden></div>
+      <button class="btn mshare" id="mShare">同步畫面（選投影的分頁）</button>
+    </div>
     <div class="top">
       <div>
         <div class="live" id="live"><i></i><span id="liveText">待命</span></div>
@@ -259,13 +274,42 @@ addEventListener('keydown', e => {
   e.preventDefault();
 });
 
+// ---- 控制台視窗的同步畫面：優先用畫面分享（和投影一模一樣），沒分享時用遊戲那一頁傳來的截圖 ----
+let sharing = false;
+function showSnap(d) {
+  $('#mImg').src = d.url; $('#mImg').hidden = false;
+  $('#mTag').textContent = '截圖同步';
+  const mm = $('#mModal'); mm.hidden = !d.modal; if (d.modal) mm.textContent = '目前開著：' + d.modal;
+  const ml = $('#mLine'); ml.hidden = !d.line; if (d.line) ml.textContent = d.line;
+  const dot = $('#mDot'); dot.style.display = d.cur ? 'block' : 'none';
+  if (d.cur) { dot.style.left = d.cur[0] / 1280 * 100 + '%'; dot.style.top = d.cur[1] / 720 * 100 + '%'; }
+}
+async function startShare() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { $('#mTag').textContent = '這個瀏覽器不能分享畫面，改用截圖同步'; return; }
+  try {
+    const st = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 20, displaySurface: 'browser' }, audio: false, selfBrowserSurface: 'exclude', preferCurrentTab: false });
+    const v = $('#mVid'); v.srcObject = st; v.hidden = false; $('#mImg').hidden = true; $('#mModal').hidden = true; $('#mLine').hidden = true; $('#mDot').style.display = 'none';
+    sharing = true; $('#mShare').textContent = '停止分享'; $('#mTag').textContent = '畫面分享中';
+    st.getVideoTracks()[0].addEventListener('ended', stopShare);
+  } catch (e) { $('#mTag').textContent = '沒有選分頁，改用截圖同步'; }
+}
+function stopShare() {
+  const v = $('#mVid'); if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop());
+  v.srcObject = null; v.hidden = true; sharing = false; $('#mShare').textContent = '同步畫面（選投影的分頁）'; $('#mTag').textContent = '截圖同步';
+}
+$('#mShare').onclick = () => { $('#mShare').blur(); sharing ? stopShare() : startShare(); };
+
 if (IS_CONSOLE) {
   document.body.classList.add('console-only');
   $('#popBtn').hidden = true; $('#panelBtn').hidden = true;
   if (ch) {
-    ch.onmessage = e => { if (e.data.type === 'state') { Object.assign(S, e.data.s); render(); } };
+    ch.onmessage = e => {
+      const d = e.data;
+      if (d.type === 'state') { Object.assign(S, d.s); render(); }
+      else if (d.type === 'snap' && !sharing) showSnap(d);
+    };
     ch.postMessage({ type: 'hello' });
-    setInterval(() => ch.postMessage({ type: 'ping' }), 1500); // 讓遊戲那一頁知道這個視窗還開著
+    setInterval(() => ch.postMessage({ type: 'ping', snap: !sharing }), 1500); // 讓遊戲那一頁知道這個視窗還開著；沒在分享畫面就要截圖
     addEventListener('beforeunload', () => ch.postMessage({ type: 'bye' }));
   } else S.err = '這個瀏覽器不支援雙視窗同步';
   render();
@@ -273,13 +317,34 @@ if (IS_CONSOLE) {
   if (ch) ch.onmessage = e => {
     const d = e.data;
     if (d.type === 'cmd') doCmd(d.cmd, d.arg);
-    else if (d.type === 'hello' || d.type === 'ping') { lastPing = Date.now(); if (!S.remote) { S.remote = true; setPanel(false); } }
+    else if (d.type === 'hello' || d.type === 'ping') { lastPing = Date.now(); if (d.type === 'ping') wantSnap = d.snap; else wantSnap = true; if (!S.remote) { S.remote = true; setPanel(false); } }
     else if (d.type === 'bye') dropRemote();
   };
   // 控制台視窗關掉時不一定送得出 bye：5 秒沒收到消息，就把控制台放回這一頁
   setInterval(() => { if (S.remote && Date.now() - lastPing > 5000) dropRemote(); }, 1000);
 }
-let lastPing = 0;
+let lastPing = 0, wantSnap = false;
+/** 把遊戲主畫布縮成 640×360 的 JPEG 送給控制台視窗；彈出視窗（HTML）截不到，送它的標題 */
+const snapCan = document.createElement('canvas'); snapCan.width = 640; snapCan.height = 360;
+function sendSnap() {
+  if (!ch || !S.remote || !wantSnap || !doc || IS_CONSOLE) return;
+  try {
+    const gc = doc.querySelector('#game'); if (!gc) return;
+    const c = snapCan.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 640, 360);
+    // 遊戲畫面裡的畫布（主畫面＋彈出視窗裡的拉霸、洗貓、籤筒、棋盤…）照它們在 1280×720 裡的位置畫成一半大小
+    const draw = el => { const r = el.getBoundingClientRect(); if (r.width > 40 && r.height > 40) c.drawImage(el, r.left / 2, r.top / 2, r.width / 2, r.height / 2); };
+    draw(gc); doc.querySelectorAll('#modal canvas').forEach(draw);
+    const tops = [...doc.querySelectorAll('#modal > *')], top = tops[tops.length - 1];
+    // 截得到的（畫布做的小遊戲）就不標；HTML 做的彈出視窗截不到，標它的標題
+    const big = top && [...top.querySelectorAll('canvas')].some(el => el.getBoundingClientRect().width > 300);
+    let modal = top && !big ? ((top.querySelector('h2, h1') || {}).innerText || '彈出視窗') : '';
+    const dlg = doc.querySelector('#dialog:not(.hide) #dtext'), line = dlg && dlg.textContent ? dlg.textContent.slice(0, 60) : '';
+    const curOn = +getComputedStyle(cur).opacity > 0.1;
+    const fr = frame.getBoundingClientRect(), cp = [(cx - fr.left) / fr.width * 1280, (cy - fr.top) / fr.height * 720];
+    ch.postMessage({ type: 'snap', url: snapCan.toDataURL('image/jpeg', 0.7), modal, line, cur: curOn ? cp : null });
+  } catch (e) { /* 遊戲還沒載入好 */ }
+}
+if (!IS_CONSOLE) setInterval(sendSnap, 330);
 function dropRemote() { if (!S.remote) return; S.remote = false; setPanel(true); }
 function publish() { render(); if (ch && !IS_CONSOLE) ch.postMessage({ type: 'state', s: Object.assign({}, S) }); }
 function setPanel(on) { S.panel = on; document.body.classList.toggle('hidepanel', !on); document.body.classList.toggle('remote', S.remote && !on); fit(); publish(); }

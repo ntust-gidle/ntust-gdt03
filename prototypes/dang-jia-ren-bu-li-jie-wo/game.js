@@ -1566,7 +1566,19 @@ function openPauseSpace(forced) {
     <h2>暫停空間</h2><p>${forced ? ST.confront.pauseCat : '先到旁邊坐一下。想停多久都可以。'}</p><p class="sub">深呼吸。剛剛那些感覺，都是正常的。</p>
     <div class="row"><button class="btn warm" id="pBack">${C ? '回去再談' : '回去再試'}</button><button class="btn ghost" id="pStop">今天先到這裡</button></div></div></div>`, { noClose: forced, onClose: () => {} });
   m.querySelector('#pBack').onclick = () => { closeModal(m); if (C && forced) startConfront(true); };
-  m.querySelector('#pStop').onclick = () => { closeModal(m); endStory('blank'); };
+  m.querySelector('#pStop').onclick = () => { closeModal(m); if (C) endStory('blank'); else leaveStory(); }; // 對質開始後才算「留白」結局；開場、房間解謎時只回小城
+}
+/** 對質前就「今天先到這裡」：不算結局（不亮窗、不給零用錢、不學技能），直接回小城；下次進來這個劇情從頭開始 */
+function leaveStory() {
+  dropStoryLeftovers(); hideCat();
+  state.firstLight = false;
+  returnToTown();
+}
+/** 劇情中途離開時，丟掉沒講完的劇情對話和它講完後要做的事（打開情緒卡、開始房間），也取消走向物品途中的調查；
+ *  否則回到小城後，對話一講完又會被拉回劇情。正常對質結束時這些本來就是空的，不受影響 */
+function dropStoryLeftovers() {
+  if (state.dialog) { state.dialog = null; $('#dialog').classList.add('hide'); }
+  if (state.room) { state.room.pending = null; state.room.heroAct = null; }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1574,10 +1586,7 @@ function openPauseSpace(forced) {
 function endStory(key) {
   const E = ST.endings[key];
   $('#conf').classList.add('hide'); $('#herosay') && $('#herosay').classList.add('hide');
-  // 劇情中途離開（開場或內心獨白還沒講完就按暫停→今天先到這裡）：丟掉沒講完的劇情對話和它講完後要做的事（打開情緒卡、開始房間），
-  // 也取消走向物品途中的調查；否則回到小城後，對話一講完又會被拉回劇情。正常對質結束時這些本來就是空的，不受影響
-  if (state.dialog) { state.dialog = null; $('#dialog').classList.add('hide'); }
-  if (state.room) { state.room.pending = null; state.room.heroAct = null; }
+  dropStoryLeftovers();
   state.mode = 'room'; setMusic('end');
   const first = !prog.lit[SID], ends = endingsOf(SID);
   if (!ends.includes(key)) ends.push(key);
@@ -1629,7 +1638,7 @@ function returnToTown() {
     T.p.gx = b.gx + b.w / 2; T.p.gy = 1.4; T.cat.gx = T.p.gx - 0.8; T.cat.gy = 1.8; state.camInit = false;
     refreshTown();
     if (state.firstLight) { T.spread[SID] = 0; T.litAmt[SID] = 0; setTimeout(() => SFX.chime(), 300); }
-    else catSoft('窗還亮著。可以再進去看看其他結局。');
+    else catSoft(prog.lit[SID] ? '窗還亮著。可以再進去看看其他結局。' : '喵，今天先休息。這扇窗會等你，想好了再進去。'); // 對質前就離開：窗還暗著
     buildTools(); buildSkills();
   }, 0.7, { from: irisRoom(), to: irisTown });
 }

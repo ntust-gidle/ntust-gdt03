@@ -572,7 +572,7 @@ function startLine() { const d = state.dialog, L = d.lines[d.i]; d.shown = 0; li
 function updateDialog(dt) {
   const d = state.dialog, L = d.lines[d.i];
   if (d.shown < L.text.length) { d.shown = Math.min(L.text.length, d.shown + tune.text_speed * dt); }
-  if (!state.modalOpen && (pressed('Enter') || pressed('Space'))) advanceDialog();
+  if (!state.modalOpen && (pressed('Enter') || pressed('Space'))) { advanceDialog(); hit.delete('Enter'); hit.delete('Space'); } // 用掉這一下：講完最後一句時，別讓同一下 Enter 又去調查最近的物品（劇情 5 會直接打開衣櫃）
 }
 function advanceDialog() {
   const d = state.dialog; if (!d) return;

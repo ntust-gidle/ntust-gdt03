@@ -23,6 +23,7 @@
   .tagline small { color: var(--mute); font-size: 15px; margin-left: 6px; }
   .prep { position: absolute; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; background: rgba(10,10,12,.82); font-size: 28px; flex-direction: column; gap: 14px; }
   .prep.on { display: flex; }
+  .prep.solid { background: #0A0A0C; }
   .prep small { color: var(--mute); font-size: 18px; }
 
   /* ---- 控制台 ---- */
@@ -68,6 +69,7 @@
   .steps li.past { color: var(--dim); }
   .extras { border-top: 1px solid var(--line); padding-top: 10px; }
   .extras h3 { margin: 0 0 6px; font-size: 13px; font-weight: normal; color: var(--mute); letter-spacing: .06em; }
+  #stages .btn { flex: 1 0 auto; }
   .extras .row .btn { padding: 8px 10px; font-size: 14px; }
   .extras .btn.on { border-color: var(--hot); color: var(--hot); }
   /* 控制台視窗裡的同步畫面 */
@@ -144,9 +146,10 @@
       <button class="btn small" data-cmd="popout" id="popBtn">開控制台視窗</button>
       <button class="btn small" data-cmd="restart">從頭開始</button>
     </div>
+    <div class="extras"><h3>直接跳到・看天色變化與結局</h3><div class="row" id="stages"></div></div>
     <div class="extras"><h3>附加段・大廳小遊戲（有時間才按，各約 20–40 秒）</h3><div class="row" id="extras"></div></div>
     <ul class="steps" id="steps"></ul>
-    <div class="keys"><kbd>→</kbd> <kbd>空白</kbd> <kbd>PageDown</kbd> 下一步（播放中按＝快轉）　<kbd>←</kbd> <kbd>PageUp</kbd> 重做這一步<br><kbd>1</kbd>–<kbd>9</kbd> 跳到那一段（或點上面的清單）　<kbd>M</kbd> 手動玩　<kbd>H</kbd> 收合／展開<br>會覆蓋這台瀏覽器裡的遊戲存檔。</div>
+    <div class="keys"><kbd>→</kbd> <kbd>空白</kbd> <kbd>PageDown</kbd> 下一步（播放中按＝快轉）　<kbd>←</kbd> <kbd>PageUp</kbd> 重做這一步<br><kbd>1</kbd>–<kbd>9</kbd> 直接跳到那一段（或點上面的清單，01–13 都可以）　<kbd>M</kbd> 手動玩　<kbd>H</kbd> 收合／展開<br>會覆蓋這台瀏覽器裡的遊戲存檔。</div>
   </aside>
 </div>
 
@@ -200,6 +203,15 @@ const EXTRAS = [
   { id: 'kart', title: '卡丁車：開一小段', mech: '附加段｜卡丁車', sec: 25,
     notes: ['在出租亭租車，自由開或計時賽。', '方向鍵開車，轉彎按住空白鍵甩尾集氣。'] },
 ];
+// 直接跳到「破了第 n 關」的那一刻：不重跑劇情，直接給存檔。先看到前一關的天色，新的窗再亮起、天色變亮；第 5 關接全破演出
+const STAGES = [
+  { btn: '破一關', title: '破一關：第一扇窗亮了', sec: 10, notes: ['深夜的小城，第一扇窗亮起來。', '同時學會技能「傾聽之鏡」，河堤公園開放。'] },
+  { btn: '破兩關', title: '破兩關：亮 2 扇窗', sec: 10, notes: ['天色就是進度條：每破一關，天就亮一點。'] },
+  { btn: '破三關', title: '破三關：亮 3 扇窗', sec: 10, notes: ['建築和街道開始從夜晚的藍，慢慢變成白天的顏色。'] },
+  { btn: '破四關', title: '破四關：亮 4 扇窗', sec: 10, notes: ['快天亮了，路燈慢慢暗下來。'] },
+  { btn: '破五關（全破）', title: '全破：結局《天亮了》', sec: 65, notes: ['五扇窗都亮了，接著播全破結局。', '鏡頭看過五扇窗，天色一路亮到早晨，最後亮起阿澄自己的家。', '播完會停在清晨的小城。'] },
+].map((x, i) => Object.assign(x, { id: 'stage' + (i + 1), n: i + 1, mech: `直接跳到｜亮著的窗 ${i + 1}/5` }));
+const exOf = id => EXTRAS.find(x => x.id === id) || STAGES.find(x => x.id === id);
 const TOTAL = STEPS.reduce((a, s) => a + s.sec, 0);
 const q = new URLSearchParams(location.search);
 const IS_CONSOLE = q.get('view') === 'console';
@@ -217,22 +229,24 @@ const pad = n => String(n).padStart(2, '0');
 function buildExtras() {
   $('#extras').innerHTML = EXTRAS.map(x => `<button class="btn" data-x="${x.id}" title="${x.title}">${x.title.split('：')[0]}</button>`).join('');
   $('#extras').querySelectorAll('[data-x]').forEach(b => b.onclick = () => { b.blur(); send('extra', b.dataset.x); });
+  $('#stages').innerHTML = STAGES.map(x => `<button class="btn" data-x="${x.id}" title="${x.title}">${x.btn}</button>`).join('');
+  $('#stages').querySelectorAll('[data-x]').forEach(b => b.onclick = () => { b.blur(); send('stage', +b.dataset.x.slice(5)); });
 }
 function buildSteps() {
   $('#steps').innerHTML = STEPS.map((s, i) => `<li data-k="${i + 1}"><span class="n">${pad(i + 1)}</span><span>${s.title}</span>${s.crowd ? '<span style="color:var(--hot)">★</span>' : ''}<span class="s">${s.sec}s</span></li>`).join('');
   $('#steps').querySelectorAll('li').forEach(li => li.onclick = () => send('jump', +li.dataset.k));
 }
 function render() {
-  const k = S.step, ex = EXTRAS.find(x => x.id === S.extra), st = ex || STEPS[k - 1], nx = STEPS[k];
-  $('#num').innerHTML = ex ? `＋<span> 附加段</span>` : `${pad(k)}<span> / ${STEPS.length}</span>`;
-  $('#extras').querySelectorAll('[data-x]').forEach(b => b.classList.toggle('on', b.dataset.x === S.extra));
+  const k = S.step, ex = exOf(S.extra), nm = ex && ex.n ? '跳關' : '附加段', st = ex || STEPS[k - 1], nx = STEPS[k];
+  $('#num').innerHTML = ex ? `＋<span> ${nm}</span>` : `${pad(k)}<span> / ${STEPS.length}</span>`;
+  document.querySelectorAll('#extras [data-x], #stages [data-x]').forEach(b => b.classList.toggle('on', b.dataset.x === S.extra));
   $('#live').classList.toggle('on', S.running || !!S.prep);
   $('#liveText').textContent = S.prep ? '準備中' : S.manual ? '手動模式' : S.running ? 'LIVE 播放中' : k ? '等你講解' : '待命';
   $('#title').textContent = st ? st.title : '按「開始」進入第 1 步';
   $('#mech').textContent = st ? st.mech : '劇情 3｜我想試試看這條路';
   const stt = $('#status');
   stt.className = 'status ' + (S.running ? 'run' : k ? 'done' : '');
-  stt.textContent = S.err ? '⚠ ' + S.err : S.prep ? S.prep : !S.ready ? '遊戲載入中…' : S.running ? (ex ? '附加段播放中…' : '播放中…（再按一次下一步＝快轉）') : ex ? (k >= STEPS.length ? '附加段完成。主線已經播完，可以再點其他附加段' : `附加段完成。按下一步回主線第 ${pad(k + 1)} 段${S.dirty ? '（會先重開遊戲、快轉到那裡）' : ''}`) : k ? (k === STEPS.length ? '全部完成' : '這一段完成，講完按下一步') : '準備好了';
+  stt.textContent = S.err ? '⚠ ' + S.err : S.prep ? S.prep : !S.ready ? '遊戲載入中…' : S.running ? (ex ? `${nm}播放中…` : '播放中…（再按一次下一步＝快轉）') : ex ? (k >= STEPS.length ? `${nm}完成。主線已經播完，可以再點其他段` : `${nm}完成。按下一步回主線第 ${pad(k + 1)} 段${S.dirty ? '（會直接換到那裡）' : ''}`) : k ? (k === STEPS.length ? '全部完成' : '這一段完成，講完按下一步') : '準備好了';
   if (st) $('#notes').innerHTML = st.notes.map(n => `<li>${n}</li>`).join('');
   $('#crowd').hidden = !(st && st.crowd); if (st && st.crowd) $('#crowd').innerHTML = '<b>★ 台下互動</b><br>' + st.crowd;
   $('#next').innerHTML = nx ? `NEXT　<b>${pad(k + 1)} ${nx.title}</b>` : k ? 'NEXT　<b>（結束）</b>' : '';
@@ -241,7 +255,7 @@ function render() {
   $('#popBtn').textContent = S.remote ? '控制台視窗已連線' : '開控制台視窗';
   $('#steps').querySelectorAll('li').forEach((li, i) => { li.classList.toggle('cur', i + 1 === k); li.classList.toggle('past', i + 1 < k); });
   $('#barFill').style.width = (k / STEPS.length * 100) + '%';
-  $('#sNum').textContent = ex ? '＋附加' : `${pad(k)}/${STEPS.length}`; $('#sTitle').textContent = st ? st.title : '準備開始';
+  $('#sNum').textContent = ex ? '＋' + (ex.n ? '跳關' : '附加') : `${pad(k)}/${STEPS.length}`; $('#sTitle').textContent = st ? st.title : '準備開始';
   $('#sState').textContent = S.prep ? '準備中' : S.manual ? '手動' : S.running ? '● 播放中' : '';
   tickClock();
 }
@@ -363,11 +377,11 @@ addEventListener('resize', fit);
 // =============================================================================================
 // 以下只在遊戲那一頁執行：操作遊戲
 // =============================================================================================
-let w, doc, run = 0, speed = 1, turbo = false;
+let w, doc, run = 0, speed = 1;
 const G = src => w.eval(src);
 class Abort extends Error {}
 const sleepRaw = ms => new Promise(r => setTimeout(r, ms));
-/** 等一下（快轉時縮短）；換段或重做時丟出 Abort，結束目前的腳本 */
+/** 等一下（按下一步加速時縮短）；換段或重做時丟出 Abort，結束目前的腳本 */
 async function wait(ms, token) {
   const end = performance.now() + ms / speed;
   while (performance.now() < end) { if (token !== run) throw new Abort(); await sleepRaw(Math.min(40, end - performance.now())); }
@@ -390,14 +404,13 @@ const cur = $('#cursor'), rip = $('#ripple');
 let cx = 640, cy = 400;
 function showCursor(on) { gsap.to(cur, { opacity: on ? 1 : 0, duration: 0.25 }); }
 async function moveTo(x, y, token, dur) {
-  const d = Math.hypot(x - cx, y - cy), t = turbo || RM.matches ? 0 : (dur != null ? dur : Math.min(0.9, 0.3 + d / 1400)) / speed;
-  cx = x; cy = y; showCursor(!turbo);
+  const d = Math.hypot(x - cx, y - cy), t = RM.matches ? 0 : (dur != null ? dur : Math.min(0.9, 0.3 + d / 1400)) / speed;
+  cx = x; cy = y; showCursor(true);
   if (!t) { gsap.set(cur, { x: x - 3, y: y - 2 }); return; }
   gsap.to(cur, { x: x - 3, y: y - 2, duration: t, ease: 'power2.inOut' });
   await wait(t * 1000 * speed + 60, token);
 }
 function ripple() {
-  if (turbo) return;
   gsap.set(rip, { left: cx, top: cy });
   if (RM.matches) { gsap.fromTo(rip, { opacity: 0.9, scale: 1 }, { opacity: 0, duration: 0.4 }); return; }
   gsap.fromTo(rip, { opacity: 0.95, scale: 0.4 }, { opacity: 0, scale: 1.25, duration: 0.5, ease: 'power2.out' });
@@ -431,10 +444,10 @@ async function tapCanvas(lx, ly, token, pause = 250) {
 async function drag(target, x0, y0, x1, y1, token, sec = 0.9) {
   await moveTo(x0, y0, token); ripple();
   target.dispatchEvent(pe('pointerdown', x0, y0));
-  const n = turbo ? 4 : Math.max(8, Math.round(sec * 40));
+  const n = Math.max(8, Math.round(sec * 40));
   for (let i = 1; i <= n; i++) {
     const t = i / n, e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e;
-    w.dispatchEvent(pe('pointermove', x, y, { buttons: 1 })); cx = x; cy = y; if (!turbo) gsap.set(cur, { x: x - 3, y: y - 2 });
+    w.dispatchEvent(pe('pointermove', x, y, { buttons: 1 })); cx = x; cy = y; gsap.set(cur, { x: x - 3, y: y - 2 });
     await wait(sec * 1000 / n, token);
   }
   w.dispatchEvent(pe('pointerup', x1, y1));
@@ -448,10 +461,9 @@ function quietCat() { try { G('hideCat()'); } catch (e) {} }
 const doorAt = id => G(`(() => { const b = state.town.buildings.find(b => b.id === '${id}'); const [gx, gy] = doorPoint(b); return iso(gx, gy + 0.5); })()`);
 const hot = id => G(`(syncChairHot(), HOTSPOTS.find(o => o.id === '${id}'))`);
 const roomIdle = () => G('state.mode === "room" && !state.dialog && !state.modalOpen && !state.busy && !state.room.pending && !state.room.heroAct');
-/** 點房間裡的物件（主角會走過去、做動作再調查）；快轉時直接把主角放到物件前 */
+/** 點房間裡的物件（主角會走過去、做動作再調查） */
 async function tapHot(id, token, pause = 300) {
   const h = hot(id); if (!h) throw new Error('找不到物件 ' + id);
-  if (turbo) G(`state.room.hero.x = state.room.hero.tx = ${h.walk}`);
   await tapCanvas(h.x + h.w / 2, h.y + h.h / 2, token, 100);
   await until(() => !G('state.room.pending') && !G('state.room.heroAct'), '走到 ' + id, token);
   await wait(pause, token);
@@ -465,7 +477,7 @@ async function talk(token, per = 1) {
     await wait((700 + len * 55) * per, token);
     if (!G('state.dialog')) break;
     const box = gq('#dialog'); const [x, y] = mid(box);
-    if (!turbo) { await moveTo(x + 420, y + 30, token, 0.35); ripple(); }
+    await moveTo(x + 420, y + 30, token, 0.35); ripple();
     G('advanceDialog()');
     await wait(150, token);
   }
@@ -619,7 +631,7 @@ const SCRIPT = [
   },
   // 10 對質：先故意出錯一張，之後都出對；關鍵句出需求卡＋擔心卡；停在「最後的話」
   async t => {
-    await clickEl('#rgo', t, 300);
+    if (gq('#rgo')) await clickEl('#rgo', t, 300); // 直接跳到這一段時，已經在對質裡
     await until(() => G('state.mode') === 'confront' && G('!!state.conf') && gq('#btext') && gq('#btext').textContent.length, '對質開始', t);
     let wrongDone = false, guard = 0;
     while (G('state.mode') !== 'final') {
@@ -687,7 +699,7 @@ async function strokeOn(el, pts, cw, chh, token, sec = 1.2) {
   const per = sec * 1000 / pts.length;
   for (const p of pts.slice(1)) {
     const [x, y] = P(p); el.dispatchEvent(pe('pointermove', x, y, { buttons: 1 })); w.dispatchEvent(pe('pointermove', x, y, { buttons: 1 }));
-    cx = x; cy = y; if (!turbo) gsap.set(cur, { x: x - 3, y: y - 2 });
+    cx = x; cy = y; gsap.set(cur, { x: x - 3, y: y - 2 });
     await wait(per, token);
   }
   const [x1, y1] = P(pts[pts.length - 1]);
@@ -705,7 +717,7 @@ async function tapOn(el, x, y, cw, chh, token, pause = 300) {
 const zigzag = (x0, y0, x1, y1, rows = 5) => { const pts = []; for (let i = 0; i <= rows; i++) { const y = y0 + (y1 - y0) * i / rows; pts.push(i % 2 ? [x1, y] : [x0, y]); pts.push(i % 2 ? [x0, y] : [x1, y]); } return pts; };
 /** 畫面切一下（瞬間移動時用，看起來像換鏡頭） */
 async function cut(token, fn) {
-  if (turbo || RM.matches) { fn(); await wait(400, token); return; }
+  if (RM.matches) { fn(); await wait(400, token); return; }
   await new Promise(r => gsap.to(frame, { opacity: 0, duration: 0.25, onComplete: r }));
   fn(); await wait(500, token);
   gsap.to(frame, { opacity: 1, duration: 0.3 }); await wait(300, token);
@@ -863,72 +875,167 @@ async function goExtra(id) {
   }
 }
 
+/** 蓋上黑幕，開一個全新的遊戲停在小城（音量、字級沿用），並準備好「把某個劇情記成已完成」的 demoClear */
+async function openFresh(t) {
+  showCursor(false); gsap.killTweensOf('#tagline'); gsap.set('#tagline', { opacity: 0 });
+  gsap.killTweensOf(frame); gsap.set(frame, { opacity: 1 }); // 附加段切換畫面到一半就跳走時，遊戲畫面可能還是透明的
+  $('#prep').classList.add('on', 'solid'); $('#prepText').textContent = ''; $('#prepSub').textContent = '';
+  let vol = {}; try { const p = G('prog.settings'); vol = { sound: p.sound, music: p.music, sfx: p.sfx, fs: p.fs }; } catch (e) { /* 遊戲還沒載入好，用預設值 */ }
+  await loadSrc('index.html?fresh=1&scene=play');
+  if (t !== run) throw new Abort();
+  w = frame.contentWindow; doc = w.document;
+  await until(() => w.game && G('state.mode') === 'town', '遊戲載入', t, 30000);
+  hookGame();
+  G(`(() => {
+    Object.assign(prog.settings, ${JSON.stringify(vol)}); applySettings();
+    window.demoClear = id => {
+      const end = ['crack', 'lamps'][Object.keys(STORIES).indexOf(id) % 2];
+      prog.lit[id] = true; prog.doneBy[id] = true; prog.endingsBy[id] = [end];
+      (prog.lastEnd || (prog.lastEnd = {}))[id] = end;
+      prog.got.push(id + '_allow'); prog.money += STORIES[id].allowanceAmount || 0;
+    };
+  })()`);
+  S.ready = true;
+}
+/** 直接跳到破了第 n 關：重開一個乾淨的遊戲，給「破了 n-1 關」的進度，再亮第 n 扇窗；第 5 關接著播全破演出 */
+async function goStage(n) {
+  const t = ++run, st = STAGES[n - 1];
+  S.err = ''; S.manual = false; document.body.classList.remove('manual');
+  S.extra = st.id; S.dirty = true; // 進度被改掉了：回主線時要重開遊戲
+  S.running = true; S.prep = '換到這個進度…'; S.stepT0 = Date.now(); if (!S.t0) S.t0 = Date.now(); publish();
+  try {
+    await openFresh(t);
+    G(`(() => {
+      const ids = Object.keys(STORIES);
+      ids.slice(0, ${n - 1}).forEach(demoClear);
+      prog.skills.push('mirror'); prog.parkSeen = true; prog.finaleSeen = false; saveProg();
+      const T = state.town, b = T.buildings.find(b => b.id === ids[${n - 1}]);
+      T.p.gx = b.gx + b.w / 2; T.p.gy = 1.4; T.cat.gx = T.p.gx - 0.8; T.cat.gy = 1.8; state.camInit = false;
+      refreshTown(); T.day = ${n - 1}; buildTools(); buildSkills();
+    })()`);
+    quietCat();
+    await wait(250, t);
+    $('#prep').classList.remove('on', 'solid'); S.prep = ''; publish(); showTag(0, st);
+    await wait(1300, t); // 先讓大家看到前一關的天色
+    G(`(() => { const id = Object.keys(STORIES)[${n - 1}], T = state.town; demoClear(id); saveProg(); T.spread[id] = 0; T.litAmt[id] = 0; refreshTown(); buildTools(); SFX.chime(); })()`);
+    if (n < 5) await until(() => G(`state.town.day`) >= n - 0.001 && G('state.town.buildings.every(b => state.town.spread[b.id] == null || state.town.spread[b.id] >= 1)'), '天色變亮', t);
+    else {
+      await wait(G('tune.window_glow_time') * 1000 + 900, t); // 和遊戲裡一樣：窗光擴散完，接全破演出
+      G('playFinale()');
+      await until(() => { const c = gq('#finCard'); return c && !c.classList.contains('hide'); }, '片尾卡', t, 180000);
+      await wait(3800 + 700 * gqa('#finCard .fin-credits span').length + 4000, t); // 名單淡入完，再停一下
+      if (G('!!state.finale')) gq('#finDone').click();
+    }
+    S.running = false; publish();
+  } catch (e) {
+    if (e instanceof Abort) return;
+    console.error(e); S.running = false; S.prep = ''; $('#prep').classList.remove('on', 'solid');
+    S.err = e.message + '（可以再按一次）'; publish();
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // 開遊戲：已完成劇情 1、2 的存檔（小城亮 2 扇窗，學會傾聽之鏡），停在標題畫面
 const loadSrc = src => new Promise(res => { frame.onload = res; frame.src = `${src}${src.includes('?') ? '&' : '?'}t=${Date.now()}`; });
 async function loadGame() {
+  const t = run;
   S.ready = false; publish();
-  await loadSrc('index.html?fresh=1&scene=play');
-  w = frame.contentWindow;
-  await until(() => w.game && w.eval('state.mode') === 'town', '遊戲載入', run, 30000);
-  w.eval(`(() => {
-    const keep = Object.assign({}, prog.settings);
-    ['story1', 'story2'].forEach((id, i) => {
-      const S = STORIES[id], end = ['crack', 'lamps'][i];
-      prog.lit[id] = true; prog.doneBy[id] = true; prog.endingsBy[id] = [end];
-      (prog.lastEnd || (prog.lastEnd = {}))[id] = end;
-      prog.got.push(id + '_allow'); prog.money += S.allowanceAmount || 0;
-    });
-    prog.skills.push('mirror'); prog.settings = keep; saveProg();
-  })()`);
+  await openFresh(t);
+  S.ready = false;
+  G(`['story1', 'story2'].forEach(demoClear); prog.skills.push('mirror'); saveProg();`);
   await loadSrc('index.html');
+  if (t !== run) throw new Abort();
   w = frame.contentWindow; doc = w.document;
-  await until(() => w.game && w.eval('scene') === 'title', '標題畫面', run, 30000);
+  await until(() => w.game && w.eval('scene') === 'title', '標題畫面', t, 30000);
+  hookGame();
+  $('#prep').classList.remove('on', 'solid');
+  S.ready = true; publish();
+}
+function hookGame() {
   w.gsap.ticker.lagSmoothing(0);
   // 這一頁要拿到鍵盤：遊戲 iframe 拿到焦點時還給這一頁（手動模式除外）
   w.addEventListener('focus', () => { if (!S.manual) window.focus(); });
-  S.ready = true; publish();
 }
 
-/** 跑第 k 段。fast：快轉（準備跳段時用，不顯示游標） */
-async function runStep(k, fast = false) {
-  const t = run;
-  speed = fast ? 6 : 1; turbo = fast;
-  if (fast) G('prog.settings.reduce = true; applySettings();');
-  try { await SCRIPT[k - 1](t); }
-  finally { if (fast) { G(`prog.settings.reduce = ${JSON.stringify(baseReduce)}; applySettings();`); } speed = 1; turbo = false; }
+/**
+ * 不重跑前面的劇情，直接把遊戲擺到第 k 段開頭（和真的玩到那裡的狀態一樣）。
+ * 2 小城門口｜3 情緒卡｜4–9 房間，照順序補上解過的謎題｜10 對質前｜11 最後的話｜12 爸爸的書桌（三樣都翻開）｜13 小城，等著播全破演出
+ */
+async function openAt(k, t) {
+  if (k === 1) { await loadGame(); return; }
+  await openFresh(t);
+  G(`['story1', 'story2'].forEach(demoClear); prog.skills.push('mirror'); prog.parkSeen = true;`);
+  if (k === 13) G(`demoClear('story3');`);
+  G('refreshTown(); state.town.day = null; buildTools(); buildSkills(); saveProg();'); // day = null：天色直接到位
+  if (k >= 3 && k <= 12) {
+    G(`(() => {
+      const k = ${k};
+      setStory('story3'); state.replay = false; state.usedHint = false; state.hintTier = {};
+      const R = state.room = makeRoom(false);
+      Object.assign(R, { dadAlpha: 0, dadFace: 'stern', heroFace: k === 3 ? 'down' : 'calm', locked: true });
+      const at = x => { R.hero.x = R.hero.tx = x; R.cat.x = x - 90; }, clue = id => { R.clues[id] = true; };
+      clue('unsaid');
+      if (k === 3) { state.mode = 'emotion'; setMusic('quiet'); buildTools(); openEmotion(); return; }
+      state.emotions = ['wronged'];
+      if (k >= 5) { // 搬椅子、拿合照、看過色卡
+        Object.assign(R, { chairMoved: true, hasPhoto: true, photoSeen: true, hasSeenColorCard: true, inv: [{ id: 'photo' }] }); at(1065);
+        const m = ST.money.find(m => m.id === 's3_chair'); R.moneyGot.s3_chair = true; prog.got.push(m.id); prog.money += m.amount;
+      }
+      if (k >= 6) { Object.assign(R, { titrOpened: true, titrationDone: true, titrVal: 76 }); clue('notes'); at(1060); } // 變色實驗
+      if (k >= 7) { Object.assign(R, { trashTip: 1, hasStrips: true, stripOrder: [0, 1, 2, 3, 4], bookSolved: true }); clue('flyer'); clue('redpen'); at(600); } // 路徑圖
+      if (k >= 8) { R.wallSolved = true; R.doorReady = true; clue('journey'); at(560); } // 照片排序
+      if (k >= 9) { R.sealOpen = true; prog.hidden.push(ST.seal.id); at(1120); } // 傾聽之鏡
+      if (k >= 10) { // 推理板
+        const B = ST.board, q = f => ({ q1: f(B.q1), q2: f(B.q2) });
+        R.bd = { slots: q(x => x.evidence.slice()), pick: q(x => x.solution), ok: q(() => true) }; R.boardDone = true; at(150);
+      }
+      saveProg(); startRoom(); hideCat(); buildTools(); buildSkills();
+      if (k === 10) startConfront();
+      if (k >= 11) { // 對質已經談完：不要 startConfront 排的開場台詞
+        const st = window.setTimeout; window.setTimeout = () => 0;
+        try { startConfront(); } finally { window.setTimeout = st; }
+        const C = state.conf, L = ST.confront.lines[ST.confront.lines.length - 1];
+        gs.killTweensOf(C);
+        const used = ST.confront.lines.flatMap(l => l.answer);
+        Object.assign(C, { i: ST.confront.lines.length - 1, open: C.max, openVis: C.max, zoom: tune.confront_zoom, panX: 40, dadFace: 'neutral', keyPut: L.answer.slice(), hand: C.hand.filter(x => !used.includes(x)) });
+        renderHand(); $('#btext').textContent = L.soft;
+        if (k === 11) finalReveal();
+        else { state.mode = 'final'; setMusic('soft'); C.busy = true; openDadView(ST.confront.finals.find(f => f.id === 'f1').ending); document.querySelectorAll('.dcard').forEach(c => c.click()); }
+      }
+    })()`);
+  }
+  quietCat();
+  await wait(k === 12 ? 700 : 250, t); // 畫面擺好（書桌的卡片翻完）才拉開黑幕
+  $('#prep').classList.remove('on', 'solid');
 }
-let baseReduce = null;
 
-/** 開始第 k 段（從上一段結束的樣子開始）；要跳過去時，先重開遊戲快轉前面幾段 */
+/** 跑第 k 段 */
+async function runStep(k) {
+  speed = 1;
+  try { await SCRIPT[k - 1](run); } finally { speed = 1; }
+}
+
+/** 開始第 k 段（從上一段結束的樣子開始）；要跳過去或重做時，先直接擺到那一段的開頭 */
 async function goStep(k, { prepare = false } = {}) {
   const t = ++run; S.err = ''; S.manual = false; document.body.classList.remove('manual');
-  if (S.extra) { if (S.dirty && k > 1) prepare = true; S.extra = ''; S.dirty = false; } // 附加段動過小城：回主線前重開遊戲、快轉到這一段
+  if (S.extra) { if (S.dirty && k > 1) prepare = true; S.extra = ''; S.dirty = false; } // 附加段動過小城：回主線前重開遊戲，直接擺到這一段
   try {
     if (!prepare && k === 13 && w) await tidyTown(t);
     if (!prepare && k === 1 && w && G('scene') !== 'title') { prepare = true; }
     if (prepare) {
-      gsap.to('#tagline', { opacity: 0, duration: 0.2 }); $('#prep').classList.add('on');
-      S.prep = '準備中…'; publish();
-      $('#prepText').textContent = `準備第 ${k} 段：${STEPS[k - 1].title}`;
-      await loadGame(); if (t !== run) return;
-      baseReduce = G('prog.settings.reduce');
-      for (let i = 1; i < k; i++) {
-        S.prep = `準備中 ${i}/${k - 1}`; $('#prepSub').textContent = `快轉第 ${i} 段：${STEPS[i - 1].title}`; publish();
-        await runStep(i, true); if (t !== run) return;
-      }
-      $('#prep').classList.remove('on'); S.prep = '';
+      S.step = k; S.running = false; S.prep = `換到第 ${k} 段…`; publish();
+      await openAt(k, t); if (t !== run) return;
+      S.prep = '';
     }
     S.step = k; S.running = true; S.stepT0 = Date.now(); if (!S.t0) S.t0 = Date.now(); publish();
     showTag(k);
-    if (baseReduce == null) baseReduce = G('prog.settings.reduce');
     await runStep(k);
     if (t !== run) return;
     S.running = false; publish();
     if (k < STEPS.length) showCursor(false);
   } catch (e) {
     if (e instanceof Abort) return;
-    console.error(e); S.running = false; S.prep = ''; $('#prep').classList.remove('on');
+    console.error(e); S.running = false; S.prep = ''; $('#prep').classList.remove('on', 'solid');
     S.err = e.message + '（可以按 M 手動完成，或按 ← 重做）'; publish();
   }
 }
@@ -949,7 +1056,11 @@ function doCmd(cmd, arg) {
   } else if (cmd === 'extra') {
     if (S.prep || !S.ready || !EXTRA_SCRIPT[arg]) return;
     goExtra(arg);
+  } else if (cmd === 'stage') {
+    if (!STAGES[arg - 1] || (!S.ready && !S.prep)) return;
+    goStage(arg);
   } else if (cmd === 'redo') {
+    if (/^stage/.test(S.extra)) { goStage(exOf(S.extra).n); return; }
     if (S.extra) { goExtra(S.extra); return; }
     if (S.prep || !S.step) return;
     goStep(S.step, { prepare: true });
@@ -957,9 +1068,9 @@ function doCmd(cmd, arg) {
     if (!(arg >= 1 && arg <= STEPS.length)) return;
     goStep(arg, { prepare: true });
   } else if (cmd === 'restart') {
-    run++; S.step = 0; S.t0 = 0; S.stepT0 = 0; S.running = false; S.err = ''; S.prep = ''; S.extra = ''; S.dirty = false; $('#prep').classList.remove('on');
-    showCursor(false); loadGame();
+    run++; S.step = 0; S.t0 = 0; S.stepT0 = 0; S.running = false; S.err = ''; S.prep = ''; S.extra = ''; S.dirty = false; showCursor(false); loadGame().catch(e => { if (!(e instanceof Abort)) { S.err = '遊戲載入失敗：' + e.message; publish(); } });
   } else if (cmd === 'manual') {
+    if (S.prep) return; // 正在換進度，等畫面出來再接手
     S.manual = !S.manual;
     if (S.manual) { run++; S.running = false; showCursor(false); }
     document.body.classList.toggle('manual', S.manual);
@@ -978,7 +1089,7 @@ if (!IS_CONSOLE) {
   fit(); render();
   if (!ch) $('#popBtn').hidden = true;
   addEventListener('beforeunload', () => { if (ch) ch.postMessage({ type: 'state', s: Object.assign({}, S, { err: '遊戲那一頁已關閉' }) }); });
-  loadGame().catch(e => { S.err = '遊戲載入失敗：' + e.message; publish(); });
+  loadGame().catch(e => { if (e instanceof Abort) return; S.err = '遊戲載入失敗：' + e.message; publish(); });
   // 另一個視窗晚一點才打開時，讓它拿到目前狀態
   setInterval(() => { if (S.remote && ch) ch.postMessage({ type: 'state', s: Object.assign({}, S) }); }, 2000);
 }
